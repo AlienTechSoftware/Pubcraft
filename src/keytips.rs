@@ -69,13 +69,14 @@ pub fn level(ctx: &Context) -> Level {
 }
 
 /// The KeyTips chord is plain Alt, not a modified application shortcut.
-pub fn plain_alt(modifiers: Modifiers) -> bool {
-    modifiers == Modifiers::ALT
+/// The Option key of a Mac types letters, so only F10 opens the tips there.
+fn plain_alt(ctx: &Context, modifiers: Modifiers) -> bool {
+    modifiers == Modifiers::ALT && !ctx.os().is_mac()
 }
 
 /// Whether the tabs show their letters: the tips are up at the tabs, or plain Alt is held.
 pub fn tab_letters_shown(ctx: &Context) -> bool {
-    level(ctx) == Level::Tabs || ctx.input(|i| plain_alt(i.modifiers))
+    level(ctx) == Level::Tabs || plain_alt(ctx, ctx.input(|i| i.modifiers))
 }
 
 /// The ribbon drew a command, with this name: it gets a tip while the commands carry theirs.
@@ -206,7 +207,7 @@ pub fn open(ctx: &Context, level: Level) {
 pub fn begin_frame(ctx: &Context, tab_for_key: impl Fn(char) -> Option<&'static str>) -> Option<Step> {
     let (modifiers, events, pointer, focused) = ctx.input(|i| (i.modifiers, i.events.clone(), i.pointer.any_pressed(), i.focused));
     let alt_held = modifiers.alt;
-    let alt = plain_alt(modifiers);
+    let alt = plain_alt(ctx, modifiers);
     with(ctx, |s| {
         s.last = std::mem::take(&mut s.this);
     });
@@ -216,7 +217,7 @@ pub fn begin_frame(ctx: &Context, tab_for_key: impl Fn(char) -> Option<&'static 
     let pressed_with_alt = events.iter().any(|e| matches!(e, Event::Key { pressed: true, .. } | Event::Text(_)));
     let used_alt = events.iter().any(|e| match e {
         Event::Key { modifiers, pressed: true, .. } => modifiers.alt,
-        Event::ModifiersChanged(modifiers) => modifiers.alt && !plain_alt(*modifiers),
+        Event::ModifiersChanged(modifiers) => modifiers.alt && !plain_alt(ctx, *modifiers),
         _ => false,
     });
     let alt_tap = with(ctx, |s| {
@@ -256,7 +257,7 @@ pub fn begin_frame(ctx: &Context, tab_for_key: impl Fn(char) -> Option<&'static 
         // Recognize the letter using its event's modifier state, not the final state.
         if *pressed
             && !repeat
-            && plain_alt(*modifiers)
+            && plain_alt(ctx, *modifiers)
             && let Some(letter) = key_char(*key)
         {
             if letter == 'F' {
@@ -470,6 +471,7 @@ mod tests {
     #[test]
     fn alt_chord_uses_the_key_event_even_if_alt_was_released_in_the_same_frame() {
         let ctx = Context::default();
+        ctx.set_os(egui::os::OperatingSystem::Nix);
         let tab = |letter| (letter == 'H').then_some("Home");
         let mut frame = ctx.run_ui(egui::RawInput { events: vec![Event::ModifiersChanged(Modifiers::ALT)], ..Default::default() }, |_| {
             assert_eq!(begin_frame(&ctx, tab), None);

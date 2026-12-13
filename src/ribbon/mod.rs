@@ -268,7 +268,7 @@ impl App {
 
     /// A tab's letter, while the tips are up or Alt is held.
     fn tab_tip(&self, ui: &Ui, r: egui::Rect, key: char) {
-        if !self.ctx.os().is_mac() && crate::keytips::tab_letters_shown(ui.ctx()) && self.dialogs.is_empty() {
+        if crate::keytips::tab_letters_shown(ui.ctx()) && self.dialogs.is_empty() {
             let over = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("tab tips")));
             crate::keytips::badge(&over, pos2(r.center().x, r.bottom() - 3.0), &key.to_string(), &FontId::monospace(11.0), &self.theme);
         }

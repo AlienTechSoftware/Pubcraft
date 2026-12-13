@@ -124,7 +124,7 @@ what is missing. **No** means no.
 | Feature | Pubcraft | Tests |
 |---|---|---|
 | Ribbon, contextual tabs, File screen, shortcuts | Yes | `every_tab_draws_for_every_kind_of_object`, `every_command_is_unique_with_shortcuts_that_parse` |
-| Key tips (Alt, then letters) | Yes. Not on a Mac's Option key, which types letters | `alt_marks_the_ribbon_and_its_letters_press_it` |
+| Key tips (Alt, then letters) | Yes. On a Mac with F10 only, as Option types letters | `alt_marks_the_ribbon_and_its_letters_press_it`, `f10_marks_the_ribbon_on_every_system` |
 | Customising shortcuts and the quick access bar | Yes | `shortcuts_can_be_changed` |
 | Customising the ribbon | No | |
 | Automation | Yes, its own: command line, control channel, MCP server | `a_publication_is_made_changed_and_exported_in_a_shell`, `scripts_reach_the_window`, `a_card_is_made_looked_at_and_saved_through_the_tools` |

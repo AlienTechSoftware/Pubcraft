@@ -609,10 +609,10 @@ impl App {
         }
     }
 
-    /// Take the keys that belong to the ribbon's key tips. The Option key of a Mac types letters.
+    /// Take the keys that belong to the ribbon's key tips.
     fn key_tips(&mut self) {
         use crate::keytips::{Step, begin_frame, suspend};
-        if !self.dialogs.is_empty() || self.ctx.os().is_mac() {
+        if !self.dialogs.is_empty() {
             return suspend(&self.ctx);
         }
         let tabs = Tab::shown_for(self);

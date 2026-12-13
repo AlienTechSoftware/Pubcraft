@@ -169,7 +169,8 @@ jobs:
           key: ${{ matrix.platform }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run unit tests
-        run: cargo test --workspace --locked
+        # Every failure in one run: a Mac or Windows is not at hand to find the next one.
+        run: cargo test --workspace --locked --no-fail-fast
       - name: Build binary
         run: cargo build --workspace --locked
       # The real program in a real window, drawn in software: what the headless tests cannot show.

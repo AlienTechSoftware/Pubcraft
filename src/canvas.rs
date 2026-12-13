@@ -501,7 +501,7 @@ impl App {
     }
 
     fn edit_key(&mut self, key: Key, m: Modifiers) {
-        let mac = cfg!(target_os = "macos");
+        let mac = self.ctx.os().is_mac();
         let word = if mac { m.alt } else { m.command };
         let line = mac && m.command;
         let to = match key {

@@ -2,6 +2,7 @@
 //! File page. Catches panics, icons nobody drew and characters the interface font cannot show.
 
 use egui::accesskit::Role;
+use egui::os::OperatingSystem;
 use egui::{Event, FullOutput, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape, pos2, vec2};
 
 use crate::app::{App, Startup};
@@ -19,7 +20,13 @@ struct Window {
 impl Window {
     /// Opened for a picture, so that it neither reads nor writes anything of the user's.
     fn new(scene: &str) -> Self {
+        Self::on(OperatingSystem::Nix, scene)
+    }
+
+    /// As on `os`, whichever this is: a Mac has other keys.
+    fn on(os: OperatingSystem, scene: &str) -> Self {
         let ctx = egui::Context::default();
+        ctx.set_os(os);
         egui_extras::install_image_loaders(&ctx);
         ctx.enable_accesskit();
         let mut app = App::new(&ctx, Startup { file: None, screenshot: Some("unused.png".into()), scene: Some(scene.into()), control: None });
@@ -56,12 +63,14 @@ impl Window {
     }
 
     fn check_letters(&self, s: &Shape) {
+        // The signs on a Mac's keys come from a font only a Mac has; `theme` tests them there.
+        let lent = |c: char| self.ctx.os().is_mac() && cfg!(not(target_os = "macos")) && ('\u{21d0}'..'\u{2400}').contains(&c);
         match s {
             Shape::Vec(all) => all.iter().for_each(|s| self.check_letters(s)),
             Shape::Text(t) => {
                 let job = &t.galley.job;
                 for part in &job.sections {
-                    for c in job.text[part.byte_range.start.0..part.byte_range.end.0].chars().filter(|c| !c.is_whitespace()) {
+                    for c in job.text[part.byte_range.start.0..part.byte_range.end.0].chars().filter(|c| !c.is_whitespace() && !lent(*c)) {
                         let has = self.ctx.fonts_mut(|f| f.has_glyph(&part.format.font_id, c));
                         assert!(has, "the interface font has no {c:?} (in {:?})", job.text);
                     }
@@ -76,6 +85,11 @@ impl Window {
         let press = |pressed| Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
         self.frame(vec![Event::ModifiersChanged(modifiers), press(true)]);
         self.frame(vec![press(false), Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+
+    /// What its shortcuts are pressed with.
+    fn cmd(&self) -> Modifiers {
+        if self.ctx.os().is_mac() { Modifiers::COMMAND | Modifiers::MAC_CMD } else { Modifiers::COMMAND | Modifiers::CTRL }
     }
 
     fn click(&mut self, at: Pos2) -> FullOutput {
@@ -105,6 +119,8 @@ impl Window {
         all
     }
 }
+
+const SYSTEMS: [OperatingSystem; 2] = [OperatingSystem::Nix, OperatingSystem::Mac];
 
 /// One of everything, so that every contextual tab shows.
 fn everything() -> Window {
@@ -222,29 +238,31 @@ fn the_smallest_window_still_works() {
 
 #[test]
 fn typing_lands_in_the_text() {
-    let mut w = Window::new("template=blank");
-    let o = w.app.s.doc.new_text_box([72.0, 72.0, 300.0, 200.0]);
-    let id = w.app.s.add_at("Text Box", o);
-    w.app.s.start_editing(id, None);
-    w.frames(2);
-    w.frame(vec![Event::Text("Hello".into())]);
-    w.frame(vec![Event::Text(" there".into())]);
-    let text = |w: &Window| pubcraft_core::ops::text_of(w.app.s.doc.objects().iter().find(|o| o.id == id).unwrap()).unwrap().text.clone();
-    assert_eq!(text(&w), "Hello there");
-    w.key(egui::Key::Backspace, Modifiers::NONE);
-    assert_eq!(text(&w), "Hello ther");
-    let ctrl = Modifiers::COMMAND | Modifiers::CTRL;
-    w.key(egui::Key::Z, ctrl);
-    assert_eq!(text(&w), "Hello there");
-    w.key(egui::Key::A, ctrl);
-    w.frame(vec![Event::Text("New".into())]);
-    assert_eq!(text(&w), "New", "select all works in text");
-    w.key(egui::Key::Escape, Modifiers::NONE);
-    assert!(w.app.s.edit.is_none());
-    w.key(egui::Key::Delete, Modifiers::NONE);
-    assert!(!w.app.s.doc.objects().iter().any(|o| o.id == id), "Delete removes the box once its text is left");
-    w.key(egui::Key::Z, ctrl);
-    assert_eq!(text(&w), "New");
+    for os in SYSTEMS {
+        let mut w = Window::on(os, "template=blank");
+        let o = w.app.s.doc.new_text_box([72.0, 72.0, 300.0, 200.0]);
+        let id = w.app.s.add_at("Text Box", o);
+        w.app.s.start_editing(id, None);
+        w.frames(2);
+        w.frame(vec![Event::Text("Hello".into())]);
+        w.frame(vec![Event::Text(" there".into())]);
+        let text = |w: &Window| pubcraft_core::ops::text_of(w.app.s.doc.objects().iter().find(|o| o.id == id).unwrap()).unwrap().text.clone();
+        assert_eq!(text(&w), "Hello there");
+        w.key(egui::Key::Backspace, Modifiers::NONE);
+        assert_eq!(text(&w), "Hello ther");
+        let ctrl = w.cmd();
+        w.key(egui::Key::Z, ctrl);
+        assert_eq!(text(&w), "Hello there");
+        w.key(egui::Key::A, ctrl);
+        w.frame(vec![Event::Text("New".into())]);
+        assert_eq!(text(&w), "New", "select all works in text");
+        w.key(egui::Key::Escape, Modifiers::NONE);
+        assert!(w.app.s.edit.is_none());
+        w.key(egui::Key::Delete, Modifiers::NONE);
+        assert!(!w.app.s.doc.objects().iter().any(|o| o.id == id), "Delete removes the box once its text is left");
+        w.key(egui::Key::Z, ctrl);
+        assert_eq!(text(&w), "New");
+    }
 }
 
 impl Window {
@@ -269,36 +287,40 @@ fn near(a: [f32; 4], b: [f32; 4]) -> bool {
 
 #[test]
 fn the_pointer_draws_moves_sizes_and_edits() {
-    let mut w = Window::new("template=blankletter");
-    w.app.s.doc.guides.snap_to_guides = false;
-    w.app.s.doc.guides.snap_to_objects = false;
-    w.app.run(crate::commands::TEXT_BOX);
-    w.drag([100.0, 100.0], [300.0, 220.0]);
-    let rect = |w: &Window| w.app.s.doc.objects().last().unwrap().rect_pt;
-    assert!(near(rect(&w), [100.0, 100.0, 200.0, 120.0]), "drawn at {:?}", rect(&w));
-    let id = w.app.s.doc.objects().last().unwrap().id;
-    w.frame(vec![Event::Text("Typed".into())]);
-    assert_eq!(pubcraft_core::ops::text_of(w.app.s.doc.find_object(id).unwrap()).unwrap().text, "Typed");
-    w.key(egui::Key::Escape, Modifiers::NONE);
+    for os in SYSTEMS {
+        let mut w = Window::on(os, "template=blankletter");
+        w.app.s.doc.guides.snap_to_guides = false;
+        w.app.s.doc.guides.snap_to_objects = false;
+        w.app.run(crate::commands::TEXT_BOX);
+        w.drag([100.0, 100.0], [300.0, 220.0]);
+        let rect = |w: &Window| w.app.s.doc.objects().last().unwrap().rect_pt;
+        assert!(near(rect(&w), [100.0, 100.0, 200.0, 120.0]), "drawn at {:?}", rect(&w));
+        let id = w.app.s.doc.objects().last().unwrap().id;
+        w.frame(vec![Event::Text("Typed".into())]);
+        assert_eq!(pubcraft_core::ops::text_of(w.app.s.doc.find_object(id).unwrap()).unwrap().text, "Typed");
+        w.key(egui::Key::Escape, Modifiers::NONE);
 
-    // By its edge, as a box with text is.
-    w.drag([160.0, 100.0], [210.0, 150.0]);
-    assert!(near(rect(&w), [150.0, 150.0, 200.0, 120.0]), "moved to {:?}", rect(&w));
-    w.drag([350.0, 270.0], [400.0, 300.0]);
-    assert!(near(rect(&w), [150.0, 150.0, 250.0, 150.0]), "sized to {:?}", rect(&w));
+        // By its edge, as a box with text is.
+        w.drag([160.0, 100.0], [210.0, 150.0]);
+        assert!(near(rect(&w), [150.0, 150.0, 200.0, 120.0]), "moved to {:?}", rect(&w));
+        w.drag([350.0, 270.0], [400.0, 300.0]);
+        assert!(near(rect(&w), [150.0, 150.0, 250.0, 150.0]), "sized to {:?}", rect(&w));
 
-    // Each drag was one step.
-    w.key(egui::Key::Z, Modifiers::COMMAND | Modifiers::CTRL);
-    assert!(near(rect(&w), [150.0, 150.0, 200.0, 120.0]), "{:?}", rect(&w));
-    w.key(egui::Key::Z, Modifiers::COMMAND | Modifiers::CTRL);
-    assert!(near(rect(&w), [100.0, 100.0, 200.0, 120.0]), "{:?}", rect(&w));
+        // Each drag was one step.
+        let cmd = w.cmd();
+        w.key(egui::Key::Z, cmd);
+        assert!(near(rect(&w), [150.0, 150.0, 200.0, 120.0]), "{:?}", rect(&w));
+        let cmd = w.cmd();
+        w.key(egui::Key::Z, cmd);
+        assert!(near(rect(&w), [100.0, 100.0, 200.0, 120.0]), "{:?}", rect(&w));
 
-    // Clicking beside it lets go, dragging around it takes it again.
-    let beside = w.app.view.map.screen([500.0, 600.0]);
-    w.click(beside);
-    assert!(w.app.s.selection.is_empty());
-    w.drag([60.0, 60.0], [420.0, 420.0]);
-    assert_eq!(w.app.s.selection, [id]);
+        // Clicking beside it lets go, dragging around it takes it again.
+        let beside = w.app.view.map.screen([500.0, 600.0]);
+        w.click(beside);
+        assert!(w.app.s.selection.is_empty());
+        w.drag([60.0, 60.0], [420.0, 420.0]);
+        assert_eq!(w.app.s.selection, [id]);
+    }
 }
 
 /// A script and the person at the window work on the same publication, one at a time.
@@ -372,18 +394,40 @@ fn alt_marks_the_ribbon_and_its_letters_press_it() {
 
 #[test]
 fn shortcuts_can_be_changed() {
-    let mut w = Window::new("template=blankletter");
-    let cmd = |id: &str| craft_keymap::CommandRef::from(id);
-    let f8 = craft_keymap::Binding::parse("F8").unwrap();
-    w.app.keymap.assign(&cmd("page.insert"), f8, craft_keymap::Policy::default()).unwrap();
-    w.key(egui::Key::F8, Modifiers::NONE);
-    assert_eq!(w.app.s.doc.pages.len(), 2);
-    assert!(w.app.tip("page.insert").contains("Ctrl+Shift+N"));
-    // They survive in the settings, as text.
-    w.app.prefs.shortcuts = w.app.keymap.overrides().clone();
-    let kept: crate::app::UserPrefs = serde_json::from_str(&serde_json::to_string(&w.app.prefs).unwrap()).unwrap();
-    assert!(kept == w.app.prefs);
-    w.app.dialogs.push(crate::dialogs::Dialog::Shortcuts(Box::default()));
-    w.frames(4);
-    assert_eq!(w.app.dialogs.len(), 1);
+    for os in SYSTEMS {
+        let mut w = Window::on(os, "template=blankletter");
+        let cmd = |id: &str| craft_keymap::CommandRef::from(id);
+        let f8 = craft_keymap::Binding::parse("F8").unwrap();
+        w.app.keymap.assign(&cmd("page.insert"), f8, craft_keymap::Policy::default()).unwrap();
+        w.key(egui::Key::F8, Modifiers::NONE);
+        assert_eq!(w.app.s.doc.pages.len(), 2);
+        let keys = if os.is_mac() { "\u{21e7}\u{2318}N" } else { "Ctrl+Shift+N" };
+        assert!(w.app.tip("page.insert").contains(keys), "{}", w.app.tip("page.insert"));
+        // They survive in the settings, as text.
+        w.app.prefs.shortcuts = w.app.keymap.overrides().clone();
+        let kept: crate::app::UserPrefs = serde_json::from_str(&serde_json::to_string(&w.app.prefs).unwrap()).unwrap();
+        assert!(kept == w.app.prefs);
+        w.app.dialogs.push(crate::dialogs::Dialog::Shortcuts(Box::default()));
+        w.frames(4);
+        assert_eq!(w.app.dialogs.len(), 1);
+    }
+}
+
+/// The Option key of a Mac types letters, so only F10 marks the ribbon there.
+#[test]
+fn f10_marks_the_ribbon_on_every_system() {
+    use crate::keytips::{Level, level};
+    for os in SYSTEMS {
+        let mut w = Window::on(os, "template=blankletter");
+        w.frame(vec![Event::ModifiersChanged(Modifiers::ALT)]);
+        w.frame(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+        assert_eq!(level(&w.ctx) == Level::Off, os.is_mac());
+        if !os.is_mac() {
+            w.key(egui::Key::Escape, Modifiers::NONE);
+        }
+        w.key(egui::Key::F10, Modifiers::NONE);
+        assert_eq!(level(&w.ctx), Level::Tabs, "{os:?}");
+        w.key(egui::Key::N, Modifiers::NONE);
+        assert_eq!((w.app.tab, level(&w.ctx)), (Tab::Insert, Level::Commands));
+    }
 }
