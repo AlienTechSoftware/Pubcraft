@@ -47,7 +47,9 @@ fn fill_rect(
     if w <= 0.1 || h <= 0.1 {
         return;
     }
-    let Some(rect) = Rect::from_xywh(x, y, w, h) else { return };
+    let Some(rect) = Rect::from_xywh(x, y, w, h) else {
+        return;
+    };
     let mut pb = PathBuilder::new();
     pb.push_rect(rect);
     let Some(path) = pb.finish() else { return };
@@ -67,6 +69,7 @@ fn fill_rect(
     surface.draw_path(&path);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_lines(
     surface: &mut backend::surface::Surface<'_>,
     font: Option<&Font>,
@@ -123,7 +126,15 @@ fn draw_object_pdf(
     let [x, y, w, h] = obj.rect_pt;
     match &obj.kind {
         PubObjectKind::TextBox(tb) => {
-            fill_rect(surface, x, y, w, h, Some(tb.fill), Some((tb.stroke, tb.stroke_width)));
+            fill_rect(
+                surface,
+                x,
+                y,
+                w,
+                h,
+                Some(tb.fill),
+                Some((tb.stroke, tb.stroke_width)),
+            );
             let pad = tb.margin_pt;
             let resolved = pub_doc.resolve_merge_text(&tb.text);
             let lines = wrap_text_approx(&resolved, tb.font_size, (w - pad * 2.0).max(16.0));
@@ -156,7 +167,15 @@ fn draw_object_pdf(
                 }
             }
             _ => {
-                fill_rect(surface, x, y, w, h, Some(s.fill), Some((s.stroke, s.stroke_width)));
+                fill_rect(
+                    surface,
+                    x,
+                    y,
+                    w,
+                    h,
+                    Some(s.fill),
+                    Some((s.stroke, s.stroke_width)),
+                );
             }
         },
         PubObjectKind::Picture(pic) => {
@@ -170,7 +189,11 @@ fn draw_object_pdf(
                 Some((pic.border_color, pic.border_width.max(0.75))),
             );
             let iw = (w - 12.0).max(10.0);
-            let ih = if pic.show_caption { (h - 28.0).max(10.0) } else { (h - 12.0).max(10.0) };
+            let ih = if pic.show_caption {
+                (h - 28.0).max(10.0)
+            } else {
+                (h - 12.0).max(10.0)
+            };
             let mut drew_img = false;
             if let Some(bytes) = &pic.image_png {
                 let data = backend::Data::from(bytes.clone());
@@ -179,14 +202,25 @@ fn draw_object_pdf(
                 if let Ok(img) = pdf_img
                     && let Some(sz) = Size::from_wh(iw, ih)
                 {
-                    surface.push_transform(&backend::geom::Transform::from_translate(x + 6.0, y + 6.0));
+                    surface.push_transform(&backend::geom::Transform::from_translate(
+                        x + 6.0,
+                        y + 6.0,
+                    ));
                     surface.draw_image(img, sz);
                     surface.pop();
                     drew_img = true;
                 }
             }
             if !drew_img {
-                fill_rect(surface, x + 8.0, y + 8.0, (w - 16.0).max(10.0), (h - 32.0).max(10.0), Some(pic.tint), None);
+                fill_rect(
+                    surface,
+                    x + 8.0,
+                    y + 8.0,
+                    (w - 16.0).max(10.0),
+                    (h - 32.0).max(10.0),
+                    Some(pic.tint),
+                    None,
+                );
             }
             if pic.show_caption {
                 draw_lines(
@@ -219,7 +253,15 @@ fn draw_object_pdf(
                     } else {
                         [255, 255, 255, 255]
                     };
-                    fill_rect(surface, cx, cy, cw, rh, Some(bg), Some((tbl.border_color, tbl.border_width.max(0.5))));
+                    fill_rect(
+                        surface,
+                        cx,
+                        cy,
+                        cw,
+                        rh,
+                        Some(bg),
+                        Some((tbl.border_color, tbl.border_width.max(0.5))),
+                    );
                     if let Some(cell) = tbl.cells.get(r).and_then(|row| row.get(c)) {
                         let tc = if tbl.header_row && r == 0 {
                             [255, 255, 255, 255]
@@ -257,18 +299,78 @@ fn draw_object_pdf(
             );
         }
         PubObjectKind::BuildingBlock(bb) => {
-            fill_rect(surface, x, y, w, h, Some(bb.background), Some((bb.accent, 1.25)));
+            fill_rect(
+                surface,
+                x,
+                y,
+                w,
+                h,
+                Some(bb.background),
+                Some((bb.accent, 1.25)),
+            );
             match bb.block_kind {
                 BuildingBlockKind::HeaderBanner => {
-                    fill_rect(surface, x, y, w, (h * 0.65).max(24.0), Some(bb.accent), None);
-                    draw_lines(surface, font, std::slice::from_ref(&bb.title), x + 14.0, y + 10.0, w - 28.0, 20.0, 1.1, bb.text_color, TextAlign::Left);
-                    draw_lines(surface, font, std::slice::from_ref(&bb.body), x + 14.0, y + h * 0.66, w - 28.0, 10.0, 1.1, bb.text_color, TextAlign::Left);
+                    fill_rect(
+                        surface,
+                        x,
+                        y,
+                        w,
+                        (h * 0.65).max(24.0),
+                        Some(bb.accent),
+                        None,
+                    );
+                    draw_lines(
+                        surface,
+                        font,
+                        std::slice::from_ref(&bb.title),
+                        x + 14.0,
+                        y + 10.0,
+                        w - 28.0,
+                        20.0,
+                        1.1,
+                        bb.text_color,
+                        TextAlign::Left,
+                    );
+                    draw_lines(
+                        surface,
+                        font,
+                        std::slice::from_ref(&bb.body),
+                        x + 14.0,
+                        y + h * 0.66,
+                        w - 28.0,
+                        10.0,
+                        1.1,
+                        bb.text_color,
+                        TextAlign::Left,
+                    );
                 }
                 _ => {
                     fill_rect(surface, x, y, w, 24.0, Some(bb.accent), None);
-                    draw_lines(surface, font, std::slice::from_ref(&bb.title), x + 8.0, y + 5.0, w - 16.0, 11.0, 1.1, [255, 255, 255, 255], TextAlign::Left);
+                    draw_lines(
+                        surface,
+                        font,
+                        std::slice::from_ref(&bb.title),
+                        x + 8.0,
+                        y + 5.0,
+                        w - 16.0,
+                        11.0,
+                        1.1,
+                        [255, 255, 255, 255],
+                        TextAlign::Left,
+                    );
                     let body_lines = wrap_text_approx(&bb.body, 10.5, (w - 16.0).max(12.0));
-                    draw_lines(surface, font, &body_lines, x + 8.0, y + 30.0, (w - 16.0).max(12.0), 10.5, 1.25, bb.text_color, TextAlign::Left);
+                    draw_lines(
+                        surface,
+                        font,
+                        &body_lines,
+                        x + 8.0,
+                        y + 30.0,
+                        (w - 16.0).max(12.0),
+                        10.5,
+                        1.25,
+                        bb.text_color,
+                        TextAlign::Left,
+                    );
                 }
             }
         }
@@ -295,7 +397,9 @@ pub fn render_publication_pdf(pub_doc: &Publication) -> Result<Vec<u8>, WriteErr
         let Some(size) = Size::from_wh(pw, ph) else {
             return Err(WriteError::InvalidProfile);
         };
-        let mut pdf_page = writer.document_mut().start_page_with(PageSettings::new(size));
+        let mut pdf_page = writer
+            .document_mut()
+            .start_page_with(PageSettings::new(size));
         let mut surface = pdf_page.surface();
 
         let bg = match page_model.background {

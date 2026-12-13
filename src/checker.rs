@@ -53,7 +53,8 @@ pub fn run_design_checker(pub_doc: &Publication) -> Vec<DesignIssue> {
                     object_id: Some(obj.id),
                     severity: IssueSeverity::Warning,
                     title: format!("'{}' extends beyond page edge", obj.name),
-                    detail: "Move or resize object inside trim bounds unless bleed is intended.".to_owned(),
+                    detail: "Move or resize object inside trim bounds unless bleed is intended."
+                        .to_owned(),
                 });
             }
 

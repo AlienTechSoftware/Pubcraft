@@ -1,0 +1,117 @@
+# Cross-platform release packaging and draft GitHub Release workflow.
+# Adapted from AlienTechSoftware/notecraft packaging & release workflows.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  package:
+    name: package (${{ matrix.platform }})
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: linux
+            runner: ubuntu-24.04
+            bin: target/release/mspub-clone
+            archive: craft-publisher-linux-x86_64.tar.gz
+          - platform: windows-x86_64
+            os: windows
+            runner: windows-2025
+            bin: target/release/mspub-clone.exe
+            archive: craft-publisher-windows-x86_64.zip
+          - platform: macos-arm64
+            os: macos
+            runner: macos-15
+            bin: target/release/mspub-clone
+            archive: craft-publisher-macos-arm64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux dependencies
+        if: matrix.os == 'linux'
+        run: bash .github/scripts/linux-deps.sh packaging
+      - name: Install Rust
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: release-${{ matrix.platform }}
+          save-if: false
+      - name: Build release binary
+        run: cargo build --release --locked
+      - name: Package Unix archive
+        if: matrix.os != 'windows'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "${{ matrix.bin }}" dist/
+          cp README.md dist/
+          tar -czf "${{ matrix.archive }}" -C dist .
+      - name: Package Windows archive
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "${{ matrix.bin }}" dist\
+          Copy-Item README.md dist\
+          Compress-Archive -Path dist\* -DestinationPath "${{ matrix.archive }}" -Force
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ matrix.archive }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: craft-publisher-${{ matrix.platform }}
+          path: ${{ matrix.archive }}
+
+  draft-release:
+    name: Draft GitHub Release
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: craft-publisher-*
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create draft release
+        run: |
+          version="$(awk '/^\[/ { p = ($0 == "[package]"); next } p && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            tag="v${version}-dev.${GITHUB_SHA::7}"
+          fi
+          gh release create "$tag" dist/* --draft --prerelease --target "$GITHUB_SHA" --title "Craft Publisher $tag" --generate-notes

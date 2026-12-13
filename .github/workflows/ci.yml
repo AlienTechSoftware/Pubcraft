@@ -1,0 +1,187 @@
+# Adapted from AlienTechSoftware/notecraft CI workflow.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "2"
+  CARGO_PROFILE_DEV_DEBUG: "1"
+  CARGO_PROFILE_TEST_DEBUG: "1"
+  RUST_BACKTRACE: "1"
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != "pull_request" ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          count=$(printf '%s\n' "$files" | grep -c . || true)
+          code=false
+          if [[ "$count" -eq 0 || "$count" -ge 3000 ]]; then code=true; fi
+          while IFS= read -r f; do
+            [[ -z "$f" ]] && continue
+            case "$f" in
+              .github/workflows/release.yml) ;;
+              docs/*) ;;
+              */*) code=true ;;
+              *.md) ;;
+              *) code=true ;;
+            esac
+          done <<< "$files"
+          echo "$count changed paths; Rust jobs needed: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  fmt:
+    name: fmt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Rust
+        run: rustup show active-toolchain
+      - run: cargo fmt --all -- --check
+
+  clippy:
+    name: clippy
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Linux build dependencies
+        run: bash .github/scripts/linux-deps.sh build
+      - name: Install Rust
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  platform-build-test:
+    name: build/test (${{ matrix.platform }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+            build-jobs: "2"
+          - platform: windows
+            runner: windows-2025
+            build-jobs: "4"
+          - platform: macos
+            runner: macos-26
+            retry-runner: macos-15
+            build-jobs: "3"
+            timeout-minutes: 150
+    runs-on: ${{ github.run_attempt > 1 && matrix.retry-runner || matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout-minutes || 90 }}
+    env:
+      CARGO_BUILD_JOBS: ${{ matrix.build-jobs }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Linux build dependencies
+        if: matrix.platform == 'linux'
+        run: bash .github/scripts/linux-deps.sh test
+      - name: Install Rust
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: ${{ matrix.platform }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Run unit tests
+        run: cargo test --workspace --locked
+      - name: Build binary
+        run: cargo build --workspace --locked
+
+  ci-status:
+    name: CI
+    runs-on: ubuntu-latest
+    needs: [changes, fmt, clippy, platform-build-test]
+    if: always()
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check CI result
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          FMT: ${{ needs.fmt.result }}
+          CLIPPY: ${{ needs.clippy.result }}
+          BUILD_TEST: ${{ needs.platform-build-test.result }}
+        run: |
+          if [[ "$CHANGES" != "success" ]]; then
+            echo "The change filter did not succeed ($CHANGES)"
+            exit 1
+          fi
+          if [[ "$CODE" != "true" && "$CODE" != "false" ]]; then
+            echo "Unexpected change filter output: '$CODE'"
+            exit 1
+          fi
+          if [[ "$FMT" != "success" ]]; then
+            echo "Formatting check failed"
+            exit 1
+          fi
+          for result in "$CLIPPY" "$BUILD_TEST"; do
+            if [[ "$result" != "success" && ! ( "$CODE" == "false" && "$result" == "skipped" ) ]]; then
+              echo "Quality checks failed"
+              exit 1
+            fi
+          done
+          if [[ "$CODE" != "true" ]]; then
+            echo "Only prose or release workflow files changed: skipped build, test, and clippy"
+          fi
+          echo "Quality checks passed"
+      - name: Check current merge-hold label
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          hold=$(gh api "repos/$REPO/pulls/$PR" --jq '[.labels[].name | ascii_downcase] | index("do-not-merge") != null')
+          case "$hold" in
+            false) ;;
+            true) echo "::error::This PR carries the do-not-merge label"; exit 1 ;;
+            *) echo "::error::Could not determine whether the PR is on hold"; exit 1 ;;
+          esac

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use craft_keymap::{
@@ -268,7 +268,9 @@ impl PublisherApp {
     }
 
     fn selected_objects_copy(&self) -> Vec<PubObject> {
-        let Some(page) = self.pub_doc.current_page() else { return Vec::new() };
+        let Some(page) = self.pub_doc.current_page() else {
+            return Vec::new();
+        };
         page.objects
             .iter()
             .filter(|o| self.canvas.selected_ids.contains(&o.id))
@@ -295,7 +297,11 @@ impl PublisherApp {
     fn insert_shape(&mut self, shape_kind: ShapeKind) {
         let id = self.pub_doc.alloc_id();
         let pal = self.pub_doc.color_scheme.palette();
-        let h = if shape_kind == ShapeKind::Line { 8.0 } else { 110.0 };
+        let h = if shape_kind == ShapeKind::Line {
+            8.0
+        } else {
+            110.0
+        };
         let obj = PubObject {
             id,
             name: shape_kind.label().to_owned(),
@@ -308,12 +314,20 @@ impl PublisherApp {
             group_id: None,
             kind: PubObjectKind::Shape(ShapeData {
                 shape_kind,
-                fill: if shape_kind == ShapeKind::Line { [0, 0, 0, 0] } else { pal.accent2 },
+                fill: if shape_kind == ShapeKind::Line {
+                    [0, 0, 0, 0]
+                } else {
+                    pal.accent2
+                },
                 fill_end: None,
                 stroke: pal.primary,
                 stroke_width: 1.5,
                 dashed: false,
-                corner_radius: if shape_kind == ShapeKind::RoundedRect { 10.0 } else { 0.0 },
+                corner_radius: if shape_kind == ShapeKind::RoundedRect {
+                    10.0
+                } else {
+                    0.0
+                },
             }),
         };
         self.insert_object_centered(obj);
@@ -353,7 +367,11 @@ impl PublisherApp {
             ),
             BuildingBlockKind::MonthlyCalendar { year: _, month } => (
                 [440.0, 230.0],
-                if month == 12 { "DECEMBER 2026" } else { "MONTHLY CALENDAR" },
+                if month == 12 {
+                    "DECEMBER 2026"
+                } else {
+                    "MONTHLY CALENDAR"
+                },
                 "Monthly Schedule",
                 [255, 255, 255, 255],
                 pal.text_dark,
@@ -455,7 +473,7 @@ impl PublisherApp {
         self.insert_object_centered(obj);
     }
 
-    fn insert_picture_from_file(&mut self, path: &PathBuf) {
+    fn insert_picture_from_file(&mut self, path: &Path) {
         match std::fs::read(path) {
             Ok(bytes) => match image::load_from_memory(&bytes) {
                 Ok(img) => {
@@ -613,12 +631,15 @@ impl PublisherApp {
         if let Some(b) = brush {
             self.format_brush = Some(b);
             self.canvas.active_tool = ActiveTool::FormatPainter;
-            self.status_toast = Some("Format Painter active: click another object to apply.".to_owned());
+            self.status_toast =
+                Some("Format Painter active: click another object to apply.".to_owned());
         }
     }
 
     fn apply_format_brush(&mut self, target_id: u64) {
-        let Some(b) = self.format_brush.clone() else { return };
+        let Some(b) = self.format_brush.clone() else {
+            return;
+        };
         self.push_undo();
         if let Some(page) = self.pub_doc.current_page_mut()
             && let Some(obj) = page.objects.iter_mut().find(|o| o.id == target_id)
@@ -667,17 +688,22 @@ impl PublisherApp {
             }
             self.pub_doc.dirty = true;
             self.issues = run_design_checker(&self.pub_doc);
-            self.status_toast = Some("Linked text boxes: overflow will flow automatically.".to_owned());
+            self.status_toast =
+                Some("Linked text boxes: overflow will flow automatically.".to_owned());
         }
     }
 
     fn break_text_box_link(&mut self, obj_id: u64) {
         self.push_undo();
         if let Some(page) = self.pub_doc.current_page_mut() {
-            let next_id = page.objects.iter().find(|o| o.id == obj_id).and_then(|o| match &o.kind {
-                PubObjectKind::TextBox(tb) => tb.linked_next,
-                _ => None,
-            });
+            let next_id =
+                page.objects
+                    .iter()
+                    .find(|o| o.id == obj_id)
+                    .and_then(|o| match &o.kind {
+                        PubObjectKind::TextBox(tb) => tb.linked_next,
+                        _ => None,
+                    });
             for obj in &mut page.objects {
                 if obj.id == obj_id
                     && let PubObjectKind::TextBox(tb) = &mut obj.kind
@@ -703,7 +729,9 @@ impl PublisherApp {
         let [pw, ph] = self.pub_doc.page_dims_pt();
         let m = self.pub_doc.margins;
         let sel = self.canvas.selected_ids.clone();
-        let Some(page) = self.pub_doc.current_page_mut() else { return };
+        let Some(page) = self.pub_doc.current_page_mut() else {
+            return;
+        };
 
         let mut indices: Vec<usize> = page
             .objects
@@ -772,7 +800,9 @@ impl PublisherApp {
                 }
             }
             AlignOp::DistributeH if indices.len() >= 3 => {
-                indices.sort_by(|&a, &b| page.objects[a].rect_pt[0].total_cmp(&page.objects[b].rect_pt[0]));
+                indices.sort_by(|&a, &b| {
+                    page.objects[a].rect_pt[0].total_cmp(&page.objects[b].rect_pt[0])
+                });
                 let first_x = page.objects[indices[0]].rect_pt[0];
                 let last_r = page.objects[*indices.last().unwrap_or(&0)].rect_pt[0]
                     + page.objects[*indices.last().unwrap_or(&0)].rect_pt[2];
@@ -785,7 +815,9 @@ impl PublisherApp {
                 }
             }
             AlignOp::DistributeV if indices.len() >= 3 => {
-                indices.sort_by(|&a, &b| page.objects[a].rect_pt[1].total_cmp(&page.objects[b].rect_pt[1]));
+                indices.sort_by(|&a, &b| {
+                    page.objects[a].rect_pt[1].total_cmp(&page.objects[b].rect_pt[1])
+                });
                 let first_y = page.objects[indices[0]].rect_pt[1];
                 let last_b = page.objects[*indices.last().unwrap_or(&0)].rect_pt[1]
                     + page.objects[*indices.last().unwrap_or(&0)].rect_pt[3];
@@ -817,7 +849,8 @@ impl PublisherApp {
                     {
                         self.pub_doc.active_page = p_idx;
                         self.canvas.selected_ids = vec![obj.id];
-                        self.status_toast = Some(format!("Found '{}' on Page {}", self.find_query, p_idx + 1));
+                        self.status_toast =
+                            Some(format!("Found '{}' on Page {}", self.find_query, p_idx + 1));
                         return;
                     }
                 }
@@ -914,16 +947,15 @@ impl PublisherApp {
                 if let Some(path) = self.pub_doc.file_path.clone() {
                     self.save_to_path(&PathBuf::from(path));
                 } else {
-                    self.path_input = format!("{}.pubx", self.pub_doc.title.trim_end_matches(".pubx"));
+                    self.path_input =
+                        format!("{}.pubx", self.pub_doc.title.trim_end_matches(".pubx"));
                     self.backstage = Some(BackstageTab::SaveAs);
                 }
             }
             CMD_SAVE_AS => {
-                self.path_input = self
-                    .pub_doc
-                    .file_path
-                    .clone()
-                    .unwrap_or_else(|| format!("{}.pubx", self.pub_doc.title.trim_end_matches(".pubx")));
+                self.path_input = self.pub_doc.file_path.clone().unwrap_or_else(|| {
+                    format!("{}.pubx", self.pub_doc.title.trim_end_matches(".pubx"))
+                });
                 self.backstage = Some(BackstageTab::SaveAs);
             }
             CMD_EXPORT_PDF => {
@@ -1004,9 +1036,10 @@ impl PublisherApp {
             CMD_INSERT_TABLE => self.insert_table(4, 3),
             CMD_INSERT_SHAPE => self.insert_shape(ShapeKind::Rectangle),
             CMD_INSERT_WORDART => self.insert_wordart(),
-            CMD_INSERT_CALENDAR => {
-                self.insert_building_block(BuildingBlockKind::MonthlyCalendar { year: 2026, month: 12 })
-            }
+            CMD_INSERT_CALENDAR => self.insert_building_block(BuildingBlockKind::MonthlyCalendar {
+                year: 2026,
+                month: 12,
+            }),
             CMD_INSERT_PAGE => {
                 self.push_undo();
                 self.pub_doc.add_blank_page(self.pub_doc.active_page);
@@ -1123,7 +1156,9 @@ impl PublisherApp {
     }
 
     fn reorder_selected(&mut self, mode: ReorderMode) {
-        let Some(&target_id) = self.canvas.selected_ids.first() else { return };
+        let Some(&target_id) = self.canvas.selected_ids.first() else {
+            return;
+        };
         self.push_undo();
         if let Some(page) = self.pub_doc.current_page_mut()
             && let Some(idx) = page.objects.iter().position(|o| o.id == target_id)
@@ -1152,7 +1187,7 @@ impl PublisherApp {
         }
     }
 
-    fn save_to_path(&mut self, path: &PathBuf) {
+    fn save_to_path(&mut self, path: &Path) {
         match serde_json::to_vec_pretty(&self.pub_doc) {
             Ok(bytes) => match craft_atomic::atomic_write(path, &bytes) {
                 Ok(()) => {
@@ -1169,7 +1204,7 @@ impl PublisherApp {
         }
     }
 
-    fn load_from_path(&mut self, path: &PathBuf) {
+    fn load_from_path(&mut self, path: &Path) {
         match std::fs::read(path) {
             Ok(bytes) => match serde_json::from_slice::<Publication>(&bytes) {
                 Ok(mut loaded) => {
@@ -1190,7 +1225,9 @@ impl PublisherApp {
     }
 
     fn handle_screenshot_step(&mut self, ctx: &egui::Context) {
-        let Some(target_path) = self.screenshot_target.clone() else { return };
+        let Some(target_path) = self.screenshot_target.clone() else {
+            return;
+        };
         if self.screenshot_done {
             return;
         }
@@ -1206,7 +1243,11 @@ impl PublisherApp {
                     {
                         let _ = std::fs::create_dir_all(parent);
                     }
-                    let rgba_bytes: Vec<u8> = img.pixels.iter().flat_map(|c| [c.r(), c.g(), c.b(), c.a()]).collect();
+                    let rgba_bytes: Vec<u8> = img
+                        .pixels
+                        .iter()
+                        .flat_map(|c| [c.r(), c.g(), c.b(), c.a()])
+                        .collect();
                     let _ = image::save_buffer(
                         &target_path,
                         &rgba_bytes,
@@ -1225,11 +1266,8 @@ impl PublisherApp {
         }
 
         if self.screenshot_frames >= 120 && !self.capture_sent {
-            let (slot, cb) = craft_ui::capture::CaptureSlot::new(
-                ctx,
-                egui::ViewportId::ROOT,
-                64 * 1024 * 1024,
-            );
+            let (slot, cb) =
+                craft_ui::capture::CaptureSlot::new(ctx, egui::ViewportId::ROOT, 64 * 1024 * 1024);
             self.capture_slot = Some(slot);
             self.capture_sent = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(cb));
@@ -1296,27 +1334,28 @@ impl eframe::App for PublisherApp {
         }
 
         let pane_states_snapshot = self.pane_states;
-        let mut pane_host_data = HostAdapter {
-            app: self,
-            theme: &theme,
-            pending_cmds: &mut pending_cmds,
+        let pane_out = {
+            let mut pane_host_data = HostAdapter {
+                app: self,
+                theme: &theme,
+                pending_cmds: &mut pending_cmds,
+            };
+            PaneHost::new(Id::unique("mspub_panes"))
+                .policy(SidePolicy::Columns)
+                .max_fraction(0.35)
+                .body_margin(Margin::same(6))
+                .show(
+                    ui,
+                    &open_panes,
+                    |p| {
+                        pane_states_snapshot
+                            .iter()
+                            .find(|(pane, _)| pane == p)
+                            .map(|(_, s)| *s)
+                    },
+                    &mut pane_host_data,
+                )
         };
-        let pane_out = PaneHost::new(Id::unique("mspub_panes"))
-            .policy(SidePolicy::Columns)
-            .max_fraction(0.35)
-            .body_margin(Margin::same(6))
-            .show(
-                ui,
-                &open_panes,
-                |p| {
-                    pane_states_snapshot
-                        .iter()
-                        .find(|(pane, _)| pane == p)
-                        .map(|(_, s)| *s)
-                },
-                &mut pane_host_data,
-            );
-        drop(pane_host_data);
 
         for req in pane_out.requests {
             match req {
@@ -1331,12 +1370,14 @@ impl eframe::App for PublisherApp {
                     }
                 },
                 PaneRequest::Place(p, place) => {
-                    if let Some((_, st)) = self.pane_states.iter_mut().find(|(pane, _)| *pane == p) {
+                    if let Some((_, st)) = self.pane_states.iter_mut().find(|(pane, _)| *pane == p)
+                    {
                         st.place = place;
                     }
                 }
                 PaneRequest::Resize(p, size) => {
-                    if let Some((_, st)) = self.pane_states.iter_mut().find(|(pane, _)| *pane == p) {
+                    if let Some((_, st)) = self.pane_states.iter_mut().find(|(pane, _)| *pane == p)
+                    {
                         st.size = Some(size);
                     }
                     match p {
@@ -1345,7 +1386,8 @@ impl eframe::App for PublisherApp {
                     }
                 }
                 PaneRequest::FloatRect(p, rect) => {
-                    if let Some((_, st)) = self.pane_states.iter_mut().find(|(pane, _)| *pane == p) {
+                    if let Some((_, st)) = self.pane_states.iter_mut().find(|(pane, _)| *pane == p)
+                    {
                         st.float_rect = Some(rect);
                     }
                 }
@@ -1423,7 +1465,10 @@ impl eframe::App for PublisherApp {
                                 ui.separator();
                                 if ui.button("Create Text Box Link...").clicked() {
                                     self.canvas.active_tool = ActiveTool::LinkTextBox(sel_id);
-                                    self.status_toast = Some("Click a target text box to flow overflow text into it.".to_owned());
+                                    self.status_toast = Some(
+                                        "Click a target text box to flow overflow text into it."
+                                            .to_owned(),
+                                    );
                                     close_ctx = true;
                                 }
                                 if ui.button("Break Text Box Link").clicked() {
@@ -1475,7 +1520,12 @@ impl PublisherApp {
                 // Row 1: Quick Access Toolbar (left) + Centered Title ("Publication1 - Publisher")
                 Frame::new()
                     .fill(theme.title_bg)
-                    .inner_margin(Margin { left: 8, right: 8, top: 4, bottom: 2 })
+                    .inner_margin(Margin {
+                        left: 8,
+                        right: 8,
+                        top: 4,
+                        bottom: 2,
+                    })
                     .show(ui, |ui| {
                         let row_rect = ui.available_rect_before_wrap();
                         let qat_style = craft_ui::buttons::IconButtonStyle {
@@ -1506,7 +1556,9 @@ impl PublisherApp {
                         ui.horizontal(|ui| {
                             if IconButton::new("Save", vec2(22.0, 20.0), &qat_style)
                                 .show(ui, |ui, r, tint| {
-                                    egui::Image::new(icon_source("save")).tint(tint).paint_at(ui, r.shrink(3.5));
+                                    egui::Image::new(icon_source("save"))
+                                        .tint(tint)
+                                        .paint_at(ui, r.shrink(3.5));
                                 })
                                 .on_hover_text("Save (Ctrl+S)")
                                 .clicked()
@@ -1515,7 +1567,9 @@ impl PublisherApp {
                             }
                             if IconButton::new("Undo", vec2(22.0, 20.0), &qat_style)
                                 .show(ui, |ui, r, tint| {
-                                    egui::Image::new(icon_source("undo")).tint(tint).paint_at(ui, r.shrink(3.5));
+                                    egui::Image::new(icon_source("undo"))
+                                        .tint(tint)
+                                        .paint_at(ui, r.shrink(3.5));
                                 })
                                 .on_hover_text("Undo (Ctrl+Z)")
                                 .clicked()
@@ -1524,7 +1578,9 @@ impl PublisherApp {
                             }
                             if IconButton::new("Redo", vec2(22.0, 20.0), &qat_style)
                                 .show(ui, |ui, r, tint| {
-                                    egui::Image::new(icon_source("redo")).tint(tint).paint_at(ui, r.shrink(3.5));
+                                    egui::Image::new(icon_source("redo"))
+                                        .tint(tint)
+                                        .paint_at(ui, r.shrink(3.5));
                                 })
                                 .on_hover_text("Redo (Ctrl+Y)")
                                 .clicked()
@@ -1614,7 +1670,9 @@ impl PublisherApp {
 
                     // File button on teal bar
                     let file_btn = egui::Button::new(
-                        egui::RichText::new("  File  ").color(Color32::WHITE).size(12.5),
+                        egui::RichText::new("  File  ")
+                            .color(Color32::WHITE)
+                            .size(12.5),
                     )
                     .fill(Color32::TRANSPARENT)
                     .stroke(Stroke::NONE)
@@ -1629,17 +1687,28 @@ impl PublisherApp {
                         .map(|t| t.label().len() as f32 * 7.6 + 22.0)
                         .collect();
                     let sel_idx = tabs.iter().position(|&t| t == self.ribbon_tab).unwrap_or(0);
-                    let fit = fit_whole(&widths, sel_idx, (ui.available_width() - 24.0).max(160.0), 32.0);
+                    let fit = fit_whole(
+                        &widths,
+                        sel_idx,
+                        (ui.available_width() - 24.0).max(160.0),
+                        32.0,
+                    );
                     for (idx, w) in fit.shown {
                         let tab = tabs[idx];
                         let active = tab == self.ribbon_tab;
-                        let bg = if active { theme.ribbon_bg } else { Color32::TRANSPARENT };
+                        let bg = if active {
+                            theme.ribbon_bg
+                        } else {
+                            Color32::TRANSPARENT
+                        };
                         let fg = if active { theme.accent } else { Color32::WHITE };
-                        let btn = egui::Button::new(egui::RichText::new(tab.label()).color(fg).size(12.5))
-                            .fill(bg)
-                            .stroke(Stroke::NONE)
-                            .corner_radius(CornerRadius::ZERO)
-                            .min_size(vec2(w, 26.0));
+                        let btn = egui::Button::new(
+                            egui::RichText::new(tab.label()).color(fg).size(12.5),
+                        )
+                        .fill(bg)
+                        .stroke(Stroke::NONE)
+                        .corner_radius(CornerRadius::ZERO)
+                        .min_size(vec2(w, 26.0));
                         if ui.add(btn).clicked() {
                             self.ribbon_tab = tab;
                         }
@@ -1649,11 +1718,12 @@ impl PublisherApp {
 
         // Ribbon Body Strip (#F3F3F3 flat Office 2016 ribbon)
         egui::Panel::top("mspub_ribbon_body")
-            .frame(
-                Frame::new()
-                    .fill(theme.ribbon_bg)
-                    .inner_margin(Margin { left: 6, right: 6, top: 6, bottom: 3 }),
-            )
+            .frame(Frame::new().fill(theme.ribbon_bg).inner_margin(Margin {
+                left: 6,
+                right: 6,
+                top: 6,
+                bottom: 3,
+            }))
             .show_separator_line(true)
             .show(ui, |ui| {
                 let btn_style = theme.icon_button_style();
@@ -1661,7 +1731,9 @@ impl PublisherApp {
                 match self.ribbon_tab {
                     RibbonTab::Home => self.show_home_ribbon(ui, theme, &btn_style, pending),
                     RibbonTab::Insert => self.show_insert_ribbon(ui, theme, &btn_style, pending),
-                    RibbonTab::PageDesign => self.show_page_design_ribbon(ui, theme, &btn_style, pending),
+                    RibbonTab::PageDesign => {
+                        self.show_page_design_ribbon(ui, theme, &btn_style, pending)
+                    }
                     RibbonTab::Mailings => self.show_mailings_ribbon(ui, theme),
                     RibbonTab::Review => self.show_review_ribbon(ui, theme, &btn_style, pending),
                     RibbonTab::View => self.show_view_ribbon(ui, theme, &btn_style, pending),
@@ -1680,13 +1752,18 @@ impl PublisherApp {
     ) {
         let first_sel = self.canvas.selected_ids.first().copied();
         let tb_snapshot = first_sel.and_then(|id| {
-            self.pub_doc.current_page()?.objects.iter().find(|o| o.id == id).and_then(|o| {
-                if let PubObjectKind::TextBox(tb) = &o.kind {
-                    Some(tb.clone())
-                } else {
-                    None
-                }
-            })
+            self.pub_doc
+                .current_page()?
+                .objects
+                .iter()
+                .find(|o| o.id == id)
+                .and_then(|o| {
+                    if let PubObjectKind::TextBox(tb) = &o.kind {
+                        Some(tb.clone())
+                    } else {
+                        None
+                    }
+                })
         });
 
         ui.horizontal(|ui| {
@@ -1715,7 +1792,9 @@ impl PublisherApp {
             flat_ribbon_group(ui, theme, "Font", |ui| {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
-                        let mut fam = tb_snapshot.as_ref().map_or_else(|| "Calibri".to_owned(), |t| t.font_family.clone());
+                        let mut fam = tb_snapshot
+                            .as_ref()
+                            .map_or_else(|| "Calibri".to_owned(), |t| t.font_family.clone());
                         ComboBox::from_id_salt("home_font_family")
                             .width(96.0)
                             .selected_text(&fam)
@@ -1734,8 +1813,13 @@ impl PublisherApp {
                             .width(46.0)
                             .selected_text(format!("{size_val:.0}"))
                             .show_ui(ui, |ui| {
-                                for s in [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0] {
-                                    if ui.selectable_value(&mut size_val, s, format!("{s:.0}")).changed()
+                                for s in [
+                                    8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0,
+                                    36.0, 48.0,
+                                ] {
+                                    if ui
+                                        .selectable_value(&mut size_val, s, format!("{s:.0}"))
+                                        .changed()
                                         && let Some(id) = first_sel
                                     {
                                         self.update_textbox(id, |tb| tb.font_size = s);
@@ -1764,10 +1848,24 @@ impl PublisherApp {
                             }
                         });
                         let pal = self.pub_doc.color_scheme.palette();
-                        for (tip, col) in [("Dark Text", pal.text_dark), ("Scheme Primary", pal.primary), ("Accent", pal.accent1)] {
-                            let (r, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
-                            ui.painter().rect_filled(r, 2.0, Color32::from_rgb(col[0], col[1], col[2]));
-                            ui.painter().rect_stroke(r, 2.0, Stroke::new(0.8, theme.hairline), StrokeKind::Inside);
+                        for (tip, col) in [
+                            ("Dark Text", pal.text_dark),
+                            ("Scheme Primary", pal.primary),
+                            ("Accent", pal.accent1),
+                        ] {
+                            let (r, resp) =
+                                ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
+                            ui.painter().rect_filled(
+                                r,
+                                2.0,
+                                Color32::from_rgb(col[0], col[1], col[2]),
+                            );
+                            ui.painter().rect_stroke(
+                                r,
+                                2.0,
+                                Stroke::new(0.8, theme.hairline),
+                                StrokeKind::Inside,
+                            );
                             if resp.on_hover_text(tip).clicked()
                                 && let Some(id) = first_sel
                             {
@@ -1789,33 +1887,64 @@ impl PublisherApp {
                                 self.update_textbox(id, |tb| tb.bulleted = !tb.bulleted);
                             }
                         });
-                        if ui.small_button("Hyphen").on_hover_text("Toggle hyphenation").clicked()
+                        if ui
+                            .small_button("Hyphen")
+                            .on_hover_text("Toggle hyphenation")
+                            .clicked()
                             && let Some(id) = first_sel
                         {
                             self.update_textbox(id, |tb| tb.hyphenate = !tb.hyphenate);
                         }
                     });
                     ui.horizontal(|ui| {
-                        ribbon_icon_btn(ui, "Align Left", "align_left", cur_align == Some(TextAlign::Left), btn_style, || {
-                            if let Some(id) = first_sel {
-                                self.update_textbox(id, |tb| tb.align = TextAlign::Left);
-                            }
-                        });
-                        ribbon_icon_btn(ui, "Center", "align_center", cur_align == Some(TextAlign::Center), btn_style, || {
-                            if let Some(id) = first_sel {
-                                self.update_textbox(id, |tb| tb.align = TextAlign::Center);
-                            }
-                        });
-                        ribbon_icon_btn(ui, "Align Right", "align_right", cur_align == Some(TextAlign::Right), btn_style, || {
-                            if let Some(id) = first_sel {
-                                self.update_textbox(id, |tb| tb.align = TextAlign::Right);
-                            }
-                        });
-                        ribbon_icon_btn(ui, "Justify", "align_justify", cur_align == Some(TextAlign::Justify), btn_style, || {
-                            if let Some(id) = first_sel {
-                                self.update_textbox(id, |tb| tb.align = TextAlign::Justify);
-                            }
-                        });
+                        ribbon_icon_btn(
+                            ui,
+                            "Align Left",
+                            "align_left",
+                            cur_align == Some(TextAlign::Left),
+                            btn_style,
+                            || {
+                                if let Some(id) = first_sel {
+                                    self.update_textbox(id, |tb| tb.align = TextAlign::Left);
+                                }
+                            },
+                        );
+                        ribbon_icon_btn(
+                            ui,
+                            "Center",
+                            "align_center",
+                            cur_align == Some(TextAlign::Center),
+                            btn_style,
+                            || {
+                                if let Some(id) = first_sel {
+                                    self.update_textbox(id, |tb| tb.align = TextAlign::Center);
+                                }
+                            },
+                        );
+                        ribbon_icon_btn(
+                            ui,
+                            "Align Right",
+                            "align_right",
+                            cur_align == Some(TextAlign::Right),
+                            btn_style,
+                            || {
+                                if let Some(id) = first_sel {
+                                    self.update_textbox(id, |tb| tb.align = TextAlign::Right);
+                                }
+                            },
+                        );
+                        ribbon_icon_btn(
+                            ui,
+                            "Justify",
+                            "align_justify",
+                            cur_align == Some(TextAlign::Justify),
+                            btn_style,
+                            || {
+                                if let Some(id) = first_sel {
+                                    self.update_textbox(id, |tb| tb.align = TextAlign::Justify);
+                                }
+                            },
+                        );
                     });
                 });
             });
@@ -1831,7 +1960,8 @@ impl PublisherApp {
                                 if let Some(id) = first_sel {
                                     self.update_textbox(id, |tb| preset.apply_to(tb, pal));
                                 } else {
-                                    self.status_toast = Some("Select a text box to apply a style.".to_owned());
+                                    self.status_toast =
+                                        Some("Select a text box to apply a style.".to_owned());
                                 }
                                 ui.close();
                             }
@@ -1855,11 +1985,12 @@ impl PublisherApp {
                         self.canvas.active_tool == ActiveTool::DrawTextBox,
                         theme,
                         || {
-                            self.canvas.active_tool = if self.canvas.active_tool == ActiveTool::DrawTextBox {
-                                ActiveTool::Select
-                            } else {
-                                ActiveTool::DrawTextBox
-                            };
+                            self.canvas.active_tool =
+                                if self.canvas.active_tool == ActiveTool::DrawTextBox {
+                                    ActiveTool::Select
+                                } else {
+                                    ActiveTool::DrawTextBox
+                                };
                         },
                     );
                     tall_ribbon_btn(ui, "Pictures", "picture", false, theme, || {
@@ -1985,7 +2116,10 @@ impl PublisherApp {
                         self.insert_building_block(BuildingBlockKind::HeaderBanner);
                     });
                     tall_ribbon_btn(ui, "Calendars", "calendar", false, theme, || {
-                        self.insert_building_block(BuildingBlockKind::MonthlyCalendar { year: 2026, month: 12 });
+                        self.insert_building_block(BuildingBlockKind::MonthlyCalendar {
+                            year: 2026,
+                            month: 12,
+                        });
                     });
                     ui.vertical(|ui| {
                         if ui.small_button("Pull Quote").clicked() {
@@ -2078,9 +2212,16 @@ impl PublisherApp {
             // Layout (matching picture-1.png: Guides + Align To [x] Guides / [x] Objects)
             flat_ribbon_group(ui, theme, "Layout", |ui| {
                 ui.horizontal(|ui| {
-                    tall_ribbon_btn(ui, "Guides", "guides", self.pub_doc.guides.show_guides, theme, || {
-                        self.pub_doc.guides.show_guides = !self.pub_doc.guides.show_guides;
-                    });
+                    tall_ribbon_btn(
+                        ui,
+                        "Guides",
+                        "guides",
+                        self.pub_doc.guides.show_guides,
+                        theme,
+                        || {
+                            self.pub_doc.guides.show_guides = !self.pub_doc.guides.show_guides;
+                        },
+                    );
                     ui.vertical(|ui| {
                         ui.small("Align To");
                         ui.checkbox(&mut self.pub_doc.guides.snap_to_guides, "Guides");
@@ -2097,11 +2238,19 @@ impl PublisherApp {
                         pending.push(CommandRef::from(CMD_DELETE_PAGE));
                     }
                     ui.horizontal(|ui| {
-                        if ui.small_button("Up").on_hover_text("Move page earlier").clicked() {
+                        if ui
+                            .small_button("Up")
+                            .on_hover_text("Move page earlier")
+                            .clicked()
+                        {
                             self.push_undo();
                             self.pub_doc.move_page_up(self.pub_doc.active_page);
                         }
-                        if ui.small_button("Down").on_hover_text("Move page later").clicked() {
+                        if ui
+                            .small_button("Down")
+                            .on_hover_text("Move page later")
+                            .clicked()
+                        {
                             self.push_undo();
                             self.pub_doc.move_page_down(self.pub_doc.active_page);
                         }
@@ -2130,7 +2279,8 @@ impl PublisherApp {
                                     let idx = c * rows + r;
                                     if let Some(&cs) = ColorSchemeId::ALL.get(idx) {
                                         let active = self.pub_doc.color_scheme == cs;
-                                        let (rect, resp) = ui.allocate_exact_size(vec2(96.0, 18.0), Sense::click());
+                                        let (rect, resp) = ui
+                                            .allocate_exact_size(vec2(96.0, 18.0), Sense::click());
                                         if active || resp.hovered() {
                                             ui.painter().rect_filled(
                                                 rect,
@@ -2145,10 +2295,17 @@ impl PublisherApp {
                                         let swatches = cs.swatches();
                                         for (si, rgb) in swatches.iter().enumerate() {
                                             let sr = Rect::from_min_size(
-                                                pos2(rect.left() + 3.0 + si as f32 * 6.5, rect.top() + 4.0),
+                                                pos2(
+                                                    rect.left() + 3.0 + si as f32 * 6.5,
+                                                    rect.top() + 4.0,
+                                                ),
                                                 vec2(6.0, 10.0),
                                             );
-                                            ui.painter().rect_filled(sr, 0.0, Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
+                                            ui.painter().rect_filled(
+                                                sr,
+                                                0.0,
+                                                Color32::from_rgb(rgb[0], rgb[1], rgb[2]),
+                                            );
                                         }
                                         ui.painter().text(
                                             pos2(rect.left() + 39.0, rect.center().y),
@@ -2189,13 +2346,21 @@ impl PublisherApp {
                         if ui.button("Scheme Top Gradient").clicked()
                             && let Some(p) = self.pub_doc.current_page_mut()
                         {
-                            p.background = PageBackground::TopGradient(pal.accent2, [255, 255, 255, 255]);
+                            p.background =
+                                PageBackground::TopGradient(pal.accent2, [255, 255, 255, 255]);
                             ui.close();
                         }
                     });
-                    tall_ribbon_btn(ui, "Master\nPages", "master", self.pub_doc.editing_master, theme, || {
-                        pending.push(CommandRef::from(CMD_TOGGLE_MASTER));
-                    });
+                    tall_ribbon_btn(
+                        ui,
+                        "Master\nPages",
+                        "master",
+                        self.pub_doc.editing_master,
+                        theme,
+                        || {
+                            pending.push(CommandRef::from(CMD_TOGGLE_MASTER));
+                        },
+                    );
                 });
             });
         });
@@ -2251,7 +2416,11 @@ impl PublisherApp {
                             self.pub_doc.mail_merge.current_index =
                                 self.pub_doc.mail_merge.current_index.saturating_sub(1);
                         }
-                        let shown = if count == 0 { 0 } else { self.pub_doc.mail_merge.current_index + 1 };
+                        let shown = if count == 0 {
+                            0
+                        } else {
+                            self.pub_doc.mail_merge.current_index + 1
+                        };
                         ui.label(format!("{shown} of {count}"));
                         if ui.small_button(">").clicked() && count > 0 {
                             self.pub_doc.mail_merge.current_index =
@@ -2262,7 +2431,10 @@ impl PublisherApp {
             });
             flat_ribbon_group(ui, theme, "Finish", |ui| {
                 tall_ribbon_btn(ui, "Export\nPDF", "pdf", false, theme, || {
-                    self.path_input = format!("{}_merged.pdf", self.pub_doc.title.trim_end_matches(".pubx"));
+                    self.path_input = format!(
+                        "{}_merged.pdf",
+                        self.pub_doc.title.trim_end_matches(".pubx")
+                    );
                     self.backstage = Some(BackstageTab::Export);
                 });
             });
@@ -2295,8 +2467,15 @@ impl PublisherApp {
                     .sum();
                 let objects: usize = self.pub_doc.pages.iter().map(|p| p.objects.len()).sum();
                 ui.vertical(|ui| {
-                    ui.label(format!("{} page(s)  •  {} object(s)", self.pub_doc.pages.len(), objects));
-                    ui.label(format!("{words} words  •  {} preflight notes", self.issues.len()));
+                    ui.label(format!(
+                        "{} page(s)  •  {} object(s)",
+                        self.pub_doc.pages.len(),
+                        objects
+                    ));
+                    ui.label(format!(
+                        "{words} words  •  {} preflight notes",
+                        self.issues.len()
+                    ));
                 });
             });
         });
@@ -2313,25 +2492,53 @@ impl PublisherApp {
             // Views (matching picture-6.png: Normal, Master Page)
             flat_ribbon_group(ui, theme, "Views", |ui| {
                 ui.horizontal(|ui| {
-                    tall_ribbon_btn(ui, "Normal", "single_page", !self.pub_doc.editing_master, theme, || {
-                        self.pub_doc.editing_master = false;
-                    });
-                    tall_ribbon_btn(ui, "Master\nPage", "master", self.pub_doc.editing_master, theme, || {
-                        self.pub_doc.editing_master = true;
-                    });
+                    tall_ribbon_btn(
+                        ui,
+                        "Normal",
+                        "single_page",
+                        !self.pub_doc.editing_master,
+                        theme,
+                        || {
+                            self.pub_doc.editing_master = false;
+                        },
+                    );
+                    tall_ribbon_btn(
+                        ui,
+                        "Master\nPage",
+                        "master",
+                        self.pub_doc.editing_master,
+                        theme,
+                        || {
+                            self.pub_doc.editing_master = true;
+                        },
+                    );
                 });
             });
 
             // Layout (matching picture-6.png: Single Page, Two-Page Spread)
             flat_ribbon_group(ui, theme, "Layout", |ui| {
                 ui.horizontal(|ui| {
-                    tall_ribbon_btn(ui, "Single\nPage", "single_page", !self.pub_doc.two_page_spread, theme, || {
-                        self.pub_doc.two_page_spread = false;
-                        self.canvas.request_fit_page = true;
-                    });
-                    tall_ribbon_btn(ui, "Two-Page\nSpread", "spread", self.pub_doc.two_page_spread, theme, || {
-                        pending.push(CommandRef::from(CMD_TOGGLE_SPREAD));
-                    });
+                    tall_ribbon_btn(
+                        ui,
+                        "Single\nPage",
+                        "single_page",
+                        !self.pub_doc.two_page_spread,
+                        theme,
+                        || {
+                            self.pub_doc.two_page_spread = false;
+                            self.canvas.request_fit_page = true;
+                        },
+                    );
+                    tall_ribbon_btn(
+                        ui,
+                        "Two-Page\nSpread",
+                        "spread",
+                        self.pub_doc.two_page_spread,
+                        theme,
+                        || {
+                            pending.push(CommandRef::from(CMD_TOGGLE_SPREAD));
+                        },
+                    );
                 });
             });
 
@@ -2346,12 +2553,18 @@ impl PublisherApp {
                         if ui.checkbox(&mut self.prefs.show_rulers, "Rulers").changed() {
                             self.save_prefs();
                         }
-                        if ui.checkbox(&mut self.prefs.show_nav_pane, "Page Navigation").changed() {
+                        if ui
+                            .checkbox(&mut self.prefs.show_nav_pane, "Page Navigation")
+                            .changed()
+                        {
                             self.save_prefs();
                         }
                     });
                     ui.vertical(|ui| {
-                        if ui.checkbox(&mut self.prefs.show_inspector, "Format Inspector").changed() {
+                        if ui
+                            .checkbox(&mut self.prefs.show_inspector, "Format Inspector")
+                            .changed()
+                        {
                             self.save_prefs();
                         }
                         ui.checkbox(&mut self.show_classic_menu, "Classic Menu Bar");
@@ -2362,9 +2575,16 @@ impl PublisherApp {
             // Zoom (matching picture-6.png: 100%, Whole Page, Zoom dropdown, Page Width)
             flat_ribbon_group(ui, theme, "Zoom", |ui| {
                 ui.horizontal(|ui| {
-                    tall_ribbon_btn(ui, "100%", "zoom_in", (self.canvas.zoom - 1.0).abs() < 0.02, theme, || {
-                        pending.push(CommandRef::from(CMD_ZOOM_100));
-                    });
+                    tall_ribbon_btn(
+                        ui,
+                        "100%",
+                        "zoom_in",
+                        (self.canvas.zoom - 1.0).abs() < 0.02,
+                        theme,
+                        || {
+                            pending.push(CommandRef::from(CMD_ZOOM_100));
+                        },
+                    );
                     tall_ribbon_btn(ui, "Whole\nPage", "zoom_fit", false, theme, || {
                         pending.push(CommandRef::from(CMD_ZOOM_FIT));
                     });
@@ -2376,7 +2596,14 @@ impl PublisherApp {
                             .selected_text(format!("{pct}%"))
                             .show_ui(ui, |ui| {
                                 for z in [0.5, 0.71, 0.75, 1.0, 1.25, 1.5, 2.0] {
-                                    if ui.selectable_value(&mut z_val, z, format!("{}%", (z * 100.0).round() as i32)).changed() {
+                                    if ui
+                                        .selectable_value(
+                                            &mut z_val,
+                                            z,
+                                            format!("{}%", (z * 100.0).round() as i32),
+                                        )
+                                        .changed()
+                                    {
                                         self.canvas.zoom = z;
                                     }
                                 }
@@ -2396,8 +2623,15 @@ impl PublisherApp {
                         .width(74.0)
                         .selected_text(self.prefs.unit.label())
                         .show_ui(ui, |ui| {
-                            for u in [MeasureUnit::Inches, MeasureUnit::Centimeters, MeasureUnit::Points] {
-                                if ui.selectable_value(&mut self.prefs.unit, u, u.label()).changed() {
+                            for u in [
+                                MeasureUnit::Inches,
+                                MeasureUnit::Centimeters,
+                                MeasureUnit::Points,
+                            ] {
+                                if ui
+                                    .selectable_value(&mut self.prefs.unit, u, u.label())
+                                    .changed()
+                                {
                                     self.save_prefs();
                                 }
                             }
@@ -2407,7 +2641,10 @@ impl PublisherApp {
                         .selected_text(self.prefs.theme.label())
                         .show_ui(ui, |ui| {
                             for t in AppTheme::ALL {
-                                if ui.selectable_value(&mut self.prefs.theme, t, t.label()).changed() {
+                                if ui
+                                    .selectable_value(&mut self.prefs.theme, t, t.label())
+                                    .changed()
+                                {
                                     self.save_prefs();
                                 }
                             }
@@ -2464,11 +2701,17 @@ impl PublisherApp {
                         self.update_object(sel_id, |o| o.rect_pt[1] = unit.to_pt(y));
                     }
                     ui.label("W:");
-                    if ui.add(egui::DragValue::new(&mut w).speed(0.05).range(0.1..=40.0)).changed() {
+                    if ui
+                        .add(egui::DragValue::new(&mut w).speed(0.05).range(0.1..=40.0))
+                        .changed()
+                    {
                         self.update_object(sel_id, |o| o.rect_pt[2] = unit.to_pt(w).max(12.0));
                     }
                     ui.label("H:");
-                    if ui.add(egui::DragValue::new(&mut h).speed(0.05).range(0.1..=40.0)).changed() {
+                    if ui
+                        .add(egui::DragValue::new(&mut h).speed(0.05).range(0.1..=40.0))
+                        .changed()
+                    {
                         self.update_object(sel_id, |o| o.rect_pt[3] = unit.to_pt(h).max(8.0));
                     }
                 });
@@ -2496,7 +2739,11 @@ impl PublisherApp {
 
     fn show_status_bar(&mut self, ui: &mut Ui, theme: &ThemeTokens, pending: &mut Vec<CommandRef>) {
         egui::Panel::bottom("mspub_status_bar")
-            .frame(Frame::new().fill(theme.status_bg).inner_margin(Margin::symmetric(8, 3)))
+            .frame(
+                Frame::new()
+                    .fill(theme.status_bg)
+                    .inner_margin(Margin::symmetric(8, 3)),
+            )
             .show_separator_line(true)
             .show(ui, |ui| {
                 let btn_style = theme.icon_button_style();
@@ -2566,18 +2813,26 @@ impl PublisherApp {
                         let zoom_pct = (self.canvas.zoom * 100.0).round() as i32;
                         if IconButton::new("Whole Page", vec2(20.0, 18.0), &btn_style)
                             .show(ui, |ui, r, tint| {
-                                egui::Image::new(icon_source("zoom_fit")).tint(tint).paint_at(ui, r.shrink(3.0));
+                                egui::Image::new(icon_source("zoom_fit"))
+                                    .tint(tint)
+                                    .paint_at(ui, r.shrink(3.0));
                             })
                             .on_hover_text("Whole Page")
                             .clicked()
                         {
                             pending.push(CommandRef::from(CMD_ZOOM_FIT));
                         }
-                        ui.label(egui::RichText::new(format!("{zoom_pct}%")).color(fg).size(11.0));
+                        ui.label(
+                            egui::RichText::new(format!("{zoom_pct}%"))
+                                .color(fg)
+                                .size(11.0),
+                        );
                         if ui.small_button("+").clicked() {
                             pending.push(CommandRef::from(CMD_ZOOM_IN));
                         }
-                        ui.add(egui::Slider::new(&mut self.canvas.zoom, 0.25..=3.0).show_value(false));
+                        ui.add(
+                            egui::Slider::new(&mut self.canvas.zoom, 0.25..=3.0).show_value(false),
+                        );
                         if ui.small_button("−").clicked() {
                             pending.push(CommandRef::from(CMD_ZOOM_OUT));
                         }
@@ -2585,7 +2840,9 @@ impl PublisherApp {
                         if IconButton::new("Two-Page Spread", vec2(20.0, 18.0), &btn_style)
                             .selected(self.pub_doc.two_page_spread)
                             .show(ui, |ui, r, tint| {
-                                egui::Image::new(icon_source("spread")).tint(tint).paint_at(ui, r.shrink(3.0));
+                                egui::Image::new(icon_source("spread"))
+                                    .tint(tint)
+                                    .paint_at(ui, r.shrink(3.0));
                             })
                             .on_hover_text("Two-Page Spread")
                             .clicked()
@@ -2595,7 +2852,9 @@ impl PublisherApp {
                         if IconButton::new("Single Page", vec2(20.0, 18.0), &btn_style)
                             .selected(!self.pub_doc.two_page_spread)
                             .show(ui, |ui, r, tint| {
-                                egui::Image::new(icon_source("single_page")).tint(tint).paint_at(ui, r.shrink(3.0));
+                                egui::Image::new(icon_source("single_page"))
+                                    .tint(tint)
+                                    .paint_at(ui, r.shrink(3.0));
                             })
                             .on_hover_text("Single Page")
                             .clicked()
@@ -2619,15 +2878,29 @@ impl PublisherApp {
         egui::Panel::left("mspub_backstage_rail")
             .exact_size(136.0)
             .resizable(false)
-            .frame(Frame::new().fill(theme.title_bg).inner_margin(Margin::symmetric(0, 12)))
+            .frame(
+                Frame::new()
+                    .fill(theme.title_bg)
+                    .inner_margin(Margin::symmetric(0, 12)),
+            )
             .show_separator_line(false)
             .show(ui, |ui| {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.add_space(16.0);
                         let (r, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
-                        ui.painter().circle_stroke(r.center(), 14.0, Stroke::new(1.5, Color32::WHITE));
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, "←", FontId::proportional(16.0), Color32::WHITE);
+                        ui.painter().circle_stroke(
+                            r.center(),
+                            14.0,
+                            Stroke::new(1.5, Color32::WHITE),
+                        );
+                        ui.painter().text(
+                            r.center(),
+                            Align2::CENTER_CENTER,
+                            "←",
+                            FontId::proportional(16.0),
+                            Color32::WHITE,
+                        );
                         if resp.on_hover_text("Back to Publication").clicked() {
                             self.backstage = None;
                         }
@@ -2645,9 +2918,15 @@ impl PublisherApp {
                     ];
                     for (tab, label) in nav_items {
                         let sel = tab == active_tab;
-                        let bg = if sel { Color32::from_white_alpha(38) } else { Color32::TRANSPARENT };
+                        let bg = if sel {
+                            Color32::from_white_alpha(38)
+                        } else {
+                            Color32::TRANSPARENT
+                        };
                         let btn = egui::Button::new(
-                            egui::RichText::new(format!("    {label}")).color(Color32::WHITE).size(13.0),
+                            egui::RichText::new(format!("    {label}"))
+                                .color(Color32::WHITE)
+                                .size(13.0),
                         )
                         .fill(bg)
                         .stroke(Stroke::NONE)
@@ -2660,7 +2939,9 @@ impl PublisherApp {
 
                     ui.add_space(10.0);
                     let close_btn = egui::Button::new(
-                        egui::RichText::new("    Close Backstage").color(Color32::WHITE).size(12.5),
+                        egui::RichText::new("    Close Backstage")
+                            .color(Color32::WHITE)
+                            .size(12.5),
                     )
                     .fill(Color32::TRANSPARENT)
                     .stroke(Stroke::NONE)
@@ -2997,20 +3278,40 @@ impl PublisherApp {
                         });
                         egui::Grid::new("page_setup_margins").show(ui, |ui| {
                             ui.label("Top:");
-                            if ui.add(egui::DragValue::new(&mut top).speed(0.05).range(0.0..=5.0)).changed() {
+                            if ui
+                                .add(egui::DragValue::new(&mut top).speed(0.05).range(0.0..=5.0))
+                                .changed()
+                            {
                                 self.pub_doc.margins.top = unit.to_pt(top);
                             }
                             ui.label("Bottom:");
-                            if ui.add(egui::DragValue::new(&mut bottom).speed(0.05).range(0.0..=5.0)).changed() {
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut bottom)
+                                        .speed(0.05)
+                                        .range(0.0..=5.0),
+                                )
+                                .changed()
+                            {
                                 self.pub_doc.margins.bottom = unit.to_pt(bottom);
                             }
                             ui.end_row();
                             ui.label("Left:");
-                            if ui.add(egui::DragValue::new(&mut left).speed(0.05).range(0.0..=5.0)).changed() {
+                            if ui
+                                .add(egui::DragValue::new(&mut left).speed(0.05).range(0.0..=5.0))
+                                .changed()
+                            {
                                 self.pub_doc.margins.left = unit.to_pt(left);
                             }
                             ui.label("Right:");
-                            if ui.add(egui::DragValue::new(&mut right).speed(0.05).range(0.0..=5.0)).changed() {
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut right)
+                                        .speed(0.05)
+                                        .range(0.0..=5.0),
+                                )
+                                .changed()
+                            {
                                 self.pub_doc.margins.right = unit.to_pt(right);
                             }
                             ui.end_row();
@@ -3030,10 +3331,16 @@ impl PublisherApp {
                     .show(ctx, |ui| {
                         egui::Grid::new("find_replace_grid").show(ui, |ui| {
                             ui.label("Find what:");
-                            ui.add(egui::TextEdit::singleline(&mut self.find_query).desired_width(240.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.find_query)
+                                    .desired_width(240.0),
+                            );
                             ui.end_row();
                             ui.label("Replace with:");
-                            ui.add(egui::TextEdit::singleline(&mut self.replace_with).desired_width(240.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.replace_with)
+                                    .desired_width(240.0),
+                            );
                             ui.end_row();
                         });
                         ui.add_space(10.0);
@@ -3109,31 +3416,53 @@ impl PublisherApp {
                                     email: "casey@example.org".to_owned(),
                                 });
                             }
-                            ui.checkbox(&mut self.pub_doc.mail_merge.preview, "Live Preview on Canvas");
+                            ui.checkbox(
+                                &mut self.pub_doc.mail_merge.preview,
+                                "Live Preview on Canvas",
+                            );
                         });
                         ui.separator();
                         let mut remove_idx = None;
                         ScrollArea::vertical().max_height(230.0).show(ui, |ui| {
-                            egui::Grid::new("recipients_grid").striped(true).show(ui, |ui| {
-                                ui.strong("First");
-                                ui.strong("Last");
-                                ui.strong("Organization");
-                                ui.strong("Address");
-                                ui.strong("City / State / ZIP");
-                                ui.strong("");
-                                ui.end_row();
-                                for (idx, rec) in self.pub_doc.mail_merge.recipients.iter_mut().enumerate() {
-                                    ui.add(egui::TextEdit::singleline(&mut rec.first_name).desired_width(72.0));
-                                    ui.add(egui::TextEdit::singleline(&mut rec.last_name).desired_width(72.0));
-                                    ui.add(egui::TextEdit::singleline(&mut rec.organization).desired_width(120.0));
-                                    ui.add(egui::TextEdit::singleline(&mut rec.address).desired_width(120.0));
-                                    ui.add(egui::TextEdit::singleline(&mut rec.city_state_zip).desired_width(110.0));
-                                    if ui.small_button("Del").clicked() {
-                                        remove_idx = Some(idx);
-                                    }
+                            egui::Grid::new("recipients_grid")
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    ui.strong("First");
+                                    ui.strong("Last");
+                                    ui.strong("Organization");
+                                    ui.strong("Address");
+                                    ui.strong("City / State / ZIP");
+                                    ui.strong("");
                                     ui.end_row();
-                                }
-                            });
+                                    for (idx, rec) in
+                                        self.pub_doc.mail_merge.recipients.iter_mut().enumerate()
+                                    {
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut rec.first_name)
+                                                .desired_width(72.0),
+                                        );
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut rec.last_name)
+                                                .desired_width(72.0),
+                                        );
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut rec.organization)
+                                                .desired_width(120.0),
+                                        );
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut rec.address)
+                                                .desired_width(120.0),
+                                        );
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut rec.city_state_zip)
+                                                .desired_width(110.0),
+                                        );
+                                        if ui.small_button("Del").clicked() {
+                                            remove_idx = Some(idx);
+                                        }
+                                        ui.end_row();
+                                    }
+                                });
                         });
                         if let Some(i) = remove_idx {
                             self.pub_doc.mail_merge.recipients.remove(i);
@@ -3154,19 +3483,32 @@ impl PublisherApp {
                         let bi = &mut self.pub_doc.business_info;
                         egui::Grid::new("bi_editor_grid").show(ui, |ui| {
                             ui.label("Organization:");
-                            ui.add(egui::TextEdit::singleline(&mut bi.organization).desired_width(270.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut bi.organization)
+                                    .desired_width(270.0),
+                            );
                             ui.end_row();
                             ui.label("Individual:");
-                            ui.add(egui::TextEdit::singleline(&mut bi.individual).desired_width(270.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut bi.individual).desired_width(270.0),
+                            );
                             ui.end_row();
                             ui.label("Job Title:");
-                            ui.add(egui::TextEdit::singleline(&mut bi.job_title).desired_width(270.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut bi.job_title).desired_width(270.0),
+                            );
                             ui.end_row();
                             ui.label("Tagline:");
-                            ui.add(egui::TextEdit::singleline(&mut bi.tagline).desired_width(270.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut bi.tagline).desired_width(270.0),
+                            );
                             ui.end_row();
                             ui.label("Address:");
-                            ui.add(egui::TextEdit::multiline(&mut bi.address).desired_rows(2).desired_width(270.0));
+                            ui.add(
+                                egui::TextEdit::multiline(&mut bi.address)
+                                    .desired_rows(2)
+                                    .desired_width(270.0),
+                            );
                             ui.end_row();
                             ui.label("Phone:");
                             ui.add(egui::TextEdit::singleline(&mut bi.phone).desired_width(270.0));
@@ -3196,7 +3538,10 @@ impl PublisherApp {
                     .fixed_size(vec2(300.0, 100.0))
                     .show(ctx, |ui| {
                         ui.label("Page name:");
-                        ui.add(egui::TextEdit::singleline(&mut self.rename_page_buf).desired_width(260.0));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.rename_page_buf)
+                                .desired_width(260.0),
+                        );
                         ui.add_space(6.0);
                         ui.horizontal(|ui| {
                             if ui.button("OK").clicked() {
@@ -3270,9 +3615,17 @@ impl<'a> PaneContent<AppPane> for HostAdapter<'a> {
 impl<'a> HostAdapter<'a> {
     fn draw_page_navigation(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Pages").size(16.0).color(self.theme.accent));
+            ui.label(
+                egui::RichText::new("Pages")
+                    .size(16.0)
+                    .color(self.theme.accent),
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.small_button("+").on_hover_text("Insert Blank Page").clicked() {
+                if ui
+                    .small_button("+")
+                    .on_hover_text("Insert Blank Page")
+                    .clicked()
+                {
                     self.pending_cmds.push(CommandRef::from(CMD_INSERT_PAGE));
                 }
             });
@@ -3302,10 +3655,20 @@ impl<'a> HostAdapter<'a> {
                     .show(ui, |ui| {
                         ui.vertical_centered(|ui| {
                             let thumb_w = (ui.available_width() - 4.0).clamp(72.0, 118.0);
-                            let (thumb_rect, thumb_resp) =
-                                ui.allocate_exact_size(vec2(thumb_w, thumb_w * 1.24), Sense::click());
-                            paint_page_thumbnail(ui, ui.painter(), thumb_rect, &self.app.pub_doc, idx);
-                            ui.label(egui::RichText::new(format!("{}", idx + 1)).size(11.0).color(self.theme.text));
+                            let (thumb_rect, thumb_resp) = ui
+                                .allocate_exact_size(vec2(thumb_w, thumb_w * 1.24), Sense::click());
+                            paint_page_thumbnail(
+                                ui,
+                                ui.painter(),
+                                thumb_rect,
+                                &self.app.pub_doc,
+                                idx,
+                            );
+                            ui.label(
+                                egui::RichText::new(format!("{}", idx + 1))
+                                    .size(11.0)
+                                    .color(self.theme.text),
+                            );
                             thumb_resp
                         })
                         .inner
@@ -3332,7 +3695,10 @@ impl<'a> HostAdapter<'a> {
                 (InspectorTab::BuildingBlocks, "Blocks"),
                 (InspectorTab::DesignChecker, "Check"),
             ] {
-                if ui.selectable_label(self.app.inspector_tab == tab, label).clicked() {
+                if ui
+                    .selectable_label(self.app.inspector_tab == tab, label)
+                    .clicked()
+                {
                     self.app.inspector_tab = tab;
                 }
             }
@@ -3388,8 +3754,12 @@ impl<'a> HostAdapter<'a> {
         let unit = self.app.prefs.unit;
         let pal = self.app.pub_doc.color_scheme.palette();
         ScrollArea::vertical().show(ui, |ui| {
-            let Some(page) = self.app.pub_doc.current_page_mut() else { return };
-            let Some(obj) = page.objects.iter_mut().find(|o| o.id == sel_id) else { return };
+            let Some(page) = self.app.pub_doc.current_page_mut() else {
+                return;
+            };
+            let Some(obj) = page.objects.iter_mut().find(|o| o.id == sel_id) else {
+                return;
+            };
 
             ui.strong(obj.kind.type_name());
             ui.label("Name:");
@@ -3411,11 +3781,17 @@ impl<'a> HostAdapter<'a> {
                 }
                 ui.end_row();
                 ui.label("W:");
-                if ui.add(egui::DragValue::new(&mut w).speed(0.05).range(0.1..=40.0)).changed() {
+                if ui
+                    .add(egui::DragValue::new(&mut w).speed(0.05).range(0.1..=40.0))
+                    .changed()
+                {
                     obj.rect_pt[2] = unit.to_pt(w).max(12.0);
                 }
                 ui.label("H:");
-                if ui.add(egui::DragValue::new(&mut h).speed(0.05).range(0.1..=40.0)).changed() {
+                if ui
+                    .add(egui::DragValue::new(&mut h).speed(0.05).range(0.1..=40.0))
+                    .changed()
+                {
                     obj.rect_pt[3] = unit.to_pt(h).max(8.0);
                 }
                 ui.end_row();
@@ -3511,7 +3887,8 @@ impl<'a> HostAdapter<'a> {
 
             if let Some(id) = trigger_link_for {
                 self.app.canvas.active_tool = ActiveTool::LinkTextBox(id);
-                self.app.status_toast = Some("Click another text box on the page to link.".to_owned());
+                self.app.status_toast =
+                    Some("Click another text box on the page to link.".to_owned());
             }
             if let Some(id) = trigger_unlink_for {
                 self.app.break_text_box_link(id);
@@ -3529,7 +3906,10 @@ impl<'a> HostAdapter<'a> {
             BuildingBlockKind::PullQuote,
             BuildingBlockKind::Sidebar,
             BuildingBlockKind::CouponBox,
-            BuildingBlockKind::MonthlyCalendar { year: 2026, month: 12 },
+            BuildingBlockKind::MonthlyCalendar {
+                year: 2026,
+                month: 12,
+            },
             BuildingBlockKind::BadgeRibbon,
         ] {
             if ui.button(format!("+ {}", bk.label())).clicked() {
@@ -3576,7 +3956,10 @@ impl<'a> HostAdapter<'a> {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.label(egui::RichText::new(badge).color(badge_col).strong().small());
-                            ui.label(egui::RichText::new(format!("Page {}", issue.page_index + 1)).small());
+                            ui.label(
+                                egui::RichText::new(format!("Page {}", issue.page_index + 1))
+                                    .small(),
+                            );
                         });
                         ui.strong(&issue.title);
                         ui.small(&issue.detail);
@@ -3592,7 +3975,12 @@ impl<'a> HostAdapter<'a> {
     }
 }
 
-fn flat_ribbon_group(ui: &mut Ui, theme: &ThemeTokens, title: &str, add_contents: impl FnOnce(&mut Ui)) {
+fn flat_ribbon_group(
+    ui: &mut Ui,
+    theme: &ThemeTokens,
+    title: &str,
+    add_contents: impl FnOnce(&mut Ui),
+) {
     let group_resp = ui.vertical(|ui| {
         ui.set_min_height(62.0);
         add_contents(ui);
@@ -3609,7 +3997,10 @@ fn flat_ribbon_group(ui: &mut Ui, theme: &ThemeTokens, title: &str, add_contents
     // Subtle Office vertical hairline divider between ribbon groups
     let (sep_rect, _) = ui.allocate_exact_size(vec2(8.0, 76.0), Sense::hover());
     ui.painter().line_segment(
-        [pos2(sep_rect.center().x, sep_rect.top() + 2.0), pos2(sep_rect.center().x, sep_rect.bottom() - 2.0)],
+        [
+            pos2(sep_rect.center().x, sep_rect.top() + 2.0),
+            pos2(sep_rect.center().x, sep_rect.bottom() - 2.0),
+        ],
         Stroke::new(1.0, theme.hairline),
     );
 }
@@ -3634,11 +4025,19 @@ fn tall_ribbon_btn(
         ui.painter().rect_filled(rect, 2.0, bg);
     }
     if selected {
-        ui.painter().rect_stroke(rect, 2.0, Stroke::new(1.0, theme.accent), StrokeKind::Inside);
+        ui.painter().rect_stroke(
+            rect,
+            2.0,
+            Stroke::new(1.0, theme.accent),
+            StrokeKind::Inside,
+        );
     }
-    let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.top() + 18.0), vec2(22.0, 22.0));
+    let icon_rect =
+        Rect::from_center_size(pos2(rect.center().x, rect.top() + 18.0), vec2(22.0, 22.0));
     let tint = if selected { theme.accent } else { theme.text };
-    egui::Image::new(icon_source(icon_name)).tint(tint).paint_at(ui, icon_rect);
+    egui::Image::new(icon_source(icon_name))
+        .tint(tint)
+        .paint_at(ui, icon_rect);
     ui.painter().text(
         pos2(rect.center().x, rect.top() + 34.0),
         Align2::CENTER_TOP,
@@ -3654,10 +4053,13 @@ fn tall_ribbon_btn(
 fn compact_ribbon_row_btn(ui: &mut Ui, label: &str, icon_name: &str, theme: &ThemeTokens) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(92.0, 18.0), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(rect, 2.0, Color32::from_rgb(224, 232, 231));
+        ui.painter()
+            .rect_filled(rect, 2.0, Color32::from_rgb(224, 232, 231));
     }
     let icon_r = Rect::from_min_size(pos2(rect.left() + 3.0, rect.top() + 2.0), vec2(14.0, 14.0));
-    egui::Image::new(icon_source(icon_name)).tint(theme.text).paint_at(ui, icon_r);
+    egui::Image::new(icon_source(icon_name))
+        .tint(theme.text)
+        .paint_at(ui, icon_r);
     ui.painter().text(
         pos2(rect.left() + 21.0, rect.center().y),
         Align2::LEFT_CENTER,
@@ -3679,7 +4081,9 @@ fn ribbon_icon_btn(
     let resp = IconButton::new(label, vec2(24.0, 22.0), style)
         .selected(selected)
         .show(ui, |ui, r, tint| {
-            egui::Image::new(icon_source(icon_name)).tint(tint).paint_at(ui, r.shrink(3.5));
+            egui::Image::new(icon_source(icon_name))
+                .tint(tint)
+                .paint_at(ui, r.shrink(3.5));
         })
         .on_hover_text(label);
     if resp.clicked() {

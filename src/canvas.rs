@@ -117,20 +117,28 @@ fn ensure_picture_texture<'a>(
     obj_id: u64,
     bytes: &[u8],
 ) -> Option<&'a TextureHandle> {
-    if !textures.contains_key(&obj_id) {
+    if let std::collections::hash_map::Entry::Vacant(entry) = textures.entry(obj_id) {
         let dyn_img = image::load_from_memory(bytes).ok()?;
         let rgba_img = dyn_img.to_rgba8();
         let size = [rgba_img.width() as usize, rgba_img.height() as usize];
         let color_img = ColorImage::from_rgba_unmultiplied(size, rgba_img.as_raw());
-        let handle = ctx.load_texture(format!("pub_pic_{obj_id}"), color_img, TextureOptions::LINEAR);
-        textures.insert(obj_id, handle);
+        let handle = ctx.load_texture(
+            format!("pub_pic_{obj_id}"),
+            color_img,
+            TextureOptions::LINEAR,
+        );
+        entry.insert(handle);
     }
     textures.get(&obj_id)
 }
 
 /// Compute effective display text for every TextBox on a page, applying Mail Merge preview
 /// substitution and flowing overflow text across linked TextBox chains.
-fn compute_page_text_flow(ui: &Ui, pub_doc: &Publication, page: &crate::model::PubPage) -> HashMap<u64, String> {
+fn compute_page_text_flow(
+    ui: &Ui,
+    pub_doc: &Publication,
+    page: &crate::model::PubPage,
+) -> HashMap<u64, String> {
     let mut resolved: HashMap<u64, String> = HashMap::new();
     for obj in &page.objects {
         if let PubObjectKind::TextBox(tb) = &obj.kind {
@@ -142,7 +150,9 @@ fn compute_page_text_flow(ui: &Ui, pub_doc: &Publication, page: &crate::model::P
         .objects
         .iter()
         .filter_map(|o| match &o.kind {
-            PubObjectKind::TextBox(tb) if tb.linked_prev.is_none() && tb.linked_next.is_some() => Some(o.id),
+            PubObjectKind::TextBox(tb) if tb.linked_prev.is_none() && tb.linked_next.is_some() => {
+                Some(o.id)
+            }
             _ => None,
         })
         .collect();
@@ -153,8 +163,12 @@ fn compute_page_text_flow(ui: &Ui, pub_doc: &Publication, page: &crate::model::P
         let mut visited = Vec::new();
         while !visited.contains(&cur_id) {
             visited.push(cur_id);
-            let Some(obj) = page.objects.iter().find(|o| o.id == cur_id) else { break };
-            let PubObjectKind::TextBox(tb) = &obj.kind else { break };
+            let Some(obj) = page.objects.iter().find(|o| o.id == cur_id) else {
+                break;
+            };
+            let PubObjectKind::TextBox(tb) = &obj.kind else {
+                break;
+            };
             let effective = if carried_overflow.is_empty() {
                 resolved.get(&cur_id).cloned().unwrap_or_default()
             } else {
@@ -202,7 +216,10 @@ pub fn show_canvas(
 
     let ruler_thick = if show_rulers { 22.0 } else { 0.0 };
     let viewport_rect = Rect::from_min_max(
-        pos2(full_rect.left() + ruler_thick, full_rect.top() + ruler_thick),
+        pos2(
+            full_rect.left() + ruler_thick,
+            full_rect.top() + ruler_thick,
+        ),
         full_rect.max,
     );
 
@@ -217,7 +234,9 @@ pub fn show_canvas(
     if canvas.request_fit_page {
         let avail_w = (viewport_rect.width() - 64.0).max(120.0);
         let avail_h = (viewport_rect.height() - 48.0).max(120.0);
-        let fit_zoom = (avail_w / total_spread_w).min(avail_h / ph).clamp(0.25, 2.5);
+        let fit_zoom = (avail_w / total_spread_w)
+            .min(avail_h / ph)
+            .clamp(0.25, 2.5);
         canvas.zoom = fit_zoom;
         canvas.pan_pt = Vec2::ZERO;
         canvas.request_fit_page = false;
@@ -230,20 +249,30 @@ pub fn show_canvas(
     );
 
     let pt_to_screen = |pt: Pos2| -> Pos2 {
-        pos2(page_origin_screen.x + pt.x * z, page_origin_screen.y + pt.y * z)
+        pos2(
+            page_origin_screen.x + pt.x * z,
+            page_origin_screen.y + pt.y * z,
+        )
     };
     let screen_to_pt = |scr: Pos2| -> Pos2 {
-        pos2((scr.x - page_origin_screen.x) / z, (scr.y - page_origin_screen.y) / z)
+        pos2(
+            (scr.x - page_origin_screen.x) / z,
+            (scr.y - page_origin_screen.y) / z,
+        )
     };
     let rect_pt_to_screen = |r: [f32; 4]| -> Rect {
         Rect::from_min_size(
-            pos2(page_origin_screen.x + r[0] * z, page_origin_screen.y + r[1] * z),
+            pos2(
+                page_origin_screen.x + r[0] * z,
+                page_origin_screen.y + r[1] * z,
+            ),
             vec2(r[2] * z, r[3] * z),
         )
     };
 
     // Background scratch area
-    ui.painter().rect_filled(viewport_rect, 0.0, theme.workspace_bg);
+    ui.painter()
+        .rect_filled(viewport_rect, 0.0, theme.workspace_bg);
 
     let canvas_resp = ui.interact(
         viewport_rect,
@@ -253,7 +282,12 @@ pub fn show_canvas(
 
     // Zoom with Ctrl+Scroll, Pan with Scroll
     if viewport_rect.contains(ui.input(|i| i.pointer.hover_pos()).unwrap_or(Pos2::ZERO)) {
-        let (scroll, ctrl) = ui.input(|i| (i.smooth_scroll_delta, i.modifiers.ctrl || i.modifiers.command));
+        let (scroll, ctrl) = ui.input(|i| {
+            (
+                i.smooth_scroll_delta,
+                i.modifiers.ctrl || i.modifiers.command,
+            )
+        });
         if ctrl && scroll.y.abs() > 0.1 {
             let factor = (1.0 + scroll.y * 0.002).clamp(0.85, 1.15);
             canvas.zoom = (canvas.zoom * factor).clamp(0.2, 4.0);
@@ -289,12 +323,11 @@ pub fn show_canvas(
     // Render pages
     for (slot, &p_idx) in page_indices.iter().enumerate() {
         let x_off = slot as f32 * (pw + spread_gap);
-        let page_screen = Rect::from_min_size(
-            pt_to_screen(pos2(x_off, 0.0)),
-            vec2(pw * z, ph * z),
-        );
+        let page_screen = Rect::from_min_size(pt_to_screen(pos2(x_off, 0.0)), vec2(pw * z, ph * z));
 
-        let Some(page) = pub_doc.pages.get(p_idx) else { continue };
+        let Some(page) = pub_doc.pages.get(p_idx) else {
+            continue;
+        };
         paint_page_background(&painter, page_screen, page.background);
 
         // Master page header/footer/objects
@@ -354,7 +387,12 @@ pub fn show_canvas(
 
         // Page outline (crisp light gray border matching MS Publisher)
         let border_col = Color32::from_rgb(198, 198, 198);
-        painter.rect_stroke(page_screen, 0.0, Stroke::new(1.0, border_col), StrokeKind::Outside);
+        painter.rect_stroke(
+            page_screen,
+            0.0,
+            Stroke::new(1.0, border_col),
+            StrokeKind::Outside,
+        );
 
         // Objects on this page
         if !pub_doc.editing_master {
@@ -366,7 +404,8 @@ pub fn show_canvas(
                     obj.rect_pt[2],
                     obj.rect_pt[3],
                 ]);
-                let is_inline = canvas.inline_edit_id == Some(obj.id) && p_idx == pub_doc.active_page;
+                let is_inline =
+                    canvas.inline_edit_id == Some(obj.id) && p_idx == pub_doc.active_page;
                 let override_text = text_flow.get(&obj.id).map(String::as_str);
                 paint_object(
                     ui,
@@ -384,7 +423,14 @@ pub fn show_canvas(
 
         // Guides overlay (margins, grid columns/rows, custom ruler guides)
         if pub_doc.guides.show_guides {
-            paint_guides(&painter, page_screen, [pw, ph], &pub_doc.margins, &pub_doc.guides, z);
+            paint_guides(
+                &painter,
+                page_screen,
+                [pw, ph],
+                &pub_doc.margins,
+                &pub_doc.guides,
+                z,
+            );
         }
     }
 
@@ -401,7 +447,10 @@ pub fn show_canvas(
                 let b = rect_pt_to_screen(next_obj.rect_pt);
                 let start = pos2(a.right() - 6.0, a.bottom() - 6.0);
                 let end = pos2(b.left() + 6.0, b.top() + 6.0);
-                painter.line_segment([start, end], Stroke::new(1.2, Color32::from_rgba_unmultiplied(7, 117, 104, 150)));
+                painter.line_segment(
+                    [start, end],
+                    Stroke::new(1.2, Color32::from_rgba_unmultiplied(7, 117, 104, 150)),
+                );
                 painter.circle_filled(start, 4.0, theme.accent);
                 painter.circle_filled(end, 4.0, theme.accent);
             }
@@ -412,14 +461,20 @@ pub fn show_canvas(
     for &sx in &canvas.snap_lines_x {
         let x_scr = pt_to_screen(pos2(sx, 0.0)).x;
         painter.line_segment(
-            [pos2(x_scr, viewport_rect.top()), pos2(x_scr, viewport_rect.bottom())],
+            [
+                pos2(x_scr, viewport_rect.top()),
+                pos2(x_scr, viewport_rect.bottom()),
+            ],
             Stroke::new(1.0, Color32::from_rgb(218, 56, 152)),
         );
     }
     for &sy in &canvas.snap_lines_y {
         let y_scr = pt_to_screen(pos2(0.0, sy)).y;
         painter.line_segment(
-            [pos2(viewport_rect.left(), y_scr), pos2(viewport_rect.right(), y_scr)],
+            [
+                pos2(viewport_rect.left(), y_scr),
+                pos2(viewport_rect.right(), y_scr),
+            ],
             Stroke::new(1.0, Color32::from_rgb(218, 56, 152)),
         );
     }
@@ -436,7 +491,12 @@ pub fn show_canvas(
                 let edit = egui::TextEdit::multiline(&mut tb.text)
                     .font(FontId::proportional((tb.font_size * z).max(9.0)))
                     .desired_width(obj_rect.width())
-                    .frame(Frame::new().fill(Color32::WHITE).stroke(Stroke::new(1.5, theme.accent)).inner_margin(4.0));
+                    .frame(
+                        Frame::new()
+                            .fill(Color32::WHITE)
+                            .stroke(Stroke::new(1.5, theme.accent))
+                            .inner_margin(4.0),
+                    );
                 let resp = child_ui.add_sized(obj_rect.size(), edit);
                 if resp.changed() {
                     pub_doc.dirty = true;
@@ -464,19 +524,25 @@ pub fn show_canvas(
             let cw = obj_rect.width() / tbl.cols.max(1) as f32;
             let rh = obj_rect.height() / tbl.rows.max(1) as f32;
             let cell_rect = Rect::from_min_size(
-                pos2(obj_rect.left() + col as f32 * cw, obj_rect.top() + row as f32 * rh),
+                pos2(
+                    obj_rect.left() + col as f32 * cw,
+                    obj_rect.top() + row as f32 * rh,
+                ),
                 vec2(cw, rh),
             );
             if let Some(cell) = tbl.cells.get_mut(row).and_then(|r| r.get_mut(col)) {
                 let mut child_ui = ui.new_child(egui::UiBuilder::new().max_rect(cell_rect));
                 let resp = child_ui.add_sized(
                     cell_rect.size(),
-                    egui::TextEdit::singleline(cell).font(FontId::proportional((tbl.font_size * z).max(9.0))),
+                    egui::TextEdit::singleline(cell)
+                        .font(FontId::proportional((tbl.font_size * z).max(9.0))),
                 );
                 if resp.changed() {
                     pub_doc.dirty = true;
                 }
-                if resp.lost_focus() || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
+                if resp.lost_focus()
+                    || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter))
+                {
                     close_cell = true;
                 }
             } else {
@@ -517,7 +583,10 @@ pub fn show_canvas(
     // Marquee or draw-new preview
     if let Some(drag) = &canvas.drag {
         match drag {
-            DragState::Marquee { start_pt, current_pt } => {
+            DragState::Marquee {
+                start_pt,
+                current_pt,
+            } => {
                 let r = Rect::from_two_pos(pt_to_screen(*start_pt), pt_to_screen(*current_pt));
                 painter.rect(
                     r,
@@ -527,7 +596,11 @@ pub fn show_canvas(
                     StrokeKind::Inside,
                 );
             }
-            DragState::DrawNew { start_pt, current_pt, .. } => {
+            DragState::DrawNew {
+                start_pt,
+                current_pt,
+                ..
+            } => {
                 let r = Rect::from_two_pos(pt_to_screen(*start_pt), pt_to_screen(*current_pt));
                 painter.rect(
                     r,
@@ -559,6 +632,7 @@ pub fn show_canvas(
     output
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_canvas_input(
     ui: &mut Ui,
     canvas_resp: &egui::Response,
@@ -592,10 +666,12 @@ fn handle_canvas_input(
                     let [ox, oy, ow, oh] = obj.rect_pt;
                     let col = (((pt.x - ox) / ow.max(1.0)) * tbl.cols.max(1) as f32)
                         .floor()
-                        .clamp(0.0, tbl.cols.saturating_sub(1) as f32) as usize;
+                        .clamp(0.0, tbl.cols.saturating_sub(1) as f32)
+                        as usize;
                     let row = (((pt.y - oy) / oh.max(1.0)) * tbl.rows.max(1) as f32)
                         .floor()
-                        .clamp(0.0, tbl.rows.saturating_sub(1) as f32) as usize;
+                        .clamp(0.0, tbl.rows.saturating_sub(1) as f32)
+                        as usize;
                     canvas.inline_table_cell = Some((obj.id, row, col));
                     canvas.inline_edit_id = None;
                 }
@@ -646,7 +722,10 @@ fn handle_canvas_input(
                 start_pointer: pos,
                 start_pan: canvas.pan_pt,
             });
-        } else if matches!(canvas.active_tool, ActiveTool::DrawTextBox | ActiveTool::DrawShape(_)) {
+        } else if matches!(
+            canvas.active_tool,
+            ActiveTool::DrawTextBox | ActiveTool::DrawShape(_)
+        ) {
             canvas.inline_edit_id = None;
             canvas.inline_table_cell = None;
             canvas.drag = Some(DragState::DrawNew {
@@ -755,7 +834,9 @@ fn handle_canvas_input(
                 if let Some(page) = pub_doc.pages.get(pub_doc.active_page) {
                     if let Some(obj) = hit_test_object(&page.objects, pt) {
                         if shift {
-                            if let Some(pos_idx) = canvas.selected_ids.iter().position(|&id| id == obj.id) {
+                            if let Some(pos_idx) =
+                                canvas.selected_ids.iter().position(|&id| id == obj.id)
+                            {
                                 canvas.selected_ids.remove(pos_idx);
                             } else {
                                 canvas.selected_ids.push(obj.id);
@@ -784,10 +865,16 @@ fn handle_canvas_input(
         canvas.snap_lines_x.clear();
         canvas.snap_lines_y.clear();
         match &mut canvas.drag {
-            Some(DragState::Pan { start_pointer, start_pan }) => {
+            Some(DragState::Pan {
+                start_pointer,
+                start_pan,
+            }) => {
                 canvas.pan_pt = *start_pan + (pos - *start_pointer);
             }
-            Some(DragState::MoveSelection { start_pt, originals }) => {
+            Some(DragState::MoveSelection {
+                start_pt,
+                originals,
+            }) => {
                 let mut dx = pt.x - start_pt.x;
                 let mut dy = pt.y - start_pt.y;
                 if let Some((first_id, first_orig)) = originals.first().copied() {
@@ -814,7 +901,13 @@ fn handle_canvas_input(
                 }
                 pub_doc.dirty = true;
             }
-            Some(DragState::Resize { object_id, handle, start_pt, orig_rect, orig_rot }) => {
+            Some(DragState::Resize {
+                object_id,
+                handle,
+                start_pt,
+                orig_rect,
+                orig_rot,
+            }) => {
                 if *handle == ResizeHandle::Rotate {
                     let cx = orig_rect[0] + orig_rect[2] * 0.5;
                     let cy = orig_rect[1] + orig_rect[3] * 0.5;
@@ -894,7 +987,10 @@ fn handle_canvas_input(
                 DragState::MoveSelection { .. } | DragState::Resize { .. } => {
                     output.changed_snapshot = true;
                 }
-                DragState::Marquee { start_pt, current_pt } => {
+                DragState::Marquee {
+                    start_pt,
+                    current_pt,
+                } => {
                     let sel = Rect::from_two_pos(start_pt, current_pt);
                     if let Some(page) = pub_doc.pages.get(pub_doc.active_page) {
                         for obj in &page.objects {
@@ -908,7 +1004,11 @@ fn handle_canvas_input(
                         }
                     }
                 }
-                DragState::DrawNew { tool, start_pt, current_pt } => {
+                DragState::DrawNew {
+                    tool,
+                    start_pt,
+                    current_pt,
+                } => {
                     let r = Rect::from_two_pos(start_pt, current_pt);
                     let w = if r.width() < 12.0 { 180.0 } else { r.width() };
                     let h = if r.height() < 12.0 { 90.0 } else { r.height() };
@@ -928,7 +1028,11 @@ fn handle_canvas_input(
     }
 }
 
-fn create_object_from_tool(pub_doc: &mut Publication, tool: ActiveTool, rect_pt: [f32; 4]) -> PubObject {
+fn create_object_from_tool(
+    pub_doc: &mut Publication,
+    tool: ActiveTool,
+    rect_pt: [f32; 4],
+) -> PubObject {
     let id = pub_doc.alloc_id();
     let pal = pub_doc.color_scheme.palette();
     match tool {
@@ -944,12 +1048,20 @@ fn create_object_from_tool(pub_doc: &mut Publication, tool: ActiveTool, rect_pt:
             group_id: None,
             kind: PubObjectKind::Shape(crate::model::ShapeData {
                 shape_kind,
-                fill: if shape_kind == ShapeKind::Line { [0, 0, 0, 0] } else { pal.accent2 },
+                fill: if shape_kind == ShapeKind::Line {
+                    [0, 0, 0, 0]
+                } else {
+                    pal.accent2
+                },
                 fill_end: None,
                 stroke: pal.primary,
                 stroke_width: 1.5,
                 dashed: false,
-                corner_radius: if shape_kind == ShapeKind::RoundedRect { 10.0 } else { 0.0 },
+                corner_radius: if shape_kind == ShapeKind::RoundedRect {
+                    10.0
+                } else {
+                    0.0
+                },
             }),
         },
         _ => PubObject {
@@ -1058,7 +1170,7 @@ fn snap_coordinate_y(pub_doc: &Publication, self_id: u64, y: f32, h: f32) -> (f3
     (y, None)
 }
 
-fn hit_test_object<'a>(objects: &'a [PubObject], pt: Pos2) -> Option<&'a PubObject> {
+fn hit_test_object(objects: &[PubObject], pt: Pos2) -> Option<&PubObject> {
     objects.iter().rev().find(|obj| {
         obj.visible
             && pt.x >= obj.rect_pt[0] - 4.0
@@ -1092,7 +1204,11 @@ fn hit_test_handle(r: Rect, pointer: Pos2) -> Option<ResizeHandle> {
 }
 
 fn paint_selection_chrome(painter: &Painter, r: Rect, locked: bool, accent: Color32) {
-    let color = if locked { Color32::from_rgb(160, 160, 160) } else { accent };
+    let color = if locked {
+        Color32::from_rgb(160, 160, 160)
+    } else {
+        accent
+    };
     painter.rect_stroke(r, 0.0, Stroke::new(1.5, color), StrokeKind::Outside);
     if locked {
         return;
@@ -1104,7 +1220,11 @@ fn paint_selection_chrome(painter: &Painter, r: Rect, locked: bool, accent: Colo
     for (handle, center) in handle_positions(r) {
         if handle == ResizeHandle::Rotate {
             painter.circle_filled(center, 5.0, Color32::WHITE);
-            painter.circle_stroke(center, 5.0, Stroke::new(1.5, Color32::from_rgb(38, 138, 86)));
+            painter.circle_stroke(
+                center,
+                5.0,
+                Stroke::new(1.5, Color32::from_rgb(38, 138, 86)),
+            );
         } else {
             let hr = Rect::from_center_size(center, vec2(7.0, 7.0));
             painter.rect_filled(hr, 1.0, Color32::WHITE);
@@ -1152,8 +1272,14 @@ fn paint_guides(
     let grid_color = Color32::from_rgba_unmultiplied(190, 96, 180, 140);
 
     let m_rect = Rect::from_min_max(
-        pos2(page.left() + margins.left * zoom, page.top() + margins.top * zoom),
-        pos2(page.right() - margins.right * zoom, page.bottom() - margins.bottom * zoom),
+        pos2(
+            page.left() + margins.left * zoom,
+            page.top() + margins.top * zoom,
+        ),
+        pos2(
+            page.right() - margins.right * zoom,
+            page.bottom() - margins.bottom * zoom,
+        ),
     );
     draw_dotted_rect(painter, m_rect, margin_color);
 
@@ -1164,8 +1290,18 @@ fn paint_guides(
         for c in 0..cols - 1 {
             let x1 = m_rect.left() + (c + 1) as f32 * col_w + c as f32 * guides.col_gutter * zoom;
             let x2 = x1 + guides.col_gutter * zoom;
-            draw_dashed_line(painter, pos2(x1, m_rect.top()), pos2(x1, m_rect.bottom()), grid_color);
-            draw_dashed_line(painter, pos2(x2, m_rect.top()), pos2(x2, m_rect.bottom()), grid_color);
+            draw_dashed_line(
+                painter,
+                pos2(x1, m_rect.top()),
+                pos2(x1, m_rect.bottom()),
+                grid_color,
+            );
+            draw_dashed_line(
+                painter,
+                pos2(x2, m_rect.top()),
+                pos2(x2, m_rect.bottom()),
+                grid_color,
+            );
         }
     }
 
@@ -1176,8 +1312,18 @@ fn paint_guides(
         for r in 0..rows - 1 {
             let y1 = m_rect.top() + (r + 1) as f32 * row_h + r as f32 * guides.row_gutter * zoom;
             let y2 = y1 + guides.row_gutter * zoom;
-            draw_dashed_line(painter, pos2(m_rect.left(), y1), pos2(m_rect.right(), y1), grid_color);
-            draw_dashed_line(painter, pos2(m_rect.left(), y2), pos2(m_rect.right(), y2), grid_color);
+            draw_dashed_line(
+                painter,
+                pos2(m_rect.left(), y1),
+                pos2(m_rect.right(), y1),
+                grid_color,
+            );
+            draw_dashed_line(
+                painter,
+                pos2(m_rect.left(), y2),
+                pos2(m_rect.right(), y2),
+                grid_color,
+            );
         }
     }
 
@@ -1186,13 +1332,23 @@ fn paint_guides(
             GuideAxis::Vertical => {
                 let x = page.left() + g.pos_pt * zoom;
                 if g.pos_pt >= 0.0 && g.pos_pt <= dims_pt[0] {
-                    draw_dashed_line(painter, pos2(x, page.top()), pos2(x, page.bottom()), Color32::from_rgb(0, 168, 128));
+                    draw_dashed_line(
+                        painter,
+                        pos2(x, page.top()),
+                        pos2(x, page.bottom()),
+                        Color32::from_rgb(0, 168, 128),
+                    );
                 }
             }
             GuideAxis::Horizontal => {
                 let y = page.top() + g.pos_pt * zoom;
                 if g.pos_pt >= 0.0 && g.pos_pt <= dims_pt[1] {
-                    draw_dashed_line(painter, pos2(page.left(), y), pos2(page.right(), y), Color32::from_rgb(0, 168, 128));
+                    draw_dashed_line(
+                        painter,
+                        pos2(page.left(), y),
+                        pos2(page.right(), y),
+                        Color32::from_rgb(0, 168, 128),
+                    );
                 }
             }
         }
@@ -1247,6 +1403,7 @@ fn draw_dashed_line(painter: &Painter, a: Pos2, b: Pos2, color: Color32) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn paint_object(
     ui: &Ui,
     painter: &Painter,
@@ -1283,7 +1440,11 @@ pub fn paint_object(
                     StrokeKind::Inside,
                 );
             } else if show_boundaries {
-                draw_dashed_rect(painter, rect, Color32::from_rgba_unmultiplied(186, 194, 200, 160));
+                draw_dashed_rect(
+                    painter,
+                    rect,
+                    Color32::from_rgba_unmultiplied(186, 194, 200, 160),
+                );
             }
 
             let pad_pt = tb.margin_pt;
@@ -1311,11 +1472,19 @@ pub fn paint_object(
                 }
                 let y = rect.top() + pad_px + idx as f32 * lh_px;
                 let (pos, align) = match tb.align {
-                    TextAlign::Left | TextAlign::Justify => (pos2(rect.left() + pad_px, y), Align2::LEFT_TOP),
+                    TextAlign::Left | TextAlign::Justify => {
+                        (pos2(rect.left() + pad_px, y), Align2::LEFT_TOP)
+                    }
                     TextAlign::Center => (pos2(rect.center().x, y), Align2::CENTER_TOP),
                     TextAlign::Right => (pos2(rect.right() - pad_px, y), Align2::RIGHT_TOP),
                 };
-                clipped.text(pos, align, &line.text, FontId::proportional(font_px), text_col);
+                clipped.text(
+                    pos,
+                    align,
+                    &line.text,
+                    FontId::proportional(font_px),
+                    text_col,
+                );
                 if tb.underline && font_px >= 6.0 {
                     let lw = line.width_pt * zoom;
                     let ux = match tb.align {
@@ -1324,7 +1493,10 @@ pub fn paint_object(
                         TextAlign::Right => rect.right() - pad_px - lw,
                     };
                     clipped.line_segment(
-                        [pos2(ux, y + font_px + 1.0), pos2(ux + lw, y + font_px + 1.0)],
+                        [
+                            pos2(ux, y + font_px + 1.0),
+                            pos2(ux + lw, y + font_px + 1.0),
+                        ],
                         Stroke::new(1.0, text_col),
                     );
                 }
@@ -1332,10 +1504,24 @@ pub fn paint_object(
 
             // MS Publisher signature red "Text in Overflow" indicator
             if layout.overflowed && tb.linked_next.is_none() && rect.width() > 28.0 {
-                let badge = Rect::from_min_size(pos2(rect.right() - 16.0, rect.bottom() - 14.0), vec2(14.0, 12.0));
+                let badge = Rect::from_min_size(
+                    pos2(rect.right() - 16.0, rect.bottom() - 14.0),
+                    vec2(14.0, 12.0),
+                );
                 painter.rect_filled(badge, 2.0, Color32::WHITE);
-                painter.rect_stroke(badge, 2.0, Stroke::new(1.2, Color32::from_rgb(198, 40, 40)), StrokeKind::Inside);
-                painter.text(badge.center(), Align2::CENTER_CENTER, "...", FontId::proportional(9.0), Color32::from_rgb(198, 40, 40));
+                painter.rect_stroke(
+                    badge,
+                    2.0,
+                    Stroke::new(1.2, Color32::from_rgb(198, 40, 40)),
+                    StrokeKind::Inside,
+                );
+                painter.text(
+                    badge.center(),
+                    Align2::CENTER_CENTER,
+                    "...",
+                    FontId::proportional(9.0),
+                    Color32::from_rgb(198, 40, 40),
+                );
             }
         }
         PubObjectKind::Shape(s) => {
@@ -1366,7 +1552,10 @@ pub fn paint_object(
                 rgba(wa.fill, alpha),
             );
             painter.line_segment(
-                [pos2(rect.left() + 8.0 * zoom, rect.bottom() - 4.0 * zoom), pos2(rect.right() - 8.0 * zoom, rect.bottom() - 4.0 * zoom)],
+                [
+                    pos2(rect.left() + 8.0 * zoom, rect.bottom() - 4.0 * zoom),
+                    pos2(rect.right() - 8.0 * zoom, rect.bottom() - 4.0 * zoom),
+                ],
                 Stroke::new((2.0 * zoom).max(0.8), rgba(wa.outline, alpha)),
             );
         }
@@ -1401,12 +1590,21 @@ fn paint_shape(painter: &Painter, rect: Rect, s: &crate::model::ShapeData, zoom:
             painter.add(Shape::convex_polygon(pts, fill, stroke));
         }
         ShapeKind::Triangle => {
-            let pts = vec![pos2(rect.center().x, rect.top()), rect.right_bottom(), rect.left_bottom()];
+            let pts = vec![
+                pos2(rect.center().x, rect.top()),
+                rect.right_bottom(),
+                rect.left_bottom(),
+            ];
             painter.add(Shape::convex_polygon(pts, fill, stroke));
         }
         ShapeKind::Diamond => {
             let c = rect.center();
-            let pts = vec![pos2(c.x, rect.top()), pos2(rect.right(), c.y), pos2(c.x, rect.bottom()), pos2(rect.left(), c.y)];
+            let pts = vec![
+                pos2(c.x, rect.top()),
+                pos2(rect.right(), c.y),
+                pos2(c.x, rect.bottom()),
+                pos2(rect.left(), c.y),
+            ];
             painter.add(Shape::convex_polygon(pts, fill, stroke));
         }
         ShapeKind::Star5 => {
@@ -1445,15 +1643,28 @@ fn paint_shape(painter: &Painter, rect: Rect, s: &crate::model::ShapeData, zoom:
             let shaft = Rect::from_min_max(pos2(rect.left(), y1), pos2(head_x, y2));
             painter.rect_filled(shaft, 0.0, fill);
             painter.add(Shape::convex_polygon(
-                vec![pos2(head_x, rect.top()), pos2(rect.right(), rect.center().y), pos2(head_x, rect.bottom())],
+                vec![
+                    pos2(head_x, rect.top()),
+                    pos2(rect.right(), rect.center().y),
+                    pos2(head_x, rect.bottom()),
+                ],
                 fill,
                 Stroke::NONE,
             ));
             painter.add(Shape::closed_line(pts, stroke));
         }
         ShapeKind::Callout => {
-            let body = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() - rect.height() * 0.18));
-            painter.rect(body, CornerRadius::same(6), fill, stroke, StrokeKind::Inside);
+            let body = Rect::from_min_max(
+                rect.min,
+                pos2(rect.right(), rect.bottom() - rect.height() * 0.18),
+            );
+            painter.rect(
+                body,
+                CornerRadius::same(6),
+                fill,
+                stroke,
+                StrokeKind::Inside,
+            );
             let tail = vec![
                 pos2(body.left() + body.width() * 0.22, body.bottom() - 1.0),
                 pos2(body.left() + body.width() * 0.14, rect.bottom()),
@@ -1463,13 +1674,17 @@ fn paint_shape(painter: &Painter, rect: Rect, s: &crate::model::ShapeData, zoom:
         }
         ShapeKind::Line => {
             painter.line_segment(
-                [pos2(rect.left(), rect.center().y), pos2(rect.right(), rect.center().y)],
+                [
+                    pos2(rect.left(), rect.center().y),
+                    pos2(rect.right(), rect.center().y),
+                ],
                 Stroke::new((s.stroke_width * zoom).max(1.0), rgba(s.stroke, alpha)),
             );
         }
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn paint_picture(
     ui: &Ui,
     painter: &Painter,
@@ -1484,12 +1699,21 @@ fn paint_picture(
         rect,
         0.0,
         Color32::from_rgba_unmultiplied(245, 247, 248, (255.0 * alpha) as u8),
-        Stroke::new((pic.border_width * zoom).max(0.8), rgba(pic.border_color, alpha)),
+        Stroke::new(
+            (pic.border_width * zoom).max(0.8),
+            rgba(pic.border_color, alpha),
+        ),
         StrokeKind::Inside,
     );
     let art_rect = rect.shrink((6.0 * zoom).min(rect.width() * 0.12));
     let art_rect = if pic.show_caption && rect.height() > 36.0 {
-        Rect::from_min_max(art_rect.min, pos2(art_rect.right(), (rect.bottom() - 18.0 * zoom).max(art_rect.top() + 8.0)))
+        Rect::from_min_max(
+            art_rect.min,
+            pos2(
+                art_rect.right(),
+                (rect.bottom() - 18.0 * zoom).max(art_rect.top() + 8.0),
+            ),
+        )
     } else {
         art_rect
     };
@@ -1516,21 +1740,32 @@ fn paint_picture(
     }
 
     let tint = rgba(pic.tint, alpha);
-    let soft = Color32::from_rgba_unmultiplied(pic.tint[0], pic.tint[1], pic.tint[2], (44.0 * alpha) as u8);
+    let soft = Color32::from_rgba_unmultiplied(
+        pic.tint[0],
+        pic.tint[1],
+        pic.tint[2],
+        (44.0 * alpha) as u8,
+    );
     painter.rect_filled(art_rect, 2.0, soft);
 
     let clipped = painter.with_clip_rect(art_rect);
     match pic.art {
         PlaceholderArt::ScenicMountain => {
             clipped.circle_filled(
-                pos2(art_rect.left() + art_rect.width() * 0.72, art_rect.top() + art_rect.height() * 0.28),
+                pos2(
+                    art_rect.left() + art_rect.width() * 0.72,
+                    art_rect.top() + art_rect.height() * 0.28,
+                ),
                 art_rect.width().min(art_rect.height()) * 0.11,
                 Color32::from_rgba_unmultiplied(236, 178, 72, (230.0 * alpha) as u8),
             );
             clipped.add(Shape::convex_polygon(
                 vec![
                     art_rect.left_bottom(),
-                    pos2(art_rect.left() + art_rect.width() * 0.36, art_rect.top() + art_rect.height() * 0.36),
+                    pos2(
+                        art_rect.left() + art_rect.width() * 0.36,
+                        art_rect.top() + art_rect.height() * 0.36,
+                    ),
                     pos2(art_rect.left() + art_rect.width() * 0.72, art_rect.bottom()),
                 ],
                 tint,
@@ -1539,30 +1774,55 @@ fn paint_picture(
             clipped.add(Shape::convex_polygon(
                 vec![
                     pos2(art_rect.left() + art_rect.width() * 0.38, art_rect.bottom()),
-                    pos2(art_rect.left() + art_rect.width() * 0.72, art_rect.top() + art_rect.height() * 0.44),
+                    pos2(
+                        art_rect.left() + art_rect.width() * 0.72,
+                        art_rect.top() + art_rect.height() * 0.44,
+                    ),
                     art_rect.right_bottom(),
                 ],
-                Color32::from_rgba_unmultiplied(pic.tint[0] / 2, pic.tint[1] / 2, pic.tint[2] / 2, (210.0 * alpha) as u8),
+                Color32::from_rgba_unmultiplied(
+                    pic.tint[0] / 2,
+                    pic.tint[1] / 2,
+                    pic.tint[2] / 2,
+                    (210.0 * alpha) as u8,
+                ),
                 Stroke::NONE,
             ));
         }
         PlaceholderArt::GeometricAbstract | PlaceholderArt::ProductCard => {
             clipped.circle_filled(
-                pos2(art_rect.left() + art_rect.width() * 0.35, art_rect.center().y),
+                pos2(
+                    art_rect.left() + art_rect.width() * 0.35,
+                    art_rect.center().y,
+                ),
                 art_rect.width().min(art_rect.height()) * 0.3,
                 tint,
             );
             let sq = Rect::from_center_size(
-                pos2(art_rect.left() + art_rect.width() * 0.65, art_rect.center().y),
+                pos2(
+                    art_rect.left() + art_rect.width() * 0.65,
+                    art_rect.center().y,
+                ),
                 vec2(art_rect.width() * 0.34, art_rect.height() * 0.56),
             );
-            clipped.rect_filled(sq, 4.0, Color32::from_rgba_unmultiplied(36, 62, 68, (180.0 * alpha) as u8));
+            clipped.rect_filled(
+                sq,
+                4.0,
+                Color32::from_rgba_unmultiplied(36, 62, 68, (180.0 * alpha) as u8),
+            );
         }
         PlaceholderArt::EditorialPortrait => {
             let c = art_rect.center();
-            clipped.circle_filled(pos2(c.x, c.y - art_rect.height() * 0.14), art_rect.height() * 0.16, tint);
+            clipped.circle_filled(
+                pos2(c.x, c.y - art_rect.height() * 0.14),
+                art_rect.height() * 0.16,
+                tint,
+            );
             clipped.rect_filled(
-                Rect::from_center_size(pos2(c.x, c.y + art_rect.height() * 0.24), vec2(art_rect.width() * 0.45, art_rect.height() * 0.36)),
+                Rect::from_center_size(
+                    pos2(c.x, c.y + art_rect.height() * 0.24),
+                    vec2(art_rect.width() * 0.45, art_rect.height() * 0.36),
+                ),
                 10.0,
                 tint,
             );
@@ -1580,17 +1840,29 @@ fn paint_picture(
     }
 }
 
-fn paint_table(painter: &Painter, rect: Rect, tbl: &crate::model::TableData, zoom: f32, alpha: f32) {
+fn paint_table(
+    painter: &Painter,
+    rect: Rect,
+    tbl: &crate::model::TableData,
+    zoom: f32,
+    alpha: f32,
+) {
     let rows = tbl.rows.max(1);
     let cols = tbl.cols.max(1);
     let rh = rect.height() / rows as f32;
     let cw = rect.width() / cols as f32;
-    let border = Stroke::new((tbl.border_width * zoom).max(0.5), rgba(tbl.border_color, alpha));
+    let border = Stroke::new(
+        (tbl.border_width * zoom).max(0.5),
+        rgba(tbl.border_color, alpha),
+    );
     let font_px = (tbl.font_size * zoom).max(4.0);
 
     for r in 0..rows {
         for c in 0..cols {
-            let cr = Rect::from_min_size(pos2(rect.left() + c as f32 * cw, rect.top() + r as f32 * rh), vec2(cw, rh));
+            let cr = Rect::from_min_size(
+                pos2(rect.left() + c as f32 * cw, rect.top() + r as f32 * rh),
+                vec2(cw, rh),
+            );
             let fill = if tbl.header_row && r == 0 {
                 rgba(tbl.header_fill, alpha)
             } else if r % 2 == 1 {
@@ -1622,7 +1894,13 @@ fn paint_table(painter: &Painter, rect: Rect, tbl: &crate::model::TableData, zoo
     }
 }
 
-fn paint_building_block(painter: &Painter, rect: Rect, bb: &crate::model::BuildingBlockData, zoom: f32, alpha: f32) {
+fn paint_building_block(
+    painter: &Painter,
+    rect: Rect,
+    bb: &crate::model::BuildingBlockData,
+    zoom: f32,
+    alpha: f32,
+) {
     let accent = rgba(bb.accent, alpha);
     let bg = rgba(bb.background, alpha);
     let tc = rgba(bb.text_color, alpha);
@@ -1650,7 +1928,11 @@ fn paint_building_block(painter: &Painter, rect: Rect, bb: &crate::model::Buildi
         }
         BuildingBlockKind::PullQuote => {
             clip.rect_filled(rect, 2.0, bg);
-            clip.rect_filled(Rect::from_min_size(rect.min, vec2(5.0 * zoom.max(0.5), rect.height())), 0.0, accent);
+            clip.rect_filled(
+                Rect::from_min_size(rect.min, vec2(5.0 * zoom.max(0.5), rect.height())),
+                0.0,
+                accent,
+            );
             clip.text(
                 pos2(rect.left() + 12.0 * zoom, rect.top() + 8.0 * zoom),
                 Align2::LEFT_TOP,
@@ -1668,7 +1950,10 @@ fn paint_building_block(painter: &Painter, rect: Rect, bb: &crate::model::Buildi
         }
         BuildingBlockKind::Sidebar => {
             clip.rect(rect, 0.0, bg, Stroke::new(1.0, accent), StrokeKind::Inside);
-            let hdr = Rect::from_min_size(rect.min, vec2(rect.width(), (24.0 * zoom).min(rect.height() * 0.3)));
+            let hdr = Rect::from_min_size(
+                rect.min,
+                vec2(rect.width(), (24.0 * zoom).min(rect.height() * 0.3)),
+            );
             clip.rect_filled(hdr, 0.0, accent);
             clip.text(
                 pos2(hdr.left() + 8.0 * zoom, hdr.center().y),
@@ -1720,7 +2005,10 @@ fn paint_building_block(painter: &Painter, rect: Rect, bb: &crate::model::Buildi
             let day_hdr_h = (18.0 * zoom).min(rect.height() * 0.1);
             let cw = rect.width() / 7.0;
             for (i, d) in days.iter().enumerate() {
-                let dr = Rect::from_min_size(pos2(rect.left() + i as f32 * cw, body_top), vec2(cw, day_hdr_h));
+                let dr = Rect::from_min_size(
+                    pos2(rect.left() + i as f32 * cw, body_top),
+                    vec2(cw, day_hdr_h),
+                );
                 clip.rect(
                     dr,
                     0.0,
@@ -1729,7 +2017,13 @@ fn paint_building_block(painter: &Painter, rect: Rect, bb: &crate::model::Buildi
                     StrokeKind::Inside,
                 );
                 if zoom > 0.35 {
-                    clip.text(dr.center(), Align2::CENTER_CENTER, *d, FontId::proportional((8.5 * zoom).max(4.0)), tc);
+                    clip.text(
+                        dr.center(),
+                        Align2::CENTER_CENTER,
+                        *d,
+                        FontId::proportional((8.5 * zoom).max(4.0)),
+                        tc,
+                    );
                 }
             }
             let grid_top = body_top + day_hdr_h;
@@ -1740,14 +2034,28 @@ fn paint_building_block(painter: &Painter, rect: Rect, bb: &crate::model::Buildi
             let days_in_month = match month {
                 1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
                 4 | 6 | 9 | 11 => 30,
-                2 => if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { 29 } else { 28 },
+                2 => {
+                    if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) {
+                        29
+                    } else {
+                        28
+                    }
+                }
                 _ => 30,
             };
             for r in 0..6 {
                 for c in 0..7 {
                     let cell_idx = r * 7 + c;
-                    let cr = Rect::from_min_size(pos2(rect.left() + c as f32 * cw, grid_top + r as f32 * rh), vec2(cw, rh));
-                    clip.rect_stroke(cr, 0.0, Stroke::new(0.5, Color32::from_gray(216)), StrokeKind::Inside);
+                    let cr = Rect::from_min_size(
+                        pos2(rect.left() + c as f32 * cw, grid_top + r as f32 * rh),
+                        vec2(cw, rh),
+                    );
+                    clip.rect_stroke(
+                        cr,
+                        0.0,
+                        Stroke::new(0.5, Color32::from_gray(216)),
+                        StrokeKind::Inside,
+                    );
                     if cell_idx >= start_wd && cell_idx < start_wd + days_in_month && zoom > 0.35 {
                         let day_num = cell_idx - start_wd + 1;
                         clip.text(
@@ -1762,12 +2070,25 @@ fn paint_building_block(painter: &Painter, rect: Rect, bb: &crate::model::Buildi
             }
         }
         BuildingBlockKind::BadgeRibbon => {
-            clip.rect(rect, 4.0, accent, Stroke::new(1.0, Color32::WHITE), StrokeKind::Inside);
-            clip.text(rect.center(), Align2::CENTER_CENTER, &bb.title, FontId::proportional((11.0 * zoom).max(4.0)), Color32::WHITE);
+            clip.rect(
+                rect,
+                4.0,
+                accent,
+                Stroke::new(1.0, Color32::WHITE),
+                StrokeKind::Inside,
+            );
+            clip.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                &bb.title,
+                FontId::proportional((11.0 * zoom).max(4.0)),
+                Color32::WHITE,
+            );
         }
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn paint_rulers(
     painter: &Painter,
     full_rect: Rect,
@@ -1780,29 +2101,62 @@ fn paint_rulers(
     theme: &ThemeTokens,
 ) {
     let corner = Rect::from_min_size(full_rect.min, vec2(thick, thick));
-    let h_ruler = Rect::from_min_max(pos2(full_rect.left() + thick, full_rect.top()), pos2(full_rect.right(), full_rect.top() + thick));
-    let v_ruler = Rect::from_min_max(pos2(full_rect.left(), full_rect.top() + thick), pos2(full_rect.left() + thick, full_rect.bottom()));
+    let h_ruler = Rect::from_min_max(
+        pos2(full_rect.left() + thick, full_rect.top()),
+        pos2(full_rect.right(), full_rect.top() + thick),
+    );
+    let v_ruler = Rect::from_min_max(
+        pos2(full_rect.left(), full_rect.top() + thick),
+        pos2(full_rect.left() + thick, full_rect.bottom()),
+    );
 
-    let outside_bg = if theme.dark { Color32::from_rgb(32, 34, 38) } else { Color32::from_rgb(238, 238, 238) };
+    let outside_bg = if theme.dark {
+        Color32::from_rgb(32, 34, 38)
+    } else {
+        Color32::from_rgb(238, 238, 238)
+    };
     painter.rect_filled(corner, 0.0, outside_bg);
     painter.rect_filled(h_ruler, 0.0, outside_bg);
     painter.rect_filled(v_ruler, 0.0, outside_bg);
 
     // Highlight active page span in crisp white on both rulers (just like MS Publisher)
     let h_active = Rect::from_min_max(
-        pos2((page_origin.x).clamp(h_ruler.left(), h_ruler.right()), h_ruler.top() + 2.0),
-        pos2((page_origin.x + page_dims_pt[0] * zoom).clamp(h_ruler.left(), h_ruler.right()), h_ruler.bottom()),
+        pos2(
+            (page_origin.x).clamp(h_ruler.left(), h_ruler.right()),
+            h_ruler.top() + 2.0,
+        ),
+        pos2(
+            (page_origin.x + page_dims_pt[0] * zoom).clamp(h_ruler.left(), h_ruler.right()),
+            h_ruler.bottom(),
+        ),
     );
     let v_active = Rect::from_min_max(
-        pos2(v_ruler.left() + 2.0, (page_origin.y).clamp(v_ruler.top(), v_ruler.bottom())),
-        pos2(v_ruler.right(), (page_origin.y + page_dims_pt[1] * zoom).clamp(v_ruler.top(), v_ruler.bottom())),
+        pos2(
+            v_ruler.left() + 2.0,
+            (page_origin.y).clamp(v_ruler.top(), v_ruler.bottom()),
+        ),
+        pos2(
+            v_ruler.right(),
+            (page_origin.y + page_dims_pt[1] * zoom).clamp(v_ruler.top(), v_ruler.bottom()),
+        ),
     );
     painter.rect_filled(h_active, 0.0, theme.ruler_bg);
     painter.rect_filled(v_active, 0.0, theme.ruler_bg);
 
-    painter.line_segment([h_ruler.left_bottom(), h_ruler.right_bottom()], Stroke::new(1.0, theme.hairline));
-    painter.line_segment([v_ruler.right_top(), v_ruler.right_bottom()], Stroke::new(1.0, theme.hairline));
-    painter.rect_stroke(corner, 0.0, Stroke::new(1.0, theme.hairline), StrokeKind::Inside);
+    painter.line_segment(
+        [h_ruler.left_bottom(), h_ruler.right_bottom()],
+        Stroke::new(1.0, theme.hairline),
+    );
+    painter.line_segment(
+        [v_ruler.right_top(), v_ruler.right_bottom()],
+        Stroke::new(1.0, theme.hairline),
+    );
+    painter.rect_stroke(
+        corner,
+        0.0,
+        Stroke::new(1.0, theme.hairline),
+        StrokeKind::Inside,
+    );
 
     let step_pt = match unit {
         MeasureUnit::Inches => PT_PER_INCH,
@@ -1816,16 +2170,34 @@ fn paint_rulers(
     let max_u = ((h_ruler.right() - page_origin.x) / (step_pt * zoom)).ceil() as i32 + 1;
     for u in min_u..=max_u {
         let x = page_origin.x + u as f32 * step_pt * zoom;
-        h_clip.line_segment([pos2(x, h_ruler.top() + 2.0), pos2(x, h_ruler.bottom())], Stroke::new(1.0, theme.ruler_tick));
+        h_clip.line_segment(
+            [pos2(x, h_ruler.top() + 2.0), pos2(x, h_ruler.bottom())],
+            Stroke::new(1.0, theme.ruler_tick),
+        );
         let label = match unit {
             MeasureUnit::Points => format!("{}", u.abs() * 72),
             _ => format!("{}", u.abs()),
         };
-        h_clip.text(pos2(x + 2.0, h_ruler.top() + 2.0), Align2::LEFT_TOP, label, FontId::proportional(9.0), theme.ruler_tick);
+        h_clip.text(
+            pos2(x + 2.0, h_ruler.top() + 2.0),
+            Align2::LEFT_TOP,
+            label,
+            FontId::proportional(9.0),
+            theme.ruler_tick,
+        );
         for sub in 1..8 {
             let sx = x + (sub as f32 * 0.125) * step_pt * zoom;
-            let th = if sub == 4 { 7.5 } else if sub % 2 == 0 { 5.0 } else { 3.0 };
-            h_clip.line_segment([pos2(sx, h_ruler.bottom() - th), pos2(sx, h_ruler.bottom())], Stroke::new(0.8, theme.ruler_tick));
+            let th = if sub == 4 {
+                7.5
+            } else if sub % 2 == 0 {
+                5.0
+            } else {
+                3.0
+            };
+            h_clip.line_segment(
+                [pos2(sx, h_ruler.bottom() - th), pos2(sx, h_ruler.bottom())],
+                Stroke::new(0.8, theme.ruler_tick),
+            );
         }
     }
 
@@ -1835,16 +2207,34 @@ fn paint_rulers(
     let max_vy = ((v_ruler.bottom() - page_origin.y) / (step_pt * zoom)).ceil() as i32 + 1;
     for u in min_vy..=max_vy {
         let y = page_origin.y + u as f32 * step_pt * zoom;
-        v_clip.line_segment([pos2(v_ruler.left() + 2.0, y), pos2(v_ruler.right(), y)], Stroke::new(1.0, theme.ruler_tick));
+        v_clip.line_segment(
+            [pos2(v_ruler.left() + 2.0, y), pos2(v_ruler.right(), y)],
+            Stroke::new(1.0, theme.ruler_tick),
+        );
         let label = match unit {
             MeasureUnit::Points => format!("{}", u.abs() * 72),
             _ => format!("{}", u.abs()),
         };
-        v_clip.text(pos2(v_ruler.left() + 2.0, y + 2.0), Align2::LEFT_TOP, label, FontId::proportional(9.0), theme.ruler_tick);
+        v_clip.text(
+            pos2(v_ruler.left() + 2.0, y + 2.0),
+            Align2::LEFT_TOP,
+            label,
+            FontId::proportional(9.0),
+            theme.ruler_tick,
+        );
         for sub in 1..8 {
             let sy = y + (sub as f32 * 0.125) * step_pt * zoom;
-            let tw = if sub == 4 { 7.5 } else if sub % 2 == 0 { 5.0 } else { 3.0 };
-            v_clip.line_segment([pos2(v_ruler.right() - tw, sy), pos2(v_ruler.right(), sy)], Stroke::new(0.8, theme.ruler_tick));
+            let tw = if sub == 4 {
+                7.5
+            } else if sub % 2 == 0 {
+                5.0
+            } else {
+                3.0
+            };
+            v_clip.line_segment(
+                [pos2(v_ruler.right() - tw, sy), pos2(v_ruler.right(), sy)],
+                Stroke::new(0.8, theme.ruler_tick),
+            );
         }
     }
 
@@ -1852,27 +2242,53 @@ fn paint_rulers(
     if let Some(pt) = cursor_pt {
         let sx = page_origin.x + pt.x * zoom;
         let sy = page_origin.y + pt.y * zoom;
-        h_clip.line_segment([pos2(sx, h_ruler.top()), pos2(sx, h_ruler.bottom())], Stroke::new(1.2, theme.accent));
-        v_clip.line_segment([pos2(v_ruler.left(), sy), pos2(v_ruler.right(), sy)], Stroke::new(1.2, theme.accent));
+        h_clip.line_segment(
+            [pos2(sx, h_ruler.top()), pos2(sx, h_ruler.bottom())],
+            Stroke::new(1.2, theme.accent),
+        );
+        v_clip.line_segment(
+            [pos2(v_ruler.left(), sy), pos2(v_ruler.right(), sy)],
+            Stroke::new(1.2, theme.accent),
+        );
     }
 }
 
-pub fn paint_page_thumbnail(ui: &Ui, painter: &Painter, thumb_rect: Rect, pub_doc: &Publication, page_idx: usize) {
+pub fn paint_page_thumbnail(
+    ui: &Ui,
+    painter: &Painter,
+    thumb_rect: Rect,
+    pub_doc: &Publication,
+    page_idx: usize,
+) {
     let [pw, ph] = pub_doc.page_dims_pt();
-    let Some(page) = pub_doc.pages.get(page_idx) else { return };
+    let Some(page) = pub_doc.pages.get(page_idx) else {
+        return;
+    };
     let z = (thumb_rect.width() / pw).min(thumb_rect.height() / ph);
     let draw_w = pw * z;
     let draw_h = ph * z;
     let page_rect = Rect::from_center_size(thumb_rect.center(), vec2(draw_w, draw_h));
-    painter.rect_filled(page_rect.translate(vec2(1.5, 2.0)), 0.0, Color32::from_black_alpha(30));
+    painter.rect_filled(
+        page_rect.translate(vec2(1.5, 2.0)),
+        0.0,
+        Color32::from_black_alpha(30),
+    );
     paint_page_background(painter, page_rect, page.background);
     for obj in &page.objects {
         let [ox, oy, ow, oh] = obj.rect_pt;
         if ox + ow <= 0.0 || oy + oh <= 0.0 || ox >= pw || oy >= ph {
             continue;
         }
-        let or = Rect::from_min_size(pos2(page_rect.left() + ox * z, page_rect.top() + oy * z), vec2(ow * z, oh * z));
+        let or = Rect::from_min_size(
+            pos2(page_rect.left() + ox * z, page_rect.top() + oy * z),
+            vec2(ow * z, oh * z),
+        );
         paint_object(ui, painter, obj, or, z, false, 1.0, None, None);
     }
-    painter.rect_stroke(page_rect, 0.0, Stroke::new(1.0, Color32::from_gray(175)), StrokeKind::Outside);
+    painter.rect_stroke(
+        page_rect,
+        0.0,
+        Stroke::new(1.0, Color32::from_gray(175)),
+        StrokeKind::Outside,
+    );
 }

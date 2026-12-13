@@ -20,6 +20,7 @@ impl MeasureUnit {
         }
     }
 
+    #[allow(clippy::wrong_self_convention)]
     pub fn from_pt(self, pt: f32) -> f32 {
         match self {
             Self::Inches => pt / PT_PER_INCH,
@@ -117,22 +118,47 @@ pub struct Margins {
 
 impl Default for Margins {
     fn default() -> Self {
-        Self { top: 36.0, bottom: 36.0, left: 36.0, right: 36.0 }
+        Self {
+            top: 36.0,
+            bottom: 36.0,
+            left: 36.0,
+            right: 36.0,
+        }
     }
 }
 
 impl Margins {
     pub fn narrow() -> Self {
-        Self { top: 24.0, bottom: 24.0, left: 24.0, right: 24.0 }
+        Self {
+            top: 24.0,
+            bottom: 24.0,
+            left: 24.0,
+            right: 24.0,
+        }
     }
     pub fn moderate() -> Self {
-        Self { top: 36.0, bottom: 36.0, left: 36.0, right: 36.0 }
+        Self {
+            top: 36.0,
+            bottom: 36.0,
+            left: 36.0,
+            right: 36.0,
+        }
     }
     pub fn wide() -> Self {
-        Self { top: 72.0, bottom: 72.0, left: 72.0, right: 72.0 }
+        Self {
+            top: 72.0,
+            bottom: 72.0,
+            left: 72.0,
+            right: 72.0,
+        }
     }
     pub fn none() -> Self {
-        Self { top: 0.0, bottom: 0.0, left: 0.0, right: 0.0 }
+        Self {
+            top: 0.0,
+            bottom: 0.0,
+            left: 0.0,
+            right: 0.0,
+        }
     }
 }
 
@@ -1054,11 +1080,17 @@ impl TemplateKind {
             Self::BlankLetter => "Portrait US Letter canvas with 0.5 in. margin guides",
             Self::BlankLetterLandscape => "Landscape US Letter canvas with 0.5 in. margin guides",
             Self::BlankA4 => "Clean ISO A4 portrait canvas with standard margin guides",
-            Self::Newsletter => "Multi-column editorial layout with masthead, sidebar, table, and calendar",
+            Self::Newsletter => {
+                "Multi-column editorial layout with masthead, sidebar, table, and calendar"
+            }
             Self::EventFlyer => "Bold headline banner, feature graphic, and coupon cutout",
             Self::TriFoldBrochure => "3-column landscape fold guides with front/back spreads",
-            Self::BusinessCard => "Compact 3.5 x 2 inch card with monogram stripe and contact block",
-            Self::GreetingCard => "Framed decorative card with accent typography and festive border",
+            Self::BusinessCard => {
+                "Compact 3.5 x 2 inch card with monogram stripe and contact block"
+            }
+            Self::GreetingCard => {
+                "Framed decorative card with accent typography and festive border"
+            }
             Self::ThankYouCard => "Two side-by-side thank you panels ready for print and cut",
             Self::Postcard => "6 x 4 inch mail-ready postcard with address block merge fields",
             Self::CalendarPoster => "Full-page monthly calendar layout with notes sidebar",
@@ -1142,14 +1174,16 @@ impl Publication {
         if !self.mail_merge.preview {
             return raw.to_owned();
         }
-        let Some(rec) = self
-            .mail_merge
-            .recipients
-            .get(self.mail_merge.current_index.min(self.mail_merge.recipients.len().saturating_sub(1)))
-        else {
+        let Some(rec) = self.mail_merge.recipients.get(
+            self.mail_merge
+                .current_index
+                .min(self.mail_merge.recipients.len().saturating_sub(1)),
+        ) else {
             return raw.to_owned();
         };
-        let full_name = format!("{} {}", rec.first_name, rec.last_name).trim().to_owned();
+        let full_name = format!("{} {}", rec.first_name, rec.last_name)
+            .trim()
+            .to_owned();
         let addr_block = format!(
             "{}\n{}\n{}\n{}",
             full_name, rec.organization, rec.address, rec.city_state_zip
@@ -1184,7 +1218,9 @@ impl Publication {
     }
 
     pub fn duplicate_page(&mut self, idx: usize) {
-        let Some(src) = self.pages.get(idx).cloned() else { return };
+        let Some(src) = self.pages.get(idx).cloned() else {
+            return;
+        };
         let pid = self.alloc_id();
         let mut objects = Vec::with_capacity(src.objects.len());
         for mut obj in src.objects {
@@ -1248,9 +1284,19 @@ impl Publication {
 
     pub fn from_template(kind: TemplateKind) -> Self {
         match kind {
-            TemplateKind::BlankLetter => build_blank_template("Publication1", PageSizePreset::Letter, Orientation::Portrait),
-            TemplateKind::BlankLetterLandscape => build_blank_template("Publication1", PageSizePreset::Letter, Orientation::Landscape),
-            TemplateKind::BlankA4 => build_blank_template("Publication1", PageSizePreset::A4, Orientation::Portrait),
+            TemplateKind::BlankLetter => build_blank_template(
+                "Publication1",
+                PageSizePreset::Letter,
+                Orientation::Portrait,
+            ),
+            TemplateKind::BlankLetterLandscape => build_blank_template(
+                "Publication1",
+                PageSizePreset::Letter,
+                Orientation::Landscape,
+            ),
+            TemplateKind::BlankA4 => {
+                build_blank_template("Publication1", PageSizePreset::A4, Orientation::Portrait)
+            }
             TemplateKind::Newsletter => build_newsletter_template(),
             TemplateKind::EventFlyer => build_flyer_template(),
             TemplateKind::TriFoldBrochure => build_brochure_template(),
@@ -1264,7 +1310,11 @@ impl Publication {
     }
 }
 
-fn build_blank_template(title: &str, page_size: PageSizePreset, orientation: Orientation) -> Publication {
+fn build_blank_template(
+    title: &str,
+    page_size: PageSizePreset,
+    orientation: Orientation,
+) -> Publication {
     Publication {
         title: title.to_owned(),
         file_path: None,
@@ -1672,10 +1722,26 @@ fn build_newsletter_template() -> Publication {
                 cols: 3,
                 cells: vec![
                     vec!["Service".into(), "Hours".into(), "Contact".into()],
-                    vec!["Community Print Lab".into(), "Tue - Sat, 10 - 6".into(), "ext. 204".into()],
-                    vec!["Tool Lending Library".into(), "Wed - Sun, 9 - 5".into(), "ext. 118".into()],
-                    vec!["Civic Garden Co-op".into(), "Daily Dawn - Dusk".into(), "ext. 312".into()],
-                    vec!["Youth Media Studio".into(), "Mon - Fri, 3 - 8".into(), "ext. 405".into()],
+                    vec![
+                        "Community Print Lab".into(),
+                        "Tue - Sat, 10 - 6".into(),
+                        "ext. 204".into(),
+                    ],
+                    vec![
+                        "Tool Lending Library".into(),
+                        "Wed - Sun, 9 - 5".into(),
+                        "ext. 118".into(),
+                    ],
+                    vec![
+                        "Civic Garden Co-op".into(),
+                        "Daily Dawn - Dusk".into(),
+                        "ext. 312".into(),
+                    ],
+                    vec![
+                        "Youth Media Studio".into(),
+                        "Mon - Fri, 3 - 8".into(),
+                        "ext. 405".into(),
+                    ],
                 ],
                 header_row: true,
                 header_fill: pal.primary,
@@ -1714,16 +1780,38 @@ fn build_newsletter_template() -> Publication {
         page_size: PageSizePreset::Letter,
         orientation: Orientation::Portrait,
         margins: Margins::moderate(),
-        guides: GridGuides { columns: 2, rows: 2, ..Default::default() },
+        guides: GridGuides {
+            columns: 2,
+            rows: 2,
+            ..Default::default()
+        },
         color_scheme: ColorSchemeId::Metro,
         font_scheme: "Segoe / Calibri".to_owned(),
         business_info: BusinessInfo::default(),
         mail_merge: MailMergeState::default(),
         masters: vec![master],
         pages: vec![
-            PubPage { id: 2, name: "Page 1 (Front)".to_owned(), master_id: Some(1), background: PageBackground::default(), objects: page1_objects },
-            PubPage { id: 3, name: "Page 2 (Events)".to_owned(), master_id: Some(1), background: PageBackground::default(), objects: page2_objects },
-            PubPage { id: 4, name: "Page 3 (Directory)".to_owned(), master_id: Some(1), background: PageBackground::default(), objects: page3_objects },
+            PubPage {
+                id: 2,
+                name: "Page 1 (Front)".to_owned(),
+                master_id: Some(1),
+                background: PageBackground::default(),
+                objects: page1_objects,
+            },
+            PubPage {
+                id: 3,
+                name: "Page 2 (Events)".to_owned(),
+                master_id: Some(1),
+                background: PageBackground::default(),
+                objects: page2_objects,
+            },
+            PubPage {
+                id: 4,
+                name: "Page 3 (Directory)".to_owned(),
+                master_id: Some(1),
+                background: PageBackground::default(),
+                objects: page3_objects,
+            },
         ],
         active_page: 0,
         two_page_spread: false,
@@ -1733,11 +1821,16 @@ fn build_newsletter_template() -> Publication {
 }
 
 fn build_flyer_template() -> Publication {
-    let mut pub_doc = build_blank_template("Workshop_Flyer.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let mut pub_doc = build_blank_template(
+        "Workshop_Flyer.pubx",
+        PageSizePreset::Letter,
+        Orientation::Portrait,
+    );
     let pal = ColorSchemeId::Equity.palette();
     pub_doc.color_scheme = ColorSchemeId::Equity;
     pub_doc.masters[0].accent = pal.primary;
-    pub_doc.pages[0].background = PageBackground::TopGradient([254, 249, 245, 255], [255, 255, 255, 255]);
+    pub_doc.pages[0].background =
+        PageBackground::TopGradient([254, 249, 245, 255], [255, 255, 255, 255]);
     pub_doc.pages[0].objects = vec![
         PubObject {
             id: 10,
@@ -1822,7 +1915,11 @@ fn build_flyer_template() -> Publication {
 }
 
 fn build_brochure_template() -> Publication {
-    let mut pub_doc = build_blank_template("TriFold_Brochure.pubx", PageSizePreset::Letter, Orientation::Landscape);
+    let mut pub_doc = build_blank_template(
+        "TriFold_Brochure.pubx",
+        PageSizePreset::Letter,
+        Orientation::Landscape,
+    );
     pub_doc.guides.columns = 3;
     pub_doc.guides.rows = 1;
     pub_doc.guides.col_gutter = 24.0;
@@ -1844,7 +1941,9 @@ fn build_brochure_template() -> Publication {
             kind: PubObjectKind::BuildingBlock(BuildingBlockData {
                 block_kind: BuildingBlockKind::Sidebar,
                 title: "CONTACT & HOURS".to_owned(),
-                body: "Riverbend Design Studio\n420 Market Street\nOpen Mon - Sat\n9:00 AM - 6:00 PM".to_owned(),
+                body:
+                    "Riverbend Design Studio\n420 Market Street\nOpen Mon - Sat\n9:00 AM - 6:00 PM"
+                        .to_owned(),
                 accent: pal.primary,
                 background: pal.accent2,
                 text_color: pal.text_dark,
@@ -1861,7 +1960,8 @@ fn build_brochure_template() -> Publication {
             visible: true,
             group_id: None,
             kind: PubObjectKind::TextBox(TextBoxData {
-                text: "RETURN ADDRESS\n420 Market Street, Suite 2B\n\n\n\nPOSTAGE STAMP HERE".to_owned(),
+                text: "RETURN ADDRESS\n420 Market Street, Suite 2B\n\n\n\nPOSTAGE STAMP HERE"
+                    .to_owned(),
                 font_size: 11.0,
                 align: TextAlign::Center,
                 color: pal.muted,
@@ -1942,8 +2042,17 @@ fn build_brochure_template() -> Publication {
 }
 
 fn build_business_card_template() -> Publication {
-    let mut pub_doc = build_blank_template("Business_Card.pubx", PageSizePreset::BusinessCard, Orientation::Landscape);
-    pub_doc.margins = Margins { top: 14.0, bottom: 14.0, left: 14.0, right: 14.0 };
+    let mut pub_doc = build_blank_template(
+        "Business_Card.pubx",
+        PageSizePreset::BusinessCard,
+        Orientation::Landscape,
+    );
+    pub_doc.margins = Margins {
+        top: 14.0,
+        bottom: 14.0,
+        left: 14.0,
+        right: 14.0,
+    };
     pub_doc.guides.columns = 2;
     pub_doc.guides.rows = 1;
     let pal = ColorSchemeId::Foundry.palette();
@@ -2015,7 +2124,11 @@ fn build_business_card_template() -> Publication {
 }
 
 fn build_greeting_card_template() -> Publication {
-    let mut pub_doc = build_blank_template("Celebration_Card.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let mut pub_doc = build_blank_template(
+        "Celebration_Card.pubx",
+        PageSizePreset::Letter,
+        Orientation::Portrait,
+    );
     let pal = ColorSchemeId::Opulent.palette();
     pub_doc.color_scheme = ColorSchemeId::Opulent;
     pub_doc.pages[0].background = PageBackground::TopGradient(pal.accent2, [255, 255, 255, 255]);
@@ -2071,7 +2184,8 @@ fn build_greeting_card_template() -> Publication {
             visible: true,
             group_id: None,
             kind: PubObjectKind::TextBox(TextBoxData {
-                text: "WARMEST\nCELEBRATIONS!\n\nWishing you joy and memorable moments ahead.".to_owned(),
+                text: "WARMEST\nCELEBRATIONS!\n\nWishing you joy and memorable moments ahead."
+                    .to_owned(),
                 font_size: 24.0,
                 bold: true,
                 color: pal.secondary,
@@ -2105,7 +2219,11 @@ fn build_greeting_card_template() -> Publication {
 }
 
 fn build_thank_you_template() -> Publication {
-    let mut pub_doc = build_blank_template("Thank_You_Cards.pubx", PageSizePreset::Letter, Orientation::Landscape);
+    let mut pub_doc = build_blank_template(
+        "Thank_You_Cards.pubx",
+        PageSizePreset::Letter,
+        Orientation::Landscape,
+    );
     let pal = ColorSchemeId::Aqua.palette();
     pub_doc.color_scheme = ColorSchemeId::Aqua;
     pub_doc.guides.columns = 2;
@@ -2195,7 +2313,11 @@ fn build_thank_you_template() -> Publication {
 }
 
 fn build_postcard_template() -> Publication {
-    let mut pub_doc = build_blank_template("Event_Postcard.pubx", PageSizePreset::Postcard, Orientation::Landscape);
+    let mut pub_doc = build_blank_template(
+        "Event_Postcard.pubx",
+        PageSizePreset::Postcard,
+        Orientation::Landscape,
+    );
     let pal = ColorSchemeId::Concourse.palette();
     pub_doc.color_scheme = ColorSchemeId::Concourse;
     pub_doc.margins = Margins::narrow();
@@ -2267,7 +2389,11 @@ fn build_postcard_template() -> Publication {
 }
 
 fn build_calendar_poster_template() -> Publication {
-    let mut pub_doc = build_blank_template("Monthly_Calendar.pubx", PageSizePreset::Letter, Orientation::Landscape);
+    let mut pub_doc = build_blank_template(
+        "Monthly_Calendar.pubx",
+        PageSizePreset::Letter,
+        Orientation::Landscape,
+    );
     let pal = ColorSchemeId::Metro.palette();
     pub_doc.color_scheme = ColorSchemeId::Metro;
     pub_doc.pages[0].objects = vec![
@@ -2334,18 +2460,40 @@ fn build_calendar_poster_template() -> Publication {
 }
 
 fn build_gift_coupons_template() -> Publication {
-    let mut pub_doc = build_blank_template("Gift_Coupons.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let mut pub_doc = build_blank_template(
+        "Gift_Coupons.pubx",
+        PageSizePreset::Letter,
+        Orientation::Portrait,
+    );
     let pal = ColorSchemeId::Oriel.palette();
     pub_doc.color_scheme = ColorSchemeId::Oriel;
     pub_doc.guides.columns = 2;
     pub_doc.guides.rows = 3;
     let titles = [
-        ("COFFEE & PASTRY", "Good for one warm beverage and pastry of your choice."),
-        ("STUDIO PASS", "Redeem for one afternoon open-press studio session."),
-        ("BOOK EXCHANGE", "Bring this coupon for two complimentary paperbacks."),
-        ("GARDEN SEED PACK", "Pick up a seasonal native flower seed bundle."),
-        ("PRINT POSTER", "One free 11 x 17 inch poster print on matte stock."),
-        ("FRIEND INVITE", "Admit two guests to any weekend community workshop."),
+        (
+            "COFFEE & PASTRY",
+            "Good for one warm beverage and pastry of your choice.",
+        ),
+        (
+            "STUDIO PASS",
+            "Redeem for one afternoon open-press studio session.",
+        ),
+        (
+            "BOOK EXCHANGE",
+            "Bring this coupon for two complimentary paperbacks.",
+        ),
+        (
+            "GARDEN SEED PACK",
+            "Pick up a seasonal native flower seed bundle.",
+        ),
+        (
+            "PRINT POSTER",
+            "One free 11 x 17 inch poster print on matte stock.",
+        ),
+        (
+            "FRIEND INVITE",
+            "Admit two guests to any weekend community workshop.",
+        ),
     ];
     let mut objects = Vec::new();
     for (i, (title, body)) in titles.iter().enumerate() {
@@ -2367,7 +2515,11 @@ fn build_gift_coupons_template() -> Publication {
                 block_kind: BuildingBlockKind::CouponBox,
                 title: (*title).to_owned(),
                 body: (*body).to_owned(),
-                accent: if i % 2 == 0 { pal.primary } else { pal.secondary },
+                accent: if i % 2 == 0 {
+                    pal.primary
+                } else {
+                    pal.secondary
+                },
                 background: [255, 255, 255, 255],
                 text_color: pal.text_dark,
             }),
@@ -2376,4 +2528,73 @@ fn build_gift_coupons_template() -> Publication {
     pub_doc.pages[0].objects = objects;
     pub_doc.next_id = 30;
     pub_doc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::checker::run_design_checker;
+    use crate::pdf_export::render_publication_pdf;
+
+    #[test]
+    fn all_templates_construct_and_export_pdf() {
+        for tpl in TemplateKind::ALL {
+            let doc = Publication::from_template(tpl);
+            assert!(
+                !doc.pages.is_empty(),
+                "template {:?} must have at least one page",
+                tpl
+            );
+            let pdf = render_publication_pdf(&doc).expect("PDF export must succeed");
+            assert!(
+                pdf.starts_with(b"%PDF-"),
+                "PDF must have valid header for {:?}",
+                tpl
+            );
+            let _ = run_design_checker(&doc);
+        }
+    }
+
+    #[test]
+    fn mail_merge_substitutes_when_preview_enabled() {
+        let mut doc = Publication::from_template(TemplateKind::Postcard);
+        let raw = "Dear <<First Name>> at <<Organization>>";
+        assert_eq!(doc.resolve_merge_text(raw), raw);
+        doc.mail_merge.preview = true;
+        doc.mail_merge.current_index = 0;
+        let merged = doc.resolve_merge_text(raw);
+        assert!(merged.contains("Jordan") && merged.contains("Riverbend Civic Arts"));
+    }
+
+    #[test]
+    fn page_operations_and_table_mutations() {
+        let mut doc = Publication::from_template(TemplateKind::BlankLetter);
+        assert_eq!(doc.pages.len(), 1);
+        doc.add_blank_page(0);
+        assert_eq!(doc.pages.len(), 2);
+        doc.duplicate_page(1);
+        assert_eq!(doc.pages.len(), 3);
+        doc.move_page_up(2);
+        doc.move_page_down(1);
+        doc.delete_page(2);
+        assert_eq!(doc.pages.len(), 2);
+
+        let mut tbl = TableData {
+            rows: 2,
+            cols: 2,
+            cells: vec![vec!["A".into(), "B".into()], vec!["1".into(), "2".into()]],
+            header_row: true,
+            header_fill: [0, 0, 0, 255],
+            stripe_fill: [240, 240, 240, 255],
+            border_color: [200, 200, 200, 255],
+            border_width: 1.0,
+            font_size: 10.0,
+        };
+        tbl.add_row();
+        tbl.add_col();
+        assert_eq!((tbl.rows, tbl.cols), (3, 3));
+        tbl.remove_row();
+        tbl.remove_col();
+        assert_eq!((tbl.rows, tbl.cols), (2, 2));
+    }
 }

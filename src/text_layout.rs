@@ -30,6 +30,7 @@ fn measure_str(ui: &Ui, text: &str, font_id: &FontId) -> f32 {
 
 /// Lay out `text` inside a frame of `inner_width_pt` × `inner_height_pt` using `craft_text`
 /// (UAX #14 segmentation, optional English hyphenation, and UAX #9 bidi embedding).
+#[allow(clippy::too_many_arguments)]
 pub fn layout_text_box(
     ui: &Ui,
     text: &str,
@@ -43,7 +44,9 @@ pub fn layout_text_box(
     let font_id = FontId::proportional(font_size_pt.max(6.0));
     let line_height_pt = (font_size_pt.max(6.0) * line_spacing.max(0.9)).max(8.0);
     let max_width = inner_width_pt.max(16.0);
-    let max_lines = ((inner_height_pt.max(0.0) + 2.0) / line_height_pt).floor().max(1.0) as usize;
+    let max_lines = ((inner_height_pt.max(0.0) + 2.0) / line_height_pt)
+        .floor()
+        .max(1.0) as usize;
 
     let mut all_lines = Vec::new();
     let mut word_count = 0usize;
@@ -59,7 +62,10 @@ pub fn layout_text_box(
         };
 
         if para_text.is_empty() {
-            all_lines.push(LaidOutLine { text: String::new(), width_pt: 0.0 });
+            all_lines.push(LaidOutLine {
+                text: String::new(),
+                width_pt: 0.0,
+            });
             continue;
         }
 
@@ -102,7 +108,8 @@ pub fn layout_text_box(
                 last_good_end = line_start;
                 // Re-check current segment after advancing line_start.
                 if candidate_end > line_start {
-                    let next_slice = para_text[line_start..candidate_end].trim_end_matches([' ', '\t']);
+                    let next_slice =
+                        para_text[line_start..candidate_end].trim_end_matches([' ', '\t']);
                     if measure_str(ui, next_slice, &font_id) <= max_width {
                         last_good_end = candidate_end;
                     }
@@ -119,7 +126,10 @@ pub fn layout_text_box(
                 let word_slice = &para_text[line_start..candidate_end];
                 let mut split_at = None;
                 if hyphenate {
-                    for hp in hyphen_points(word_slice, &Limits::default()).into_iter().rev() {
+                    for hp in hyphen_points(word_slice, &Limits::default())
+                        .into_iter()
+                        .rev()
+                    {
                         let part = format!("{}-", &word_slice[..hp]);
                         if measure_str(ui, &part, &font_id) <= max_width {
                             split_at = Some((line_start + hp, true));
@@ -128,7 +138,10 @@ pub fn layout_text_box(
                     }
                 }
                 if split_at.is_none() {
-                    for eb in emergency_breaks(&para_text, line_start..candidate_end).into_iter().rev() {
+                    for eb in emergency_breaks(&para_text, line_start..candidate_end)
+                        .into_iter()
+                        .rev()
+                    {
                         if measure_str(ui, &para_text[line_start..eb], &font_id) <= max_width {
                             split_at = Some((eb, false));
                             break;
@@ -141,7 +154,10 @@ pub fn layout_text_box(
                         piece.push('-');
                     }
                     let pw = measure_str(ui, &piece, &font_id);
-                    all_lines.push(LaidOutLine { text: piece, width_pt: pw });
+                    all_lines.push(LaidOutLine {
+                        text: piece,
+                        width_pt: pw,
+                    });
                     line_start = split_idx;
                     last_good_end = candidate_end;
                 } else {
@@ -169,18 +185,29 @@ pub fn layout_text_box(
 
     let overflowed = all_lines.len() > max_lines;
     let overflow_text = if overflowed {
-        all_lines[max_lines..].iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ")
+        all_lines[max_lines..]
+            .iter()
+            .map(|l| l.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
     } else {
         String::new()
     };
     let lines = all_lines.into_iter().take(max_lines).collect();
-    TextBoxLayoutResult { lines, overflowed, overflow_text, word_count }
+    TextBoxLayoutResult {
+        lines,
+        overflowed,
+        overflow_text,
+        word_count,
+    }
 }
 
 /// Simple deterministic word-wrapper used for PDF export & preflight checks when no egui `Ui` is needed.
 pub fn wrap_text_approx(text: &str, font_size_pt: f32, inner_width_pt: f32) -> Vec<String> {
     let approx_char_w = (font_size_pt * 0.52).max(3.5);
-    let max_chars = ((inner_width_pt.max(20.0)) / approx_char_w).floor().max(4.0) as usize;
+    let max_chars = ((inner_width_pt.max(20.0)) / approx_char_w)
+        .floor()
+        .max(4.0) as usize;
     let seg_opts = SegmentOptions::default();
     let mut lines = Vec::new();
     for para in text.split('\n') {

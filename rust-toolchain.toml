@@ -1,0 +1,6 @@
+# Pin the Rust toolchain so local development and CI runners use the same compiler,
+# rustfmt, and clippy lints (adapted from AlienTechSoftware/notecraft).
+[toolchain]
+channel = "1.99.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

@@ -1,0 +1,55 @@
+# Adapted from AlienTechSoftware/notecraft macOS runner outage retry workflow.
+name: CI retry (macOS runner outage)
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    name: retry runner outage
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Re-run failed jobs when the only failures are jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+          not_passed=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name != "CI") | select(.conclusion != "success" and .conclusion != "skipped")
+                  | {name, conclusion, runner: (.runner_name // "")}' | jq -s .)
+          echo "Jobs that did not pass in attempt $ATTEMPT:"
+          echo "$not_passed" | jq -r '.[] | "  \(.name): \(.conclusion) (runner: \(if .runner == "" then "none" else .runner end))"'
+
+          if [[ "$(echo "$not_passed" | jq 'length')" -eq 0 ]]; then
+            echo "No job other than the CI gate failed; nothing to retry."
+            exit 0
+          fi
+          real=$(echo "$not_passed" | jq '[.[] | select(.conclusion != "cancelled" or .runner != "")] | length')
+          if [[ "$real" -ne 0 ]]; then
+            echo "At least one job ran and failed or was cancelled while running; not retrying."
+            exit 0
+          fi
+
+          latest=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?branch=$BRANCH&event=$EVENT&per_page=1" \
+            --jq '.workflow_runs[0].id')
+          if [[ "$latest" != "$RUN_ID" ]]; then
+            echo "Run $latest has replaced run $RUN_ID on $BRANCH; not retrying."
+            exit 0
+          fi
+
+          echo "Every failure is a job that never got a runner; re-running the failed jobs of run $RUN_ID."
+          gh run rerun "$RUN_ID" --failed --repo "$REPO"

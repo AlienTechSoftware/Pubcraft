@@ -116,7 +116,11 @@ impl ThemeTokens {
     }
 
     pub fn apply_to_ctx(&self, ctx: &egui::Context) {
-        let mut visuals = if self.dark { Visuals::dark() } else { Visuals::light() };
+        let mut visuals = if self.dark {
+            Visuals::dark()
+        } else {
+            Visuals::light()
+        };
         visuals.panel_fill = self.panel_bg;
         visuals.window_fill = self.panel_bg;
         visuals.extreme_bg_color = self.workspace_bg;
@@ -127,12 +131,24 @@ impl ThemeTokens {
 
         let palette = WidgetPalette {
             noninteractive: self.panel_bg,
-            inactive: if self.dark { Color32::from_rgb(54, 57, 63) } else { Color32::from_rgb(236, 236, 236) },
-            hovered: if self.dark { Color32::from_rgb(68, 72, 79) } else { Color32::from_rgb(222, 232, 230) },
+            inactive: if self.dark {
+                Color32::from_rgb(54, 57, 63)
+            } else {
+                Color32::from_rgb(236, 236, 236)
+            },
+            hovered: if self.dark {
+                Color32::from_rgb(68, 72, 79)
+            } else {
+                Color32::from_rgb(222, 232, 230)
+            },
             active: self.accent_soft,
             open: self.accent_soft,
         };
-        palette.apply_to(&mut visuals.widgets, CornerRadius::same(4), Stroke::new(1.0, self.text));
+        palette.apply_to(
+            &mut visuals.widgets,
+            CornerRadius::same(4),
+            Stroke::new(1.0, self.text),
+        );
         visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, self.text);
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, self.hairline);
         visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, self.accent);

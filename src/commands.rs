@@ -66,11 +66,26 @@ pub fn build_keymap(platform: Platform) -> Keymap {
         catalog.push(entry);
     };
 
-    add(CMD_NEW, "New from Template...", &["File", "New"], Some("Cmd+N"));
+    add(
+        CMD_NEW,
+        "New from Template...",
+        &["File", "New"],
+        Some("Cmd+N"),
+    );
     add(CMD_OPEN, "Open...", &["File", "Open"], Some("Cmd+O"));
     add(CMD_SAVE, "Save", &["File", "Save"], Some("Cmd+S"));
-    add(CMD_SAVE_AS, "Save As...", &["File", "Save As"], Some("Cmd+Shift+S"));
-    add(CMD_EXPORT_PDF, "Export as PDF...", &["File", "Export PDF"], Some("Cmd+E"));
+    add(
+        CMD_SAVE_AS,
+        "Save As...",
+        &["File", "Save As"],
+        Some("Cmd+Shift+S"),
+    );
+    add(
+        CMD_EXPORT_PDF,
+        "Export as PDF...",
+        &["File", "Export PDF"],
+        Some("Cmd+E"),
+    );
     add(CMD_PRINT, "Print...", &["File", "Print"], Some("Cmd+P"));
     add(CMD_QUIT, "Exit", &["File", "Exit"], Some("Cmd+Q"));
 
@@ -79,37 +94,157 @@ pub fn build_keymap(platform: Platform) -> Keymap {
     add(CMD_CUT, "Cut", &["Edit", "Cut"], Some("Cmd+X"));
     add(CMD_COPY, "Copy", &["Edit", "Copy"], Some("Cmd+C"));
     add(CMD_PASTE, "Paste", &["Edit", "Paste"], Some("Cmd+V"));
-    add(CMD_DUPLICATE, "Duplicate", &["Edit", "Duplicate"], Some("Cmd+D"));
+    add(
+        CMD_DUPLICATE,
+        "Duplicate",
+        &["Edit", "Duplicate"],
+        Some("Cmd+D"),
+    );
     add(CMD_DELETE, "Delete", &["Edit", "Delete"], Some("Delete"));
-    add(CMD_SELECT_ALL, "Select All", &["Edit", "Select All"], Some("Cmd+A"));
+    add(
+        CMD_SELECT_ALL,
+        "Select All",
+        &["Edit", "Select All"],
+        Some("Cmd+A"),
+    );
 
-    add(CMD_INSERT_PAGE, "Insert Blank Page", &["Insert", "Blank Page"], Some("Cmd+Shift+N"));
-    add(CMD_TOOL_TEXTBOX, "Draw Text Box", &["Insert", "Text Box"], None);
-    add(CMD_INSERT_PICTURE, "Insert Picture Placeholder", &["Insert", "Picture"], None);
+    add(
+        CMD_INSERT_PAGE,
+        "Insert Blank Page",
+        &["Insert", "Blank Page"],
+        Some("Cmd+Shift+N"),
+    );
+    add(
+        CMD_TOOL_TEXTBOX,
+        "Draw Text Box",
+        &["Insert", "Text Box"],
+        None,
+    );
+    add(
+        CMD_INSERT_PICTURE,
+        "Insert Picture Placeholder",
+        &["Insert", "Picture"],
+        None,
+    );
     add(CMD_INSERT_TABLE, "Insert Table", &["Insert", "Table"], None);
-    add(CMD_INSERT_WORDART, "Insert WordArt", &["Insert", "WordArt"], None);
-    add(CMD_INSERT_CALENDAR, "Insert Calendar", &["Insert", "Calendar"], None);
+    add(
+        CMD_INSERT_WORDART,
+        "Insert WordArt",
+        &["Insert", "WordArt"],
+        None,
+    );
+    add(
+        CMD_INSERT_CALENDAR,
+        "Insert Calendar",
+        &["Insert", "Calendar"],
+        None,
+    );
 
-    add(CMD_BRING_FRONT, "Bring to Front", &["Arrange", "Bring to Front"], Some("Cmd+Shift+]"));
-    add(CMD_SEND_BACK, "Send to Back", &["Arrange", "Send to Back"], Some("Cmd+Shift+["));
-    add(CMD_BRING_FORWARD, "Bring Forward", &["Arrange", "Bring Forward"], Some("Cmd+]"));
-    add(CMD_SEND_BACKWARD, "Send Backward", &["Arrange", "Send Backward"], Some("Cmd+["));
-    add(CMD_ROTATE_90, "Rotate 90° Right", &["Arrange", "Rotate"], Some("Cmd+R"));
+    add(
+        CMD_BRING_FRONT,
+        "Bring to Front",
+        &["Arrange", "Bring to Front"],
+        Some("Cmd+Shift+]"),
+    );
+    add(
+        CMD_SEND_BACK,
+        "Send to Back",
+        &["Arrange", "Send to Back"],
+        Some("Cmd+Shift+["),
+    );
+    add(
+        CMD_BRING_FORWARD,
+        "Bring Forward",
+        &["Arrange", "Bring Forward"],
+        Some("Cmd+]"),
+    );
+    add(
+        CMD_SEND_BACKWARD,
+        "Send Backward",
+        &["Arrange", "Send Backward"],
+        Some("Cmd+["),
+    );
+    add(
+        CMD_ROTATE_90,
+        "Rotate 90° Right",
+        &["Arrange", "Rotate"],
+        Some("Cmd+R"),
+    );
     add(CMD_GROUP, "Group", &["Arrange", "Group"], Some("Cmd+G"));
-    add(CMD_UNGROUP, "Ungroup", &["Arrange", "Ungroup"], Some("Cmd+Shift+G"));
+    add(
+        CMD_UNGROUP,
+        "Ungroup",
+        &["Arrange", "Ungroup"],
+        Some("Cmd+Shift+G"),
+    );
 
-    add(CMD_TOGGLE_GUIDES, "Guides", &["View", "Guides"], Some("Cmd+;"));
+    add(
+        CMD_TOGGLE_GUIDES,
+        "Guides",
+        &["View", "Guides"],
+        Some("Cmd+;"),
+    );
     add(CMD_TOGGLE_RULERS, "Rulers", &["View", "Rulers"], None);
-    add(CMD_TOGGLE_BOUNDARIES, "Object Boundaries", &["View", "Boundaries"], None);
-    add(CMD_TOGGLE_SPREAD, "Two-Page Spread", &["View", "Two-Page Spread"], None);
-    add(CMD_TOGGLE_MASTER, "Master Page View", &["View", "Master Page"], None);
-    add(CMD_TOGGLE_NAV_PANE, "Page Navigation Pane", &["View", "Page Navigation"], Some("F9"));
-    add(CMD_TOGGLE_INSPECTOR, "Format & Design Checker Pane", &["View", "Inspector"], Some("F10"));
-    add(CMD_ZOOM_IN, "Zoom In", &["View", "Zoom In"], Some("Cmd+Equals"));
-    add(CMD_ZOOM_OUT, "Zoom Out", &["View", "Zoom Out"], Some("Cmd+Minus"));
-    add(CMD_ZOOM_FIT, "Fit Page in Window", &["View", "Fit Page"], Some("Cmd+0"));
-    add(CMD_ZOOM_100, "Actual Size (100%)", &["View", "100%"], Some("Cmd+1"));
-    add(CMD_RUN_CHECKER, "Run Design Checker", &["Review", "Design Checker"], Some("F7"));
+    add(
+        CMD_TOGGLE_BOUNDARIES,
+        "Object Boundaries",
+        &["View", "Boundaries"],
+        None,
+    );
+    add(
+        CMD_TOGGLE_SPREAD,
+        "Two-Page Spread",
+        &["View", "Two-Page Spread"],
+        None,
+    );
+    add(
+        CMD_TOGGLE_MASTER,
+        "Master Page View",
+        &["View", "Master Page"],
+        None,
+    );
+    add(
+        CMD_TOGGLE_NAV_PANE,
+        "Page Navigation Pane",
+        &["View", "Page Navigation"],
+        Some("F9"),
+    );
+    add(
+        CMD_TOGGLE_INSPECTOR,
+        "Format & Design Checker Pane",
+        &["View", "Inspector"],
+        Some("F10"),
+    );
+    add(
+        CMD_ZOOM_IN,
+        "Zoom In",
+        &["View", "Zoom In"],
+        Some("Cmd+Equals"),
+    );
+    add(
+        CMD_ZOOM_OUT,
+        "Zoom Out",
+        &["View", "Zoom Out"],
+        Some("Cmd+Minus"),
+    );
+    add(
+        CMD_ZOOM_FIT,
+        "Fit Page in Window",
+        &["View", "Fit Page"],
+        Some("Cmd+0"),
+    );
+    add(
+        CMD_ZOOM_100,
+        "Actual Size (100%)",
+        &["View", "100%"],
+        Some("Cmd+1"),
+    );
+    add(
+        CMD_RUN_CHECKER,
+        "Run Design Checker",
+        &["Review", "Design Checker"],
+        Some("F7"),
+    );
 
     // Shape quick commands
     let _ = json!({});
@@ -136,7 +271,8 @@ pub struct MenuUiState {
 
 pub fn build_menu_bar(keymap: &Keymap, state: MenuUiState) -> MenuBar {
     let item = |id: &str, label: &str| Node::Item(Item::new(CommandRef::from(id), label));
-    let check = |id: &str, label: &str| Node::Item(Item::new(CommandRef::from(id), label).check(false));
+    let check =
+        |id: &str, label: &str| Node::Item(Item::new(CommandRef::from(id), label).check(false));
     let sep = || Node::Separator;
 
     let file_menu = Menu::new(
@@ -225,10 +361,7 @@ pub fn build_menu_bar(keymap: &Keymap, state: MenuUiState) -> MenuBar {
     )
     .role(MenuRole::View);
 
-    let tools_menu = Menu::new(
-        "Review",
-        vec![item(CMD_RUN_CHECKER, "Run Design Checker")],
-    );
+    let tools_menu = Menu::new("Review", vec![item(CMD_RUN_CHECKER, "Run Design Checker")]);
 
     let mut bar = MenuBar {
         menus: vec![
@@ -244,8 +377,14 @@ pub fn build_menu_bar(keymap: &Keymap, state: MenuUiState) -> MenuBar {
 
     apply_keymap(&mut bar, keymap);
     apply_state(&mut bar, |cmd| {
-        let enabled = |on| ItemState { enabled: on, checked: None };
-        let checked = |on| ItemState { enabled: true, checked: Some(on) };
+        let enabled = |on| ItemState {
+            enabled: on,
+            checked: None,
+        };
+        let checked = |on| ItemState {
+            enabled: true,
+            checked: Some(on),
+        };
         match cmd.id.as_str() {
             CMD_UNDO => enabled(state.can_undo),
             CMD_REDO => enabled(state.can_redo),
