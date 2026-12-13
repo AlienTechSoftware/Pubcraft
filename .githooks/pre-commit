@@ -1,0 +1,8 @@
+#!/bin/sh
+# Fast checks before a commit. Adapted from NoteCraft.
+# Turn on, once per clone:  git config core.hooksPath .githooks
+set -e
+cargo xtask fmt
+cargo xtask layers
+cargo xtask assets
+cargo xtask docs

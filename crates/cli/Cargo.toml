@@ -1,0 +1,19 @@
+[package]
+name = "pubcraft-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Pubcraft from the command line: make, change, check and export publications without a window"
+
+[lints]
+workspace = true
+
+[dependencies]
+pubcraft-core = { workspace = true }
+pubcraft-engine = { workspace = true }
+pubcraft-mcp = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

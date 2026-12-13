@@ -1,410 +1,244 @@
+//! Every command with its shortcut, and the classic menu bar made of them. The shortcuts are
+//! Publisher's where it has one.
+
 use craft_keymap::{Bindable, Binding, CommandRef, Keymap, Platform, Scope, Scopes};
-use craft_menu::{
-    Item, ItemRole, ItemState, LayoutOptions, Menu, MenuBar, MenuRole, Node, Target, apply_keymap,
-    apply_state, layout,
-};
-use serde_json::json;
+use craft_menu::{Item, ItemRole, ItemState, LayoutOptions, Menu, MenuBar, MenuRole, Node, Target, apply_keymap, apply_state, layout};
 
-pub const CMD_NEW: &str = "file.new";
-pub const CMD_OPEN: &str = "file.open";
-pub const CMD_SAVE: &str = "file.save";
-pub const CMD_SAVE_AS: &str = "file.save_as";
-pub const CMD_EXPORT_PDF: &str = "file.export_pdf";
-pub const CMD_PRINT: &str = "file.print";
-pub const CMD_QUIT: &str = "file.quit";
+macro_rules! commands {
+    ($($name:ident = $id:literal, $title:literal, $menu:literal, $keys:expr;)*) => {
+        $(pub const $name: &str = $id;)*
+        /// Id, title, menu, shortcuts.
+        pub const COMMANDS: &[(&str, &str, &str, &[&str])] = &[$(($id, $title, $menu, &$keys)),*];
+    };
+}
 
-pub const CMD_UNDO: &str = "edit.undo";
-pub const CMD_REDO: &str = "edit.redo";
-pub const CMD_CUT: &str = "edit.cut";
-pub const CMD_COPY: &str = "edit.copy";
-pub const CMD_PASTE: &str = "edit.paste";
-pub const CMD_DUPLICATE: &str = "edit.duplicate";
-pub const CMD_DELETE: &str = "edit.delete";
-pub const CMD_SELECT_ALL: &str = "edit.select_all";
+commands! {
+    NEW = "file.new", "New...", "File", ["Cmd+N"];
+    OPEN = "file.open", "Open...", "File", ["Cmd+O"];
+    SAVE = "file.save", "Save", "File", ["Cmd+S"];
+    SAVE_AS = "file.save_as", "Save As...", "File", ["F12", "Cmd+Shift+S"];
+    EXPORT = "file.export", "Export...", "File", [];
+    EXPORT_PDF = "file.export_pdf", "Export as PDF...", "File", ["Cmd+Alt+P"];
+    PRINT = "file.print", "Print...", "File", ["Cmd+P"];
+    QUIT = "file.quit", "Exit", "File", ["Cmd+Q"];
 
-pub const CMD_TOOL_SELECT: &str = "tool.select";
-pub const CMD_TOOL_TEXTBOX: &str = "tool.textbox";
-pub const CMD_INSERT_PICTURE: &str = "insert.picture";
-pub const CMD_INSERT_TABLE: &str = "insert.table";
-pub const CMD_INSERT_SHAPE: &str = "insert.shape";
-pub const CMD_INSERT_WORDART: &str = "insert.wordart";
-pub const CMD_INSERT_CALENDAR: &str = "insert.calendar";
-pub const CMD_INSERT_PAGE: &str = "page.insert";
-pub const CMD_DUPLICATE_PAGE: &str = "page.duplicate";
-pub const CMD_DELETE_PAGE: &str = "page.delete";
+    UNDO = "edit.undo", "Undo", "Edit", ["Cmd+Z"];
+    REDO = "edit.redo", "Redo", "Edit", ["Cmd+Y", "Cmd+Shift+Z"];
+    CUT = "edit.cut", "Cut", "Edit", ["Cmd+X"];
+    COPY = "edit.copy", "Copy", "Edit", ["Cmd+C"];
+    PASTE = "edit.paste", "Paste", "Edit", ["Cmd+V"];
+    PASTE_PLAIN = "edit.paste_plain", "Paste Text Only", "Edit", ["Cmd+Alt+V"];
+    COPY_FORMAT = "edit.copy_format", "Copy Formatting", "Edit", ["Cmd+Shift+C"];
+    PASTE_FORMAT = "edit.paste_format", "Paste Formatting", "Edit", ["Cmd+Shift+V"];
+    DUPLICATE = "edit.duplicate", "Duplicate", "Edit", ["Cmd+D"];
+    DELETE = "edit.delete", "Delete", "Edit", ["Delete"];
+    SELECT_ALL = "edit.select_all", "Select All", "Edit", ["Cmd+A"];
+    FIND = "edit.find", "Find...", "Edit", ["Cmd+F"];
+    REPLACE = "edit.replace", "Replace...", "Edit", ["Cmd+H"];
+    GO_TO_PAGE = "edit.go_to_page", "Go to Page...", "Edit", ["F5", "Cmd+G"];
 
-pub const CMD_BRING_FRONT: &str = "arrange.bring_front";
-pub const CMD_SEND_BACK: &str = "arrange.send_back";
-pub const CMD_BRING_FORWARD: &str = "arrange.bring_forward";
-pub const CMD_SEND_BACKWARD: &str = "arrange.send_backward";
-pub const CMD_ROTATE_90: &str = "arrange.rotate_90";
-pub const CMD_GROUP: &str = "arrange.group";
-pub const CMD_UNGROUP: &str = "arrange.ungroup";
+    INSERT_PAGE = "page.insert", "Blank Page", "Insert", ["Cmd+Shift+N"];
+    INSERT_PAGES = "page.insert_pages", "Pages...", "Insert", [];
+    DUPLICATE_PAGE = "page.duplicate", "Duplicate Page", "Insert", ["Cmd+Shift+U"];
+    DELETE_PAGE = "page.delete", "Delete Page", "Insert", [];
+    RENAME_PAGE = "page.rename", "Page Options...", "Insert", [];
+    TEXT_BOX = "insert.text_box", "Text Box", "Insert", [];
+    PICTURE = "insert.picture", "Picture...", "Insert", [];
+    PICTURE_FRAME = "insert.picture_frame", "Picture Placeholder", "Insert", [];
+    TABLE = "insert.table", "Table...", "Insert", [];
+    WORD_ART = "insert.word_art", "WordArt", "Insert", [];
+    QR_CODE = "insert.qr_code", "QR Code...", "Insert", [];
+    TEXT_FILE = "insert.text_file", "Text File...", "Insert", [];
+    SYMBOL = "insert.symbol", "Symbol...", "Insert", ["Cmd+Shift+Y"];
+    DATE_TIME = "insert.date_time", "Date and Time...", "Insert", [];
+    HYPERLINK = "insert.hyperlink", "Hyperlink...", "Insert", ["Cmd+K"];
+    BOOKMARK = "insert.bookmark", "Bookmark...", "Insert", [];
+    BUSINESS_INFO = "insert.business_info", "Business Information...", "Insert", [];
 
-pub const CMD_TOGGLE_GUIDES: &str = "view.guides";
-pub const CMD_TOGGLE_RULERS: &str = "view.rulers";
-pub const CMD_TOGGLE_BOUNDARIES: &str = "view.boundaries";
-pub const CMD_TOGGLE_SPREAD: &str = "view.spread";
-pub const CMD_TOGGLE_MASTER: &str = "view.master";
-pub const CMD_TOGGLE_NAV_PANE: &str = "view.nav_pane";
-pub const CMD_TOGGLE_INSPECTOR: &str = "view.inspector";
-pub const CMD_ZOOM_IN: &str = "view.zoom_in";
-pub const CMD_ZOOM_OUT: &str = "view.zoom_out";
-pub const CMD_ZOOM_FIT: &str = "view.zoom_fit";
-pub const CMD_ZOOM_100: &str = "view.zoom_100";
-pub const CMD_RUN_CHECKER: &str = "review.design_checker";
+    FONT = "format.font", "Font...", "Format", ["Cmd+Shift+F"];
+    PARAGRAPH = "format.paragraph", "Paragraph...", "Format", [];
+    OBJECT = "format.object", "Size and Position...", "Format", [];
+    BOLD = "format.bold", "Bold", "Format", ["Cmd+B"];
+    ITALIC = "format.italic", "Italic", "Format", ["Cmd+I"];
+    UNDERLINE = "format.underline", "Underline", "Format", ["Cmd+U"];
+    SUBSCRIPT = "format.subscript", "Subscript", "Format", ["Cmd+Alt+Minus"];
+    SUPERSCRIPT = "format.superscript", "Superscript", "Format", ["Cmd+Alt+Equals"];
+    SMALL_CAPS = "format.small_caps", "Small Caps", "Format", ["Cmd+Shift+K"];
+    LARGER = "format.larger", "Grow Font", "Format", ["Cmd+Shift+Period"];
+    SMALLER = "format.smaller", "Shrink Font", "Format", ["Cmd+Shift+Comma"];
+    POINT_UP = "format.point_up", "Larger by 1 pt", "Format", ["Cmd+]"];
+    POINT_DOWN = "format.point_down", "Smaller by 1 pt", "Format", ["Cmd+["];
+    CLEAR_FORMAT = "format.clear", "Clear Formatting", "Format", ["Cmd+Space"];
+    ALIGN_LEFT = "format.align_left", "Align Text Left", "Format", ["Cmd+L"];
+    ALIGN_CENTER = "format.align_center", "Center Text", "Format", ["Cmd+E"];
+    ALIGN_RIGHT = "format.align_right", "Align Text Right", "Format", ["Cmd+R"];
+    ALIGN_JUSTIFY = "format.align_justify", "Justify Text", "Format", ["Cmd+J"];
+
+    BRING_FRONT = "arrange.bring_front", "Bring to Front", "Arrange", ["Alt+F6"];
+    SEND_BACK = "arrange.send_back", "Send to Back", "Arrange", ["Alt+Shift+F6"];
+    BRING_FORWARD = "arrange.bring_forward", "Bring Forward", "Arrange", [];
+    SEND_BACKWARD = "arrange.send_backward", "Send Backward", "Arrange", [];
+    GROUP = "arrange.group", "Group", "Arrange", ["Cmd+Shift+G"];
+    UNGROUP = "arrange.ungroup", "Ungroup", "Arrange", ["Cmd+Alt+G"];
+    ROTATE_RIGHT = "arrange.rotate_right", "Rotate Right 90\u{b0}", "Arrange", [];
+    ROTATE_LEFT = "arrange.rotate_left", "Rotate Left 90\u{b0}", "Arrange", [];
+    FLIP_H = "arrange.flip_h", "Flip Horizontal", "Arrange", [];
+    FLIP_V = "arrange.flip_v", "Flip Vertical", "Arrange", [];
+    LOCK = "arrange.lock", "Lock or Unlock", "Arrange", [];
+
+    PAGE_SETUP = "page.setup", "Page Setup...", "Page", [];
+    LAYOUT_GUIDES = "page.guides", "Layout Guides...", "Page", [];
+    MASTER = "view.master", "Master Page", "View", ["Cmd+M"];
+    SPREAD = "view.spread", "Two-Page Spread", "View", ["Cmd+Shift+L"];
+    RULERS = "view.rulers", "Rulers", "View", [];
+    GUIDES = "view.guides", "Guides", "View", ["Cmd+;"];
+    BOUNDARIES = "view.boundaries", "Boundaries", "View", ["Cmd+Shift+O"];
+    BASELINES = "view.baselines", "Baselines", "View", [];
+    SNAP_GUIDES = "view.snap_guides", "Snap to Guides", "View", ["Cmd+Shift+W"];
+    SNAP_OBJECTS = "view.snap_objects", "Snap to Objects", "View", [];
+    SCRATCH = "view.scratch", "Scratch Area", "View", [];
+    NAV_PANE = "view.nav_pane", "Page Navigation", "View", [];
+    GRAPHICS = "view.graphics", "Graphics Manager", "View", [];
+    ZOOM_IN = "view.zoom_in", "Zoom In", "View", ["Cmd+Equals"];
+    ZOOM_OUT = "view.zoom_out", "Zoom Out", "View", ["Cmd+Minus"];
+    ZOOM_FIT = "view.zoom_fit", "Whole Page", "View", ["Cmd+0"];
+    ZOOM_WIDTH = "view.zoom_width", "Page Width", "View", [];
+    ZOOM_SELECTION = "view.zoom_selection", "Selected Objects", "View", [];
+    ZOOM_100 = "view.zoom_100", "100%", "View", ["F9", "Cmd+1"];
+
+    MERGE_RECIPIENTS = "mailings.recipients", "Edit Recipient List...", "Mailings", [];
+    MERGE_PREVIEW = "mailings.preview", "Preview Results", "Mailings", [];
+    MERGE_FINISH = "mailings.finish", "Finish and Merge...", "Mailings", [];
+
+    SPELLING = "review.spelling", "Spelling...", "Review", ["F7"];
+    THESAURUS = "review.thesaurus", "Thesaurus...", "Review", ["Shift+F7"];
+    CHECKER = "review.design_checker", "Design Checker", "Review", [];
+    WORD_COUNT = "review.word_count", "Word Count...", "Review", [];
+}
+
+/// What the quick access bar can show, with its icons.
+pub const QUICK: &[(&str, &str)] = &[
+    (NEW, "new"),
+    (OPEN, "open"),
+    (SAVE, "save"),
+    (EXPORT, "pdf"),
+    (PRINT, "print"),
+    (UNDO, "undo"),
+    (REDO, "redo"),
+    (CUT, "cut"),
+    (COPY, "copy"),
+    (PASTE, "paste"),
+    (FIND, "find"),
+    (SPELLING, "spelling"),
+    (CHECKER, "checker"),
+    (TEXT_BOX, "textbox"),
+    (PICTURE, "picture"),
+    (ZOOM_FIT, "fit"),
+];
+
+const MENUS: [&str; 8] = ["File", "Edit", "Insert", "Format", "Arrange", "Page", "View", "Review"];
 
 pub fn build_keymap(platform: Platform) -> Keymap {
-    let bind = |text: &str| Binding::parse(text).ok();
-    let mut catalog = Vec::new();
-    let mut add = |id: &str, title: &str, path: &[&str], shortcut: Option<&str>| {
-        let mut entry = Bindable::new(id, title, Scope::app())
-            .with_path(path.iter().map(|s| (*s).to_owned()).collect());
-        if let Some(sc) = shortcut.and_then(bind) {
-            entry = entry.with_default(sc);
-        }
-        catalog.push(entry);
-    };
-
-    add(
-        CMD_NEW,
-        "New from Template...",
-        &["File", "New"],
-        Some("Cmd+N"),
-    );
-    add(CMD_OPEN, "Open...", &["File", "Open"], Some("Cmd+O"));
-    add(CMD_SAVE, "Save", &["File", "Save"], Some("Cmd+S"));
-    add(
-        CMD_SAVE_AS,
-        "Save As...",
-        &["File", "Save As"],
-        Some("Cmd+Shift+S"),
-    );
-    add(
-        CMD_EXPORT_PDF,
-        "Export as PDF...",
-        &["File", "Export PDF"],
-        Some("Cmd+E"),
-    );
-    add(CMD_PRINT, "Print...", &["File", "Print"], Some("Cmd+P"));
-    add(CMD_QUIT, "Exit", &["File", "Exit"], Some("Cmd+Q"));
-
-    add(CMD_UNDO, "Undo", &["Edit", "Undo"], Some("Cmd+Z"));
-    add(CMD_REDO, "Redo", &["Edit", "Redo"], Some("Cmd+Y"));
-    add(CMD_CUT, "Cut", &["Edit", "Cut"], Some("Cmd+X"));
-    add(CMD_COPY, "Copy", &["Edit", "Copy"], Some("Cmd+C"));
-    add(CMD_PASTE, "Paste", &["Edit", "Paste"], Some("Cmd+V"));
-    add(
-        CMD_DUPLICATE,
-        "Duplicate",
-        &["Edit", "Duplicate"],
-        Some("Cmd+D"),
-    );
-    add(CMD_DELETE, "Delete", &["Edit", "Delete"], Some("Delete"));
-    add(
-        CMD_SELECT_ALL,
-        "Select All",
-        &["Edit", "Select All"],
-        Some("Cmd+A"),
-    );
-
-    add(
-        CMD_INSERT_PAGE,
-        "Insert Blank Page",
-        &["Insert", "Blank Page"],
-        Some("Cmd+Shift+N"),
-    );
-    add(
-        CMD_TOOL_TEXTBOX,
-        "Draw Text Box",
-        &["Insert", "Text Box"],
-        None,
-    );
-    add(
-        CMD_INSERT_PICTURE,
-        "Insert Picture Placeholder",
-        &["Insert", "Picture"],
-        None,
-    );
-    add(CMD_INSERT_TABLE, "Insert Table", &["Insert", "Table"], None);
-    add(
-        CMD_INSERT_WORDART,
-        "Insert WordArt",
-        &["Insert", "WordArt"],
-        None,
-    );
-    add(
-        CMD_INSERT_CALENDAR,
-        "Insert Calendar",
-        &["Insert", "Calendar"],
-        None,
-    );
-
-    add(
-        CMD_BRING_FRONT,
-        "Bring to Front",
-        &["Arrange", "Bring to Front"],
-        Some("Cmd+Shift+]"),
-    );
-    add(
-        CMD_SEND_BACK,
-        "Send to Back",
-        &["Arrange", "Send to Back"],
-        Some("Cmd+Shift+["),
-    );
-    add(
-        CMD_BRING_FORWARD,
-        "Bring Forward",
-        &["Arrange", "Bring Forward"],
-        Some("Cmd+]"),
-    );
-    add(
-        CMD_SEND_BACKWARD,
-        "Send Backward",
-        &["Arrange", "Send Backward"],
-        Some("Cmd+["),
-    );
-    add(
-        CMD_ROTATE_90,
-        "Rotate 90° Right",
-        &["Arrange", "Rotate"],
-        Some("Cmd+R"),
-    );
-    add(CMD_GROUP, "Group", &["Arrange", "Group"], Some("Cmd+G"));
-    add(
-        CMD_UNGROUP,
-        "Ungroup",
-        &["Arrange", "Ungroup"],
-        Some("Cmd+Shift+G"),
-    );
-
-    add(
-        CMD_TOGGLE_GUIDES,
-        "Guides",
-        &["View", "Guides"],
-        Some("Cmd+;"),
-    );
-    add(CMD_TOGGLE_RULERS, "Rulers", &["View", "Rulers"], None);
-    add(
-        CMD_TOGGLE_BOUNDARIES,
-        "Object Boundaries",
-        &["View", "Boundaries"],
-        None,
-    );
-    add(
-        CMD_TOGGLE_SPREAD,
-        "Two-Page Spread",
-        &["View", "Two-Page Spread"],
-        None,
-    );
-    add(
-        CMD_TOGGLE_MASTER,
-        "Master Page View",
-        &["View", "Master Page"],
-        None,
-    );
-    add(
-        CMD_TOGGLE_NAV_PANE,
-        "Page Navigation Pane",
-        &["View", "Page Navigation"],
-        Some("F9"),
-    );
-    add(
-        CMD_TOGGLE_INSPECTOR,
-        "Format & Design Checker Pane",
-        &["View", "Inspector"],
-        Some("F10"),
-    );
-    add(
-        CMD_ZOOM_IN,
-        "Zoom In",
-        &["View", "Zoom In"],
-        Some("Cmd+Equals"),
-    );
-    add(
-        CMD_ZOOM_OUT,
-        "Zoom Out",
-        &["View", "Zoom Out"],
-        Some("Cmd+Minus"),
-    );
-    add(
-        CMD_ZOOM_FIT,
-        "Fit Page in Window",
-        &["View", "Fit Page"],
-        Some("Cmd+0"),
-    );
-    add(
-        CMD_ZOOM_100,
-        "Actual Size (100%)",
-        &["View", "100%"],
-        Some("Cmd+1"),
-    );
-    add(
-        CMD_RUN_CHECKER,
-        "Run Design Checker",
-        &["Review", "Design Checker"],
-        Some("F7"),
-    );
-
-    // Shape quick commands
-    let _ = json!({});
-
+    let catalog = COMMANDS
+        .iter()
+        .map(|(id, title, menu, keys)| {
+            let path = vec![(*menu).to_owned(), (*title).to_owned()];
+            let entry = Bindable::new(*id, *title, Scope::app()).with_path(path);
+            keys.iter().filter_map(|k| Binding::parse(k).ok()).fold(entry, Bindable::with_default)
+        })
+        .collect();
     Keymap::new(catalog, Scopes::new(), platform)
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct MenuUiState {
-    pub can_undo: bool,
-    pub can_redo: bool,
-    pub has_selection: bool,
-    pub multi_selected: bool,
-    pub has_clipboard: bool,
-    pub can_delete_page: bool,
-    pub show_guides: bool,
-    pub show_rulers: bool,
-    pub show_boundaries: bool,
-    pub two_page_spread: bool,
-    pub editing_master: bool,
-    pub show_nav_pane: bool,
-    pub show_inspector: bool,
-}
-
-pub fn build_menu_bar(keymap: &Keymap, state: MenuUiState) -> MenuBar {
-    let item = |id: &str, label: &str| Node::Item(Item::new(CommandRef::from(id), label));
-    let check =
-        |id: &str, label: &str| Node::Item(Item::new(CommandRef::from(id), label).check(false));
-    let sep = || Node::Separator;
-
-    let file_menu = Menu::new(
-        "File",
-        vec![
-            item(CMD_NEW, "New from Template..."),
-            item(CMD_OPEN, "Open..."),
-            sep(),
-            item(CMD_SAVE, "Save"),
-            item(CMD_SAVE_AS, "Save As..."),
-            sep(),
-            item(CMD_EXPORT_PDF, "Export as PDF..."),
-            item(CMD_PRINT, "Print..."),
-            sep(),
-            Node::Item(Item::new(CommandRef::from(CMD_QUIT), "Exit").role(ItemRole::Quit)),
-        ],
-    )
-    .role(MenuRole::File);
-
-    let edit_menu = Menu::new(
-        "Edit",
-        vec![
-            item(CMD_UNDO, "Undo"),
-            item(CMD_REDO, "Redo"),
-            sep(),
-            item(CMD_CUT, "Cut"),
-            item(CMD_COPY, "Copy"),
-            item(CMD_PASTE, "Paste"),
-            item(CMD_DUPLICATE, "Duplicate"),
-            item(CMD_DELETE, "Delete"),
-            sep(),
-            item(CMD_SELECT_ALL, "Select All"),
-        ],
-    )
-    .role(MenuRole::Edit);
-
-    let insert_menu = Menu::new(
-        "Insert",
-        vec![
-            item(CMD_INSERT_PAGE, "Blank Page"),
-            item(CMD_DUPLICATE_PAGE, "Duplicate Current Page"),
-            item(CMD_DELETE_PAGE, "Delete Current Page"),
-            sep(),
-            item(CMD_TOOL_TEXTBOX, "Text Box"),
-            item(CMD_INSERT_PICTURE, "Picture Placeholder"),
-            item(CMD_INSERT_TABLE, "Table (4 x 3)"),
-            item(CMD_INSERT_SHAPE, "Rectangle Shape"),
-            item(CMD_INSERT_WORDART, "WordArt Banner"),
-            item(CMD_INSERT_CALENDAR, "Monthly Calendar"),
-        ],
-    );
-
-    let arrange_menu = Menu::new(
-        "Arrange",
-        vec![
-            item(CMD_BRING_FRONT, "Bring to Front"),
-            item(CMD_SEND_BACK, "Send to Back"),
-            item(CMD_BRING_FORWARD, "Bring Forward"),
-            item(CMD_SEND_BACKWARD, "Send Backward"),
-            sep(),
-            item(CMD_ROTATE_90, "Rotate 90° Right"),
-            sep(),
-            item(CMD_GROUP, "Group"),
-            item(CMD_UNGROUP, "Ungroup"),
-        ],
-    );
-
-    let view_menu = Menu::new(
-        "View",
-        vec![
-            check(CMD_TOGGLE_SPREAD, "Two-Page Spread"),
-            check(CMD_TOGGLE_MASTER, "Master Page"),
-            sep(),
-            check(CMD_TOGGLE_RULERS, "Rulers"),
-            check(CMD_TOGGLE_GUIDES, "Guides"),
-            check(CMD_TOGGLE_BOUNDARIES, "Boundaries"),
-            sep(),
-            check(CMD_TOGGLE_NAV_PANE, "Page Navigation"),
-            check(CMD_TOGGLE_INSPECTOR, "Format & Design Checker"),
-            sep(),
-            item(CMD_ZOOM_IN, "Zoom In"),
-            item(CMD_ZOOM_OUT, "Zoom Out"),
-            item(CMD_ZOOM_FIT, "Fit Page"),
-            item(CMD_ZOOM_100, "100%"),
-        ],
-    )
-    .role(MenuRole::View);
-
-    let tools_menu = Menu::new("Review", vec![item(CMD_RUN_CHECKER, "Run Design Checker")]);
-
-    let mut bar = MenuBar {
-        menus: vec![
-            file_menu,
-            edit_menu,
-            insert_menu,
-            arrange_menu,
-            view_menu,
-            tools_menu,
-        ],
-        documents: Vec::new(),
-    };
-
+/// The classic menu bar. `state` gives a command's being enabled and, for one that toggles, on.
+pub fn build_menu_bar(keymap: &Keymap, state: impl Fn(&str) -> (bool, Option<bool>)) -> MenuBar {
+    let menus = MENUS
+        .iter()
+        .map(|name| {
+            let of = |m: &str| m == *name || (*name == "Review" && m == "Mailings");
+            let items = COMMANDS
+                .iter()
+                .filter(|c| of(c.2))
+                .map(|(id, title, ..)| {
+                    let mut item = Item::new(CommandRef::from(*id), *title);
+                    if *id == QUIT {
+                        item = item.role(ItemRole::Quit);
+                    }
+                    Node::Item(if state(id).1.is_some() { item.check(false) } else { item })
+                })
+                .collect();
+            let menu = Menu::new(*name, items);
+            match *name {
+                "File" => menu.role(MenuRole::File),
+                "Edit" => menu.role(MenuRole::Edit),
+                "View" => menu.role(MenuRole::View),
+                _ => menu,
+            }
+        })
+        .collect();
+    let mut bar = MenuBar { menus, documents: Vec::new() };
     apply_keymap(&mut bar, keymap);
     apply_state(&mut bar, |cmd| {
-        let enabled = |on| ItemState {
-            enabled: on,
-            checked: None,
-        };
-        let checked = |on| ItemState {
-            enabled: true,
-            checked: Some(on),
-        };
-        match cmd.id.as_str() {
-            CMD_UNDO => enabled(state.can_undo),
-            CMD_REDO => enabled(state.can_redo),
-            CMD_CUT | CMD_COPY | CMD_DUPLICATE | CMD_DELETE | CMD_BRING_FRONT | CMD_SEND_BACK
-            | CMD_BRING_FORWARD | CMD_SEND_BACKWARD | CMD_ROTATE_90 => enabled(state.has_selection),
-            CMD_GROUP => enabled(state.multi_selected),
-            CMD_UNGROUP => enabled(state.has_selection),
-            CMD_PASTE => enabled(state.has_clipboard),
-            CMD_DELETE_PAGE => enabled(state.can_delete_page),
-            CMD_TOGGLE_GUIDES => checked(state.show_guides),
-            CMD_TOGGLE_RULERS => checked(state.show_rulers),
-            CMD_TOGGLE_BOUNDARIES => checked(state.show_boundaries),
-            CMD_TOGGLE_SPREAD => checked(state.two_page_spread),
-            CMD_TOGGLE_MASTER => checked(state.editing_master),
-            CMD_TOGGLE_NAV_PANE => checked(state.show_nav_pane),
-            CMD_TOGGLE_INSPECTOR => checked(state.show_inspector),
-            _ => enabled(true),
-        }
+        let (enabled, checked) = state(cmd.id.as_str());
+        ItemState { enabled, checked }
     });
+    layout(&bar, Target::current(), &LayoutOptions::new("Pubcraft")).bar
+}
 
-    let laid = layout(&bar, Target::current(), &LayoutOptions::new("Pubcraft"));
-    laid.bar
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn every_command_is_unique_with_shortcuts_that_parse() {
+        let (mut ids, mut keys) = (HashSet::new(), HashSet::new());
+        for (id, title, menu, shortcuts) in COMMANDS {
+            assert!(ids.insert(id), "{id} twice");
+            assert!(MENUS.contains(menu) || *menu == "Mailings", "{title} is in no menu");
+            for k in *shortcuts {
+                assert!(Binding::parse(k).is_ok(), "{id}: {k}");
+                assert!(keys.insert(k), "{k} twice");
+            }
+        }
+    }
+
+    #[test]
+    fn the_menu_bar_has_every_command() {
+        let bar = build_menu_bar(&build_keymap(Platform::current()), |_| (true, None));
+        let n: usize = bar.menus.iter().map(|m| format!("{m:?}").matches("CommandRef").count()).sum();
+        assert!(n >= COMMANDS.len() - 2, "{n} of {}", COMMANDS.len());
+    }
+
+    /// `docs/keyboard-shortcuts.md`, from the list above.
+    #[test]
+    fn the_shortcuts_document_is_current() {
+        use std::fmt::Write;
+        let mut t = String::from(
+            "# Keyboard shortcuts\n\nWritten from `src/commands.rs` by a test; do not edit. On a Mac, Ctrl is \u{2318} and Alt is \u{2325}.\nChange them under File > Options > Shortcuts. Alt alone marks the ribbon with letters.\n",
+        );
+        let map = build_keymap(Platform::Linux);
+        for menu in MENUS.iter().chain(&["Mailings"]) {
+            let rows: Vec<String> = COMMANDS
+                .iter()
+                .filter(|c| c.2 == *menu && !c.3.is_empty())
+                .map(|c| {
+                    let keys: Vec<String> = map.bindings(&c.0.into()).iter().map(|b| format!("`{}`", b.trigger.display(Platform::Linux))).collect();
+                    format!("| {} | {} |", c.1.trim_end_matches("..."), keys.join(", "))
+                })
+                .collect();
+            if !rows.is_empty() {
+                let _ = write!(t, "\n## {menu}\n\n| Command | Keys |\n|---|---|\n{}\n", rows.join("\n"));
+            }
+        }
+        t.push_str(
+            "\n## On the page\n\n| To | Keys |\n|---|---|\n| Move what is selected | Arrow keys |\n| Leave a text box, a tool or a dialog | `Esc` |\n| Go to the next cell of a table | `Tab` |\n| Open the ribbon's key tips | `Alt` or `F10` |\n",
+        );
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/keyboard-shortcuts.md");
+        if std::env::var_os("UPDATE_DOCS").is_some() {
+            std::fs::write(&path, &t).unwrap();
+        }
+        let now = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
+        assert!(now == t, "docs/keyboard-shortcuts.md is out of date: UPDATE_DOCS=1 cargo test -p pubcraft document");
+    }
 }

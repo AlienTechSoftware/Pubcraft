@@ -1,0 +1,1334 @@
+//! Text composition: a story of formatted text flowed through one or more frames.
+//!
+//! The result holds positioned glyphs, so the canvas, the PDF and the pictures Pubcraft writes all
+//! break lines in the same places. Lengths are points, y grows downwards, and every position is in
+//! the coordinates of the frame a line sits in.
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use craft_typeset::bidi::{Direction, Paragraph};
+use craft_typeset::hyphen::{Limits, hyphen_points};
+use craft_typeset::segment::{Options as BreakOptions, emergency_breaks, line_breaks};
+use pubcraft_fonts::{FontDb, FontFace, ShapeParams, ShapedGlyph, shape_range};
+
+use crate::model::{TextAlign, TextBoxData};
+use crate::props::{
+    Baseline, BulletStyle, Caps, CharPatch, DropCap, ListKind, ParaPatch, Rgba, RichText, TextEffect, TextFit, TextFlowDirection, VAlign,
+};
+
+/// Longest story laid out, in bytes. A publication file can claim any length; past this the rest
+/// counts as overflow.
+pub const MAX_STORY: usize = 4 << 20;
+/// Narrowest space beside a wrapped object that still gets text.
+const MIN_SEGMENT: f32 = 22.0;
+const TAB_STOP: f32 = 36.0;
+const SCRIPT_SIZE: f32 = 0.62;
+const SMALL_CAPS_SIZE: f32 = 0.8;
+
+/// Character formatting with nothing left open.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CharStyle {
+    pub font: String,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub color: Rgba,
+    pub highlight: Option<Rgba>,
+    pub baseline: Baseline,
+    pub caps: Caps,
+    pub tracking: f32,
+    pub scale: f32,
+    pub effect: TextEffect,
+    pub link: Option<String>,
+}
+
+impl Default for CharStyle {
+    fn default() -> Self {
+        Self {
+            font: "Sans".to_owned(),
+            size: 12.0,
+            bold: false,
+            italic: false,
+            underline: false,
+            strike: false,
+            color: [0, 0, 0, 255],
+            highlight: None,
+            baseline: Baseline::Normal,
+            caps: Caps::None,
+            tracking: 0.0,
+            scale: 1.0,
+            effect: TextEffect::None,
+            link: None,
+        }
+    }
+}
+
+impl CharStyle {
+    #[must_use]
+    pub fn patched(&self, p: &CharPatch) -> Self {
+        Self {
+            font: p.font.clone().unwrap_or_else(|| self.font.clone()),
+            size: p.size.unwrap_or(self.size),
+            bold: p.bold.unwrap_or(self.bold),
+            italic: p.italic.unwrap_or(self.italic),
+            underline: p.underline.unwrap_or(self.underline),
+            strike: p.strike.unwrap_or(self.strike),
+            color: p.color.unwrap_or(self.color),
+            highlight: p.highlight.map_or(self.highlight, |c| (c[3] > 0).then_some(c)),
+            baseline: p.baseline.unwrap_or(self.baseline),
+            caps: p.caps.unwrap_or(self.caps),
+            tracking: p.tracking.unwrap_or(self.tracking),
+            scale: p.scale.unwrap_or(self.scale),
+            effect: p.effect.unwrap_or(self.effect),
+            link: match &p.link {
+                Some(l) if l.is_empty() => None,
+                Some(l) => Some(l.clone()),
+                None => self.link.clone(),
+            },
+        }
+    }
+
+    pub fn of_box(tb: &TextBoxData) -> Self {
+        Self {
+            font: tb.font_family.clone(),
+            size: tb.font_size,
+            bold: tb.bold,
+            italic: tb.italic,
+            underline: tb.underline,
+            strike: tb.strikethrough,
+            color: tb.color,
+            ..Self::default()
+        }
+        .patched(&tb.rich.base)
+    }
+
+    fn finite(mut self, shrink: f32) -> Self {
+        let ok = |v: f32, d: f32, lo: f32, hi: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        self.size = ok(self.size * shrink, 12.0, 0.5, 2000.0);
+        self.tracking = ok(self.tracking, 0.0, -50.0, 200.0);
+        self.scale = ok(self.scale, 1.0, 0.1, 6.0);
+        self
+    }
+}
+
+/// The face a family name is drawn with. "Sans", "Serif" and "Mono" are what Pubcraft 0.1 files
+/// name their fonts.
+pub fn resolve_face(family: &str, bold: bool, italic: bool) -> Arc<FontFace> {
+    let family = match family {
+        "" | "Sans" => pubcraft_fonts::DEFAULT_FAMILY,
+        "Serif" => "Cambria",
+        "Mono" | "Monospace" => "Liberation Mono",
+        "Display" => "Cambria",
+        f => f,
+    };
+    let style = match (bold, italic) {
+        (false, false) => "Regular",
+        (true, false) => "Bold",
+        (false, true) => "Italic",
+        (true, true) => "Bold Italic",
+    };
+    FontDb::global().document_face(family, style)
+}
+
+/// Paragraph formatting with nothing left open.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ParaStyle {
+    pub align: TextAlign,
+    pub line_spacing: f32,
+    pub space_before: f32,
+    pub space_after: f32,
+    pub indent_left: f32,
+    pub indent_right: f32,
+    pub first_line: f32,
+    pub list: ListKind,
+    pub level: u8,
+    pub number_from: Option<u32>,
+}
+
+impl Default for ParaStyle {
+    fn default() -> Self {
+        Self {
+            align: TextAlign::Left,
+            line_spacing: 1.2,
+            space_before: 0.0,
+            space_after: 0.0,
+            indent_left: 0.0,
+            indent_right: 0.0,
+            first_line: 0.0,
+            list: ListKind::None,
+            level: 0,
+            number_from: None,
+        }
+    }
+}
+
+impl ParaStyle {
+    #[must_use]
+    pub fn patched(&self, p: &ParaPatch) -> Self {
+        Self {
+            align: p.align.unwrap_or(self.align),
+            line_spacing: p.line_spacing.unwrap_or(self.line_spacing),
+            space_before: p.space_before.unwrap_or(self.space_before),
+            space_after: p.space_after.unwrap_or(self.space_after),
+            indent_left: p.indent_left.unwrap_or(self.indent_left),
+            indent_right: p.indent_right.unwrap_or(self.indent_right),
+            first_line: p.first_line.unwrap_or(self.first_line),
+            list: p.list.unwrap_or(self.list),
+            level: p.level.unwrap_or(self.level),
+            number_from: p.number_from.or(self.number_from),
+        }
+    }
+
+    pub fn of_box(tb: &TextBoxData) -> Self {
+        Self {
+            align: tb.align,
+            line_spacing: tb.line_spacing,
+            list: if tb.bulleted { ListKind::Bullet(BulletStyle::Disc) } else { ListKind::None },
+            ..Self::default()
+        }
+        .patched(&tb.rich.base_para)
+    }
+
+    fn finite(mut self) -> Self {
+        let ok = |v: f32, d: f32, lo: f32, hi: f32| if v.is_finite() { v.clamp(lo, hi) } else { d };
+        self.line_spacing = ok(self.line_spacing, 1.2, 0.5, 10.0);
+        self.space_before = ok(self.space_before, 0.0, 0.0, 1000.0);
+        self.space_after = ok(self.space_after, 0.0, 0.0, 1000.0);
+        self.indent_left = ok(self.indent_left, 0.0, 0.0, 2000.0);
+        self.indent_right = ok(self.indent_right, 0.0, 0.0, 2000.0);
+        self.first_line = ok(self.first_line, 0.0, -2000.0, 2000.0);
+        self
+    }
+}
+
+/// Formatted text ready to flow.
+#[derive(Clone, Debug)]
+pub struct Story<'a> {
+    pub text: &'a str,
+    pub rich: &'a RichText,
+    pub base: CharStyle,
+    pub para: ParaStyle,
+    pub hyphenate: bool,
+    /// Multiplies every font size.
+    pub zoom: f32,
+}
+
+impl<'a> Story<'a> {
+    pub fn of_box(tb: &'a TextBoxData) -> Self {
+        Self { text: &tb.text, rich: &tb.rich, base: CharStyle::of_box(tb), para: ParaStyle::of_box(tb), hyphenate: tb.hyphenate, zoom: 1.0 }
+    }
+
+    /// The formatting of the character starting at `at`.
+    pub fn style_at(&self, at: usize) -> CharStyle {
+        self.base.patched(&self.rich.patch_at(at))
+    }
+
+    pub fn para_style(&self, index: usize) -> ParaStyle {
+        self.para.patched(&self.rich.para(index))
+    }
+}
+
+/// An obstacle text runs around, as a closed outline in the frame's coordinates.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Exclusion {
+    pub outline: Vec<(f32, f32)>,
+    pub gap: f32,
+    /// Leave the whole width beside it empty.
+    pub full_width: bool,
+}
+
+impl Exclusion {
+    /// The x range the obstacle takes between `y0` and `y1`.
+    fn span(&self, y0: f32, y1: f32) -> Option<(f32, f32)> {
+        let (y0, y1) = (y0 - self.gap, y1 + self.gap);
+        let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
+        let n = self.outline.len();
+        for i in 0..n {
+            let (ax, ay) = self.outline[i];
+            let (bx, by) = self.outline[(i + 1) % n];
+            if ay.max(by) < y0 || ay.min(by) > y1 {
+                continue;
+            }
+            let at = |y: f32| {
+                if (by - ay).abs() < 1e-4 { ax } else { ax + (bx - ax) * (y - ay) / (by - ay) }
+            };
+            for x in [at(ay.clamp(y0, y1)), at(by.clamp(y0, y1))] {
+                lo = lo.min(x);
+                hi = hi.max(x);
+            }
+            if (by - ay).abs() < 1e-4 {
+                lo = lo.min(bx);
+                hi = hi.max(bx);
+            }
+        }
+        if lo > hi {
+            return None;
+        }
+        if self.full_width {
+            return Some((f32::NEG_INFINITY, f32::INFINITY));
+        }
+        Some((lo - self.gap, hi + self.gap))
+    }
+}
+
+/// A box text flows through.
+#[derive(Clone, Debug, Default)]
+pub struct Frame {
+    pub width: f32,
+    pub height: f32,
+    /// Left, top, right, bottom.
+    pub insets: [f32; 4],
+    pub columns: u8,
+    pub column_gap: f32,
+    pub valign: VAlign,
+    pub exclusions: Vec<Exclusion>,
+    /// Keep adding lines below the bottom edge instead of overflowing.
+    pub unbounded: bool,
+}
+
+impl Frame {
+    /// The frame of a `w` x `h` text box, turned so its text is horizontal.
+    pub fn of_box(tb: &TextBoxData, w: f32, h: f32) -> Self {
+        let m = tb.margin_pt;
+        let [l, t, r, b] = tb.rich.insets.unwrap_or([m; 4]);
+        let (width, height, insets) = match tb.rich.direction {
+            TextFlowDirection::Horizontal => (w, h, [l, t, r, b]),
+            TextFlowDirection::Rotate90 => (h, w, [t, r, b, l]),
+            TextFlowDirection::Rotate270 => (h, w, [b, l, t, r]),
+        };
+        Self {
+            width,
+            height,
+            insets,
+            columns: tb.rich.columns.max(1),
+            column_gap: if tb.rich.column_gap > 0.0 { tb.rich.column_gap } else { 12.0 },
+            valign: tb.rich.valign,
+            exclusions: Vec::new(),
+            unbounded: false,
+        }
+    }
+
+    fn column_rects(&self) -> Vec<(f32, f32)> {
+        let n = self.columns.clamp(1, 12) as usize;
+        let inner = (self.width - self.insets[0] - self.insets[2]).max(1.0);
+        let gap = self.column_gap.clamp(0.0, inner / n as f32);
+        let w = ((inner - gap * (n - 1) as f32) / n as f32).max(1.0);
+        (0..n)
+            .map(|i| {
+                let x = self.insets[0] + i as f32 * (w + gap);
+                (x, x + w)
+            })
+            .collect()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Glyph {
+    pub gid: u32,
+    /// Pen position in the frame.
+    pub x: f32,
+    pub y: f32,
+    pub advance: f32,
+    /// Bytes of the run's own `text`.
+    pub cluster: Range<usize>,
+}
+
+/// Glyphs of one face, size and colour on one line.
+#[derive(Clone, Debug)]
+pub struct GlyphRun {
+    pub face: Arc<FontFace>,
+    pub size: f32,
+    pub scale: f32,
+    pub color: Rgba,
+    pub effect: TextEffect,
+    pub link: Option<String>,
+    pub glyphs: Vec<Glyph>,
+    /// The text the glyphs stand for, for PDF text extraction.
+    pub text: String,
+}
+
+/// A coloured bar: underline, strikethrough or highlight.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bar {
+    pub rect: [f32; 4],
+    pub color: Rgba,
+}
+
+/// Where one character sits on its line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stop {
+    pub at: usize,
+    pub end: usize,
+    pub x: f32,
+    pub width: f32,
+    pub rtl: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub frame: usize,
+    pub column: usize,
+    /// Story bytes, trailing spaces and the line end included.
+    pub range: Range<usize>,
+    pub x: f32,
+    pub width: f32,
+    pub top: f32,
+    pub height: f32,
+    pub baseline: f32,
+    pub highlights: Vec<Bar>,
+    pub runs: Vec<GlyphRun>,
+    pub bars: Vec<Bar>,
+    pub stops: Vec<Stop>,
+    /// First line of its paragraph.
+    pub first: bool,
+    pub para: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Layout {
+    pub lines: Vec<Line>,
+    /// Byte the first text that does not fit starts at.
+    pub overflow: Option<usize>,
+    /// The bottom of the lowest line of each frame.
+    pub used: Vec<f32>,
+    /// What the font sizes were multiplied by to fit.
+    pub zoom: f32,
+}
+
+impl Layout {
+    pub fn frame_lines(&self, frame: usize) -> impl Iterator<Item = &Line> {
+        self.lines.iter().filter(move |l| l.frame == frame)
+    }
+
+    /// Byte range of the story shown in `frame`.
+    pub fn frame_range(&self, frame: usize) -> Option<Range<usize>> {
+        let mut it = self.frame_lines(frame);
+        let first = it.next()?;
+        let end = it.last().unwrap_or(first).range.end;
+        Some(first.range.start..end)
+    }
+
+    /// The caret before byte `at`: (line index, x). With `at` on a line break the caret goes to
+    /// the line it starts.
+    pub fn caret(&self, at: usize) -> Option<(usize, f32)> {
+        let i = self
+            .lines
+            .iter()
+            .position(|l| l.range.contains(&at))
+            .or_else(|| (self.overflow.is_none_or(|o| at < o)).then(|| self.lines.len().checked_sub(1))?)?;
+        let line = &self.lines[i];
+        if let Some(s) = line.stops.iter().find(|s| s.at <= at && at < s.end) {
+            let part = (at - s.at) as f32 / (s.end - s.at).max(1) as f32 * s.width;
+            return Some((i, if s.rtl { s.x + s.width - part } else { s.x + part }));
+        }
+        // After the last character.
+        let last = line.stops.iter().max_by_key(|s| s.end);
+        Some((i, last.map_or(line.x, |s| if s.rtl { s.x } else { s.x + s.width })))
+    }
+
+    /// The byte nearest to a point in `frame`.
+    pub fn hit(&self, frame: usize, x: f32, y: f32) -> Option<usize> {
+        let dist = |l: &Line| {
+            let dy = if y < l.top { l.top - y } else { (y - l.top - l.height).max(0.0) };
+            let dx = if x < l.x { l.x - x } else { (x - l.x - l.width).max(0.0) };
+            (dy, dx)
+        };
+        let line = self.frame_lines(frame).min_by(|a, b| dist(a).partial_cmp(&dist(b)).unwrap_or(std::cmp::Ordering::Equal))?;
+        Some(line.hit(x))
+    }
+
+    pub fn line_of(&self, at: usize) -> Option<usize> {
+        self.caret(at).map(|c| c.0)
+    }
+}
+
+impl Line {
+    pub fn hit(&self, x: f32) -> usize {
+        let mut best: Option<(f32, usize)> = None;
+        for s in &self.stops {
+            let (left, right) = if s.rtl { (s.end, s.at) } else { (s.at, s.end) };
+            for (edge, at) in [(s.x, left), (s.x + s.width, right)] {
+                let d = (x - edge).abs();
+                if best.is_none_or(|b| d < b.0) {
+                    best = Some((d, at));
+                }
+            }
+        }
+        best.map_or(self.range.start, |b| b.1)
+    }
+}
+
+/// One character (grapheme) of a paragraph after shaping.
+struct Cell {
+    at: usize,
+    end: usize,
+    width: f32,
+    /// Index into `items`.
+    item: usize,
+    /// Glyphs of the item.
+    glyphs: Range<usize>,
+    space: bool,
+    tab: bool,
+}
+
+struct Item {
+    range: Range<usize>,
+    style: usize,
+    face: Arc<FontFace>,
+    size: f32,
+    rise: f32,
+    rtl: bool,
+    glyphs: Vec<ShapedGlyph>,
+}
+
+struct Shaped {
+    /// Bytes of the story.
+    range: Range<usize>,
+    index: usize,
+    style: ParaStyle,
+    styles: Vec<CharStyle>,
+    items: Vec<Item>,
+    /// In logical order.
+    cells: Vec<Cell>,
+    /// Paragraph-relative byte of each break and whether it is forced.
+    breaks: Vec<(usize, bool)>,
+    marker: Option<String>,
+}
+
+fn upper(c: char) -> char {
+    let mut it = c.to_uppercase();
+    match (it.next(), it.next()) {
+        (Some(u), None) => u,
+        _ => c,
+    }
+}
+
+impl Shaped {
+    fn new(story: &Story<'_>, range: Range<usize>, index: usize, marker: Option<String>, style: ParaStyle) -> Self {
+        let text = &story.text[range.clone()];
+        let mut styles: Vec<CharStyle> = Vec::new();
+        // Style of every byte, as runs.
+        let mut runs: Vec<(Range<usize>, usize)> = Vec::new();
+        let mut push = |r: Range<usize>, patch: &CharPatch, styles: &mut Vec<CharStyle>| {
+            if r.is_empty() {
+                return;
+            }
+            let s = story.base.patched(patch).finite(story.zoom);
+            let i = styles.iter().position(|x| *x == s).unwrap_or_else(|| {
+                styles.push(s);
+                styles.len() - 1
+            });
+            runs.push((r, i));
+        };
+        let snap = |p: usize| {
+            let mut p = p.clamp(range.start, range.end) - range.start;
+            while !text.is_char_boundary(p) {
+                p -= 1;
+            }
+            p
+        };
+        let none = CharPatch::default();
+        let mut at = 0;
+        for span in &story.rich.spans {
+            let (s, e) = (snap(span.start).max(at), snap(span.end));
+            if e <= s {
+                continue;
+            }
+            push(at..s, &none, &mut styles);
+            push(s..e, &span.fmt, &mut styles);
+            at = e;
+        }
+        push(at..text.len(), &none, &mut styles);
+        if styles.is_empty() {
+            styles.push(story.base.patched(&story.rich.patch_at(range.start)).finite(story.zoom));
+        }
+
+        let bidi = Paragraph::new(text, Direction::Auto);
+        let mut items: Vec<Item> = Vec::new();
+        for (r, si) in &runs {
+            let st = &styles[*si];
+            let face = resolve_face(&st.font, st.bold, st.italic);
+            let mut last: Option<(Arc<FontFace>, bool, bool)> = None;
+            for (i, c) in text[r.clone()].char_indices() {
+                let i = r.start + i;
+                let rtl = bidi.level_at(i) % 2 == 1;
+                let small = st.caps == Caps::SmallCaps && upper(c) != c;
+                let stays = pubcraft_fonts::script::joins_preceding(c) || c == ' ' || c.is_control();
+                let f = match &last {
+                    Some((f, ..)) if stays || f.covers(c) && (f.id() == face.id() || !face.covers(c)) => f.clone(),
+                    _ if face.covers(c) || c.is_control() || c == ' ' => face.clone(),
+                    _ => FontDb::global().fallback_for(c, face.id()).unwrap_or_else(|| face.clone()),
+                };
+                let small = match &last {
+                    Some((.., s)) if stays => *s,
+                    _ => small,
+                };
+                let same = last.as_ref().is_some_and(|(lf, lr, ls)| lf.id() == f.id() && *lr == rtl && *ls == small);
+                let tab = c == '\t' || text[..i].ends_with('\t');
+                if same
+                    && !tab
+                    && let Some(it) = items.last_mut()
+                {
+                    it.range.end = i + c.len_utf8();
+                } else {
+                    let (mut size, mut rise) = (st.size, 0.0);
+                    if small {
+                        size *= SMALL_CAPS_SIZE;
+                    }
+                    match st.baseline {
+                        Baseline::Normal => {}
+                        Baseline::Superscript => {
+                            rise = size * 0.36;
+                            size *= SCRIPT_SIZE;
+                        }
+                        Baseline::Subscript => {
+                            rise = -size * 0.14;
+                            size *= SCRIPT_SIZE;
+                        }
+                    }
+                    items.push(Item { range: i..i + c.len_utf8(), style: *si, face: f.clone(), size, rise, rtl, glyphs: Vec::new() });
+                }
+                last = Some((f, rtl, small));
+            }
+        }
+
+        let mut cells: Vec<Cell> = Vec::new();
+        for (n, it) in items.iter_mut().enumerate() {
+            let st = &styles[it.style];
+            let raise = st.caps != Caps::None;
+            it.glyphs = shape_range(&it.face, text, it.range.clone(), &ShapeParams { rtl: it.rtl, ..Default::default() }, |c| {
+                let c = if c == '\t' || c == '\r' { ' ' } else { c };
+                if raise { upper(c) } else { c }
+            });
+            let unit = it.size / it.face.upem as f32 * st.scale;
+            // Group the glyphs by cluster, in logical order.
+            let mut groups: Vec<(usize, Range<usize>)> = Vec::new();
+            for (g, glyph) in it.glyphs.iter().enumerate() {
+                match groups.last_mut() {
+                    Some((c, r)) if *c == glyph.cluster => r.end = g + 1,
+                    _ => groups.push((glyph.cluster, g..g + 1)),
+                }
+            }
+            groups.sort_by_key(|g| g.0);
+            for (k, (at, glyphs)) in groups.iter().enumerate() {
+                let end = groups.get(k + 1).map_or(it.range.end, |g| g.0);
+                let Some(piece) = text.get(*at..end) else { continue };
+                let width: f32 = it.glyphs[glyphs.clone()].iter().map(|g| g.x_advance as f32 * unit).sum();
+                cells.push(Cell {
+                    at: *at,
+                    end,
+                    width: width + st.tracking,
+                    item: n,
+                    glyphs: glyphs.clone(),
+                    space: piece == " " || piece == "\u{a0}",
+                    tab: piece.starts_with('\t'),
+                });
+            }
+        }
+        let breaks = line_breaks(text, &BreakOptions::default()).into_iter().map(|b| (b.offset, b.mandatory && b.offset < text.len())).collect();
+        Self { range, index, style, styles, items, cells, breaks, marker }
+    }
+
+    /// Ascent and descent wanted around the baseline by the characters of `cells`.
+    fn line_height(&self, cells: Range<usize>) -> (f32, f32, f32) {
+        let (mut size, mut asc, mut desc) = (0.0f32, 0.0f32, 0.0f32);
+        let mut seen = usize::MAX;
+        for c in &self.cells[cells] {
+            if c.item == seen {
+                continue;
+            }
+            seen = c.item;
+            let it = &self.items[c.item];
+            let st = &self.styles[it.style];
+            if st.size >= size {
+                size = st.size;
+                let u = st.size / it.face.upem as f32;
+                asc = asc.max(it.face.ascent as f32 * u);
+                desc = desc.max(-it.face.descent as f32 * u);
+            }
+        }
+        if size == 0.0 {
+            let st = &self.styles[0];
+            let f = resolve_face(&st.font, st.bold, st.italic);
+            let u = st.size / f.upem as f32;
+            return (st.size, f.ascent as f32 * u, -f.descent as f32 * u);
+        }
+        (size, asc, desc)
+    }
+}
+
+/// The free stretches of `lo..hi` between `y0` and `y1`.
+fn free_segments(lo: f32, hi: f32, y0: f32, y1: f32, exclusions: &[Exclusion]) -> Vec<(f32, f32)> {
+    let mut free = vec![(lo, hi)];
+    for e in exclusions {
+        let Some((a, b)) = e.span(y0, y1) else { continue };
+        free = free
+            .into_iter()
+            .flat_map(
+                |(l, r)| {
+                    if b <= l || a >= r { vec![(l, r)] } else { [(l, a), (b, r)].into_iter().filter(|(l, r)| r - l >= MIN_SEGMENT).collect() }
+                },
+            )
+            .collect();
+    }
+    free
+}
+
+/// How far a line starting at cell `from` reaches in `width`: (end cell, hyphen, forced break).
+fn fill(p: &Shaped, text: &str, from: usize, width: f32, x0: f32, hyphenate: bool, at_start: bool) -> (usize, bool, bool) {
+    let n = p.cells.len();
+    let mut x = 0.0f32;
+    let mut good: Option<(usize, bool)> = None;
+    let first_byte = p.cells.get(from).map_or(0, |c| c.at);
+    let mut brk = p.breaks.partition_point(|b| b.0 <= first_byte);
+    let mut i = from;
+    while i < n {
+        let c = &p.cells[i];
+        let w = if c.tab { next_tab(x0 + x) - x0 - x } else { c.width };
+        if !c.space && !c.tab && x + c.width > width + 0.01 {
+            break;
+        }
+        x += w;
+        i += 1;
+        while brk < p.breaks.len() && p.breaks[brk].0 < c.end {
+            brk += 1;
+        }
+        if brk < p.breaks.len() && p.breaks[brk].0 == c.end {
+            if p.breaks[brk].1 {
+                return (i, false, true);
+            }
+            good = Some((i, false));
+        }
+    }
+    if i >= n {
+        return (n, false, false);
+    }
+    // The word that did not fit.
+    let start = good.map_or(from, |g| g.0);
+    if hyphenate {
+        let word_at = p.cells[start].at;
+        let word_end = p.breaks.iter().find(|b| b.0 > word_at).map_or(text.len(), |b| b.0);
+        if let Some(word) = text.get(word_at..word_end) {
+            let word = word.trim_end();
+            let lead = word.len() - word.trim_start_matches(|c: char| !c.is_alphanumeric()).len();
+            let core = word[lead..].trim_end_matches(|c: char| !c.is_alphanumeric());
+            let hyphen = {
+                let it = &p.items[p.cells[start].item];
+                it.face.advance(it.face.glyph_for('-')) as f32 * it.size / it.face.upem as f32
+            };
+            let upto = |cell: usize| p.cells[from..cell].iter().map(|c| c.width).sum::<f32>();
+            for hp in hyphen_points(core, &Limits::default()).into_iter().rev() {
+                let byte = word_at + lead + hp;
+                if let Ok(k) = p.cells.binary_search_by_key(&byte, |c| c.at)
+                    && k > from
+                    && upto(k) + hyphen <= width
+                {
+                    return (k, true, false);
+                }
+            }
+        }
+    }
+    if let Some((g, _)) = good {
+        return (g, false, false);
+    }
+    if !at_start {
+        // Nothing fits beside this obstacle; the caller tries the next stretch.
+        return (from, false, false);
+    }
+    let first = p.cells[from].at;
+    let end = p.breaks.iter().find(|b| b.0 > first).map_or(text.len(), |b| b.0);
+    for e in emergency_breaks(text, first..end).into_iter().rev() {
+        if let Ok(k) = p.cells.binary_search_by_key(&e, |c| c.at)
+            && k > from
+            && k <= i
+        {
+            return (k, false, false);
+        }
+    }
+    (i.max(from + 1).min(n), false, false)
+}
+
+fn next_tab(x: f32) -> f32 {
+    ((x / TAB_STOP + 1e-3).floor() + 1.0) * TAB_STOP
+}
+
+/// One plain run for markers and hyphens.
+fn simple_run(text: &str, st: &CharStyle, x: f32, y: f32) -> (GlyphRun, f32) {
+    let mut face = resolve_face(&st.font, st.bold, st.italic);
+    if let Some(c) = text.chars().find(|c| !face.covers(*c))
+        && let Some(f) = FontDb::global().fallback_for(c, face.id())
+    {
+        face = f;
+    }
+    let unit = st.size / face.upem as f32 * st.scale;
+    let shaped = pubcraft_fonts::shape(&face, text, &[], |c| c);
+    let mut pen = x;
+    let mut glyphs = Vec::with_capacity(shaped.len());
+    for (i, g) in shaped.iter().enumerate() {
+        let end = shaped[i..].iter().find(|n| n.cluster > g.cluster).map_or(text.len(), |n| n.cluster);
+        let advance = g.x_advance as f32 * unit;
+        glyphs.push(Glyph { gid: g.gid, x: pen + g.x_offset as f32 * unit, y: y - g.y_offset as f32 * unit, advance, cluster: g.cluster..end });
+        pen += advance;
+    }
+    let run = GlyphRun { face, size: st.size, scale: st.scale, color: st.color, effect: st.effect, link: None, glyphs, text: text.to_owned() };
+    (run, pen - x)
+}
+
+/// Width of `text` on one line.
+pub fn text_width(text: &str, st: &CharStyle) -> f32 {
+    simple_run(text, st, 0.0, 0.0).1
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_line(
+    p: &Shaped,
+    (text, bidi): (&str, &Paragraph<'_>),
+    cells: Range<usize>,
+    hyphen: bool,
+    last: bool,
+    seg: (f32, f32),
+    baseline: f32,
+) -> (f32, f32, Vec<GlyphRun>, Vec<Bar>, Vec<Bar>, Vec<Stop>) {
+    // Trailing spaces hang past the edge.
+    let mut vis = cells.end;
+    while vis > cells.start && (p.cells[vis - 1].space || p.cells[vis - 1].tab) {
+        vis -= 1;
+    }
+    let mut widths: Vec<f32> = Vec::with_capacity(cells.len());
+    let mut x = 0.0;
+    for c in &p.cells[cells.clone()] {
+        let w = if c.tab { next_tab(x) - x } else { c.width };
+        widths.push(w);
+        x += w;
+    }
+    let seg_w = seg.1 - seg.0;
+    let hyphen_style = (hyphen && vis > cells.start).then(|| p.styles[p.items[p.cells[vis - 1].item].style].clone());
+    let hyphen_w = hyphen_style.as_ref().map_or(0.0, |s| text_width("-", s));
+    let mut width: f32 = widths[..vis - cells.start].iter().sum::<f32>() + hyphen_w;
+    let rtl_para = bidi.is_rtl();
+    let align = match p.style.align {
+        TextAlign::Left if rtl_para => TextAlign::Right,
+        TextAlign::Right if rtl_para => TextAlign::Left,
+        a => a,
+    };
+    if align == TextAlign::Justify && !last {
+        let spaces = p.cells[cells.start..vis].iter().filter(|c| c.space).count();
+        let slack = seg_w - width;
+        if spaces > 0 && slack > 0.0 {
+            let each = slack / spaces as f32;
+            for (i, c) in p.cells[cells.start..vis].iter().enumerate() {
+                if c.space {
+                    widths[i] += each;
+                }
+            }
+            width = seg_w;
+        }
+    }
+    let x0 = match align {
+        TextAlign::Center => seg.0 + (seg_w - width) / 2.0,
+        TextAlign::Right => seg.1 - width,
+        TextAlign::Justify if rtl_para && last => seg.1 - width,
+        _ => seg.0,
+    };
+
+    // Visual order.
+    let byte_range = p.cells.get(cells.start).map_or(0..0, |c| c.at..p.cells.get(cells.end.wrapping_sub(1)).map_or(c.at, |e| e.end));
+    let mut order: Vec<usize> = Vec::with_capacity(cells.len());
+    let runs = bidi.visual_runs(byte_range);
+    for r in runs {
+        let a = p.cells.partition_point(|c| c.at < r.range.start).max(cells.start);
+        let b = p.cells.partition_point(|c| c.at < r.range.end).min(cells.end);
+        if r.is_rtl() {
+            order.extend((a..b).rev());
+        } else {
+            order.extend(a..b);
+        }
+    }
+
+    let mut pen = x0;
+    let mut runs: Vec<GlyphRun> = Vec::new();
+    let mut highlights: Vec<Bar> = Vec::new();
+    let mut bars: Vec<Bar> = Vec::new();
+    let mut stops: Vec<Stop> = Vec::with_capacity(order.len());
+    let mut last_item = usize::MAX;
+    for i in order {
+        let c = &p.cells[i];
+        let w = widths[i - cells.start];
+        let it = &p.items[c.item];
+        let st = &p.styles[it.style];
+        stops.push(Stop { at: p.range.start + c.at, end: p.range.start + c.end, x: pen, width: w, rtl: it.rtl });
+        let unit = it.size / it.face.upem as f32;
+        if i < vis {
+            if let Some(color) = st.highlight {
+                let a = it.face.ascent as f32 * unit;
+                let d = -it.face.descent as f32 * unit;
+                join_bar(&mut highlights, Bar { rect: [pen, baseline - it.rise - a, w, a + d], color });
+            }
+            let mut line_at = |top: f64, thick: f64, up: bool| {
+                let thick = (thick as f32 * unit).max(0.4);
+                let off = top as f32 * unit;
+                let y = if up { baseline - it.rise - off } else { baseline - it.rise + off };
+                join_bar(&mut bars, Bar { rect: [pen, y, w, thick], color: st.color });
+            };
+            if st.underline || st.link.is_some() {
+                line_at(it.face.underline.0, it.face.underline.1, false);
+            }
+            if st.strike {
+                line_at(it.face.strikeout.0, it.face.strikeout.1, true);
+            }
+        }
+        if c.item != last_item {
+            runs.push(GlyphRun {
+                face: it.face.clone(),
+                size: it.size,
+                scale: st.scale,
+                color: st.color,
+                effect: st.effect,
+                link: st.link.clone(),
+                glyphs: Vec::new(),
+                text: String::new(),
+            });
+            last_item = c.item;
+        }
+        if let Some(run) = runs.last_mut() {
+            let from = run.text.len();
+            run.text.push_str(&text[c.at..c.end].replace(['\t', '\r', '\n'], " "));
+            let cluster = from..run.text.len();
+            if !c.tab {
+                let mut gx = pen;
+                for g in &it.glyphs[c.glyphs.clone()] {
+                    let advance = g.x_advance as f32 * unit * st.scale;
+                    run.glyphs.push(Glyph {
+                        gid: g.gid,
+                        x: gx + g.x_offset as f32 * unit * st.scale,
+                        y: baseline - it.rise - g.y_offset as f32 * unit,
+                        advance,
+                        cluster: cluster.clone(),
+                    });
+                    gx += advance;
+                }
+            }
+        }
+        pen += w;
+    }
+    runs.retain(|r| !r.glyphs.is_empty());
+    if let Some(st) = hyphen_style {
+        let (mut run, _) = simple_run("-", &st, x0 + width - hyphen_w, baseline);
+        // A soft hyphen in extracted text lets readers rejoin the word.
+        run.text = "\u{ad}".to_owned();
+        for g in &mut run.glyphs {
+            g.cluster = 0..run.text.len();
+        }
+        runs.push(run);
+    }
+    (x0, width, runs, highlights, bars, stops)
+}
+
+fn join_bar(bars: &mut Vec<Bar>, bar: Bar) {
+    if let Some(l) = bars.iter_mut().rev().find(|l| {
+        l.color == bar.color
+            && (l.rect[0] + l.rect[2] - bar.rect[0]).abs() < 0.05
+            && (l.rect[1] - bar.rect[1]).abs() < 0.05
+            && (l.rect[3] - bar.rect[3]).abs() < 0.05
+    }) {
+        l.rect[2] += bar.rect[2];
+        return;
+    }
+    bars.push(bar);
+}
+
+/// The number or bullet in front of each paragraph.
+fn markers(story: &Story<'_>, paras: &[Range<usize>]) -> Vec<(ParaStyle, Option<String>)> {
+    let mut counters = [0u32; 10];
+    let mut kinds: [Option<ListKind>; 10] = [None; 10];
+    paras
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let st = story.para_style(i).finite();
+            let level = st.level.min(9) as usize;
+            let empty = story.text[r.clone()].trim().is_empty();
+            let marker = match st.list {
+                ListKind::None => {
+                    if !empty {
+                        counters = [0; 10];
+                        kinds = [None; 10];
+                    }
+                    None
+                }
+                _ if empty => None,
+                ListKind::Bullet(b) => Some(b.glyph().to_owned()),
+                ListKind::Number(n) => {
+                    if kinds[level] != Some(st.list) {
+                        counters[level] = 0;
+                        kinds[level] = Some(st.list);
+                    }
+                    counters[level] = match st.number_from {
+                        Some(from) if story.rich.para(i).number_from.is_some() => from,
+                        Some(from) if counters[level] == 0 => from,
+                        _ => counters[level].saturating_add(1),
+                    };
+                    Some(n.format(counters[level]))
+                }
+            };
+            counters[level + 1..].fill(0);
+            (st, marker)
+        })
+        .collect()
+}
+
+/// Flow `story` through `frames`.
+pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> Layout {
+    let mut out = Layout { used: vec![0.0; frames.len()], zoom: story.zoom, ..Layout::default() };
+    if frames.is_empty() {
+        out.overflow = (!story.text.is_empty()).then_some(0);
+        return out;
+    }
+    let mut limit = story.text.len().min(MAX_STORY);
+    while !story.text.is_char_boundary(limit) {
+        limit -= 1;
+    }
+    let mut paras: Vec<Range<usize>> = Vec::new();
+    let mut start = 0;
+    for (i, _) in story.text[..limit].match_indices('\n') {
+        paras.push(start..i);
+        start = i + 1;
+    }
+    paras.push(start..limit);
+    let lists = markers(story, &paras);
+
+    let mut at = Cursor::new(frames);
+    'story: for (pi, (range, (style, marker))) in paras.iter().zip(lists).enumerate() {
+        let p = Shaped::new(story, range.clone(), pi, marker, style);
+        let text = &story.text[range.clone()];
+        let bidi = Paragraph::new(text, Direction::Auto);
+        if pi > 0 && at.y > at.top() + 0.01 {
+            at.y += p.style.space_before * story.zoom;
+        }
+        let mut cell = 0;
+        let mut first = true;
+        if pi == 0
+            && let Some(dc) = drop_cap.filter(|d| d.lines > 1 && d.letters > 0)
+        {
+            cell = place_drop_cap(&p, text, dc, &mut at, &mut out, story);
+        }
+        loop {
+            if at.frame >= frames.len() {
+                out.overflow = Some(range.start + p.cells.get(cell).map_or(0, |c| c.at));
+                break 'story;
+            }
+            let frame = &frames[at.frame];
+            let (cl, cr) = at.columns[at.column];
+            let list_indent = if p.marker.is_some() || p.style.list != ListKind::None {
+                let size = p.styles[0].size;
+                (size * 1.5).max(12.0) * (p.style.level.min(9) as f32 + 1.0)
+            } else {
+                0.0
+            };
+            let mut l = cl + p.style.indent_left + list_indent;
+            if first && p.marker.is_none() {
+                l += p.style.first_line;
+            }
+            let l = l.clamp(cl, (cr - 4.0).max(cl));
+            let r = (cr - p.style.indent_right).max(l + 4.0);
+
+            // Guess the height from the next character, then settle it once the line is known.
+            let mut est = p.line_height(cell..(cell + 1).min(p.cells.len()));
+            let mut tries = 0;
+            let (segments, parts) = loop {
+                let lh = est.0 * p.style.line_spacing;
+                let segs = free_segments(l, r, at.y, at.y + lh, &at.exclusions);
+                let mut parts = Vec::new();
+                let mut c = cell;
+                let wide = segs.iter().map(|s| s.1 - s.0).fold(0.0, f32::max);
+                for s in &segs {
+                    if c >= p.cells.len() {
+                        break;
+                    }
+                    // Only force a break inside a word where no wider stretch will come.
+                    let force = s.1 - s.0 >= wide && segs.len() == 1 || wide >= (cr - cl) * 0.6;
+                    let (end, hy, forced) = fill(&p, text, c, s.1 - s.0, s.0 - cl, story.hyphenate, force);
+                    parts.push((c..end, hy, forced));
+                    c = end;
+                    if forced {
+                        break;
+                    }
+                }
+                let real = p.line_height(cell..c.max((cell + 1).min(p.cells.len())));
+                tries += 1;
+                if real.0 <= est.0 + 0.01 || tries > 3 {
+                    break (segs, parts);
+                }
+                est = real;
+            };
+            let (size, asc, desc) = est;
+            let lh = size * p.style.line_spacing;
+            let bottom = frame.height - frame.insets[3];
+            // A line may hang over by a little: the space below its descenders is empty.
+            if !frame.unbounded && at.y + lh.min(asc + desc) > bottom + 0.5 {
+                if at.y <= at.top() + 0.01 && at.frame + 1 == frames.len() && at.column + 1 == at.columns.len() && out.lines.is_empty() {
+                    // A box shorter than one line still shows its first line.
+                } else {
+                    at.next_column(frames);
+                    continue;
+                }
+            }
+            let placed = parts.last().map_or(cell, |x| x.0.end);
+            if !p.cells.is_empty() && placed == cell {
+                // Nothing fits at this height.
+                at.y += (lh * 0.25).max(1.0);
+                if frame.unbounded && at.y > 1.0e6 {
+                    out.overflow = Some(range.start + p.cells[cell].at);
+                    break 'story;
+                }
+                continue;
+            }
+            let baseline = at.y + (lh - asc - desc) / 2.0 + asc;
+            if p.cells.is_empty() {
+                let seg = segments.first().copied().unwrap_or((l, r));
+                let x = match p.style.align {
+                    TextAlign::Center => (seg.0 + seg.1) / 2.0,
+                    TextAlign::Right => seg.1,
+                    _ => seg.0,
+                };
+                out.lines.push(Line {
+                    frame: at.frame,
+                    column: at.column,
+                    range: range.start..(range.end + 1).min(story.text.len().max(range.end)),
+                    x,
+                    width: 0.0,
+                    top: at.y,
+                    height: lh,
+                    baseline,
+                    highlights: Vec::new(),
+                    runs: Vec::new(),
+                    bars: Vec::new(),
+                    stops: Vec::new(),
+                    first: true,
+                    para: pi,
+                });
+            }
+            let done = placed >= p.cells.len();
+            for (k, (cells, hy, forced)) in parts.iter().enumerate() {
+                if cells.is_empty() {
+                    continue;
+                }
+                let last = *forced || cells.end >= p.cells.len();
+                let (x, width, mut runs, highlights, bars, stops) = build_line(&p, (text, &bidi), cells.clone(), *hy, last, segments[k], baseline);
+                if first
+                    && k == 0
+                    && let Some(m) = &p.marker
+                {
+                    let mut st = p.styles[p.items.first().map_or(0, |i| i.style)].clone();
+                    st.underline = false;
+                    let (run, w) = simple_run(m, &st, 0.0, baseline);
+                    let numbered = matches!(p.style.list, ListKind::Number(_));
+                    let gap = (st.size * 1.5).max(12.0);
+                    let mx = if numbered { x - gap.max(w + st.size * 0.35) } else { x - gap + st.size * 0.35 };
+                    let mut run = run;
+                    for g in &mut run.glyphs {
+                        g.x += mx;
+                    }
+                    run.text.push(' ');
+                    runs.insert(0, run);
+                }
+                let end = if cells.end >= p.cells.len() {
+                    (range.end + 1).min(story.text.len().max(range.end))
+                } else {
+                    range.start + p.cells[cells.end].at
+                };
+                out.lines.push(Line {
+                    frame: at.frame,
+                    column: at.column,
+                    range: range.start + p.cells[cells.start].at..end,
+                    x,
+                    width,
+                    top: at.y,
+                    height: lh,
+                    baseline,
+                    highlights,
+                    runs,
+                    bars,
+                    stops,
+                    first: first && k == 0,
+                    para: pi,
+                });
+            }
+            at.y += lh;
+            out.used[at.frame] = out.used[at.frame].max(at.y);
+            cell = placed;
+            first = false;
+            if done {
+                break;
+            }
+        }
+        at.y += p.style.space_after * story.zoom;
+        debug_assert!(p.index == pi);
+    }
+    if out.overflow.is_none() && limit < story.text.len() {
+        out.overflow = Some(limit);
+    }
+    for (f, frame) in frames.iter().enumerate() {
+        align_vertically(&mut out, f, frame);
+    }
+    out
+}
+
+struct Cursor {
+    frame: usize,
+    column: usize,
+    y: f32,
+    top: f32,
+    columns: Vec<(f32, f32)>,
+    exclusions: Vec<Exclusion>,
+}
+
+impl Cursor {
+    fn new(frames: &[Frame]) -> Self {
+        let mut c = Self { frame: 0, column: 0, y: 0.0, top: 0.0, columns: Vec::new(), exclusions: Vec::new() };
+        c.enter(frames);
+        c
+    }
+    fn top(&self) -> f32 {
+        self.top
+    }
+    fn enter(&mut self, frames: &[Frame]) {
+        if let Some(f) = frames.get(self.frame) {
+            self.columns = f.column_rects();
+            self.exclusions = f.exclusions.clone();
+            self.top = f.insets[1];
+        }
+        self.y = self.top;
+    }
+    fn next_column(&mut self, frames: &[Frame]) {
+        self.column += 1;
+        if self.column >= self.columns.len() {
+            self.column = 0;
+            self.frame += 1;
+            self.enter(frames);
+        } else {
+            self.y = self.top;
+        }
+    }
+}
+
+fn place_drop_cap(p: &Shaped, text: &str, dc: DropCap, at: &mut Cursor, out: &mut Layout, story: &Story<'_>) -> usize {
+    let letters = (dc.letters as usize).min(p.cells.len().saturating_sub(1));
+    if letters == 0 || p.cells[..letters].iter().any(|c| c.space) {
+        return 0;
+    }
+    let lines = dc.lines.clamp(2, 10) as f32;
+    let mut st = p.styles[p.items[p.cells[0].item].style].clone();
+    let (size, asc, desc) = p.line_height(0..letters + 1);
+    let lh = size * p.style.line_spacing;
+    let face = resolve_face(&st.font, st.bold, st.italic);
+    let cap = (face.cap_height / face.upem) as f32;
+    if cap <= 0.0 {
+        return 0;
+    }
+    // Its top meets the first line's capitals and its foot the last line's baseline.
+    st.size = (lh * (lines - 1.0) + cap * size) / cap;
+    st.underline = false;
+    let baseline = at.y + (lh - asc - desc) / 2.0 + asc + lh * (lines - 1.0);
+    let end = p.cells[letters].at;
+    let (x0, _) = at.columns[at.column];
+    let x0 = x0 + p.style.indent_left;
+    let (run, width) = simple_run(&text[..end], &st, x0, baseline);
+    let gap = size * 0.3 * story.zoom.max(0.5);
+    out.lines.push(Line {
+        frame: at.frame,
+        column: at.column,
+        range: p.range.start..p.range.start + end,
+        x: x0,
+        width,
+        top: at.y,
+        height: lh * lines,
+        baseline,
+        highlights: Vec::new(),
+        runs: vec![run],
+        bars: Vec::new(),
+        stops: vec![Stop { at: p.range.start, end: p.range.start + end, x: x0, width, rtl: false }],
+        first: true,
+        para: 0,
+    });
+    let (t, b) = (at.y + 0.1, at.y + lh * lines - lh * 0.2);
+    at.exclusions.push(Exclusion {
+        outline: vec![(x0 - 1.0e4, t), (x0 + width + gap, t), (x0 + width + gap, b), (x0 - 1.0e4, b)],
+        gap: 0.0,
+        full_width: false,
+    });
+    letters
+}
+
+fn align_vertically(out: &mut Layout, f: usize, frame: &Frame) {
+    if frame.valign == VAlign::Top || frame.unbounded || !frame.exclusions.is_empty() {
+        return;
+    }
+    let free = (frame.height - frame.insets[3] - out.used[f]).max(0.0);
+    let dy = if frame.valign == VAlign::Middle { free / 2.0 } else { free };
+    for l in out.lines.iter_mut().filter(|l| l.frame == f) {
+        l.top += dy;
+        l.baseline += dy;
+        for b in l.bars.iter_mut().chain(&mut l.highlights) {
+            b.rect[1] += dy;
+        }
+        for g in l.runs.iter_mut().flat_map(|r| &mut r.glyphs) {
+            g.y += dy;
+        }
+    }
+    out.used[f] += dy;
+}
+
+/// Flow with the text sized as `fit` asks.
+pub fn flow_fitted(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>, fit: TextFit) -> Layout {
+    let plain = flow(story, frames, drop_cap);
+    let (lo, hi) = match fit {
+        TextFit::None | TextFit::GrowBox => return plain,
+        TextFit::ShrinkOnOverflow if plain.overflow.is_none() => return plain,
+        TextFit::ShrinkOnOverflow => (0.1, 1.0),
+        TextFit::BestFit if story.text.trim().is_empty() => return plain,
+        TextFit::BestFit if plain.overflow.is_some() => (0.1, 1.0),
+        TextFit::BestFit => (1.0, 40.0),
+    };
+    let (mut lo, mut hi) = (lo, hi);
+    let mut best = plain;
+    for _ in 0..14 {
+        let mid = f32::sqrt(lo * hi);
+        let mut s = story.clone();
+        s.zoom = story.zoom * mid;
+        let l = flow(&s, frames, drop_cap);
+        // Best Fit never breaks inside a word to make text larger.
+        let split = fit == TextFit::BestFit && splits_word(&l, story.text);
+        if l.overflow.is_none() && !split {
+            best = l;
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    best
+}
+
+fn splits_word(l: &Layout, text: &str) -> bool {
+    l.lines.iter().any(|line| {
+        let e = line.range.end;
+        let before = text.get(..e).and_then(|t| t.chars().next_back());
+        let after = text.get(e..).and_then(|t| t.chars().next());
+        matches!((before, after), (Some(a), Some(b)) if a.is_ascii_alphanumeric() && b.is_ascii_alphanumeric())
+    })
+}
+
+/// The height `story` needs in a frame `width` wide, margins included.
+pub fn needed_height(story: &Story<'_>, mut frame: Frame, drop_cap: Option<DropCap>) -> f32 {
+    frame.unbounded = true;
+    frame.valign = VAlign::Top;
+    let bottom = frame.insets[3];
+    let l = flow(story, &[frame], drop_cap);
+    l.used.first().copied().unwrap_or(0.0) + bottom
+}
+
+#[cfg(test)]
+mod tests;

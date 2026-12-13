@@ -1,32 +1,125 @@
-[package]
-name = "pubcraft"
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+default-members = [".", "crates/*", "xtask"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+too_many_arguments = "allow"
+type_complexity = "allow"
+
+[workspace.dependencies]
+pubcraft-core = { path = "crates/core" }
+pubcraft-engine = { path = "crates/engine" }
+pubcraft-mcp = { path = "crates/mcp" }
+pubcraft-fonts = { path = "crates/fonts" }
+pubcraft-proofing = { path = "crates/proofing" }
+
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "tiff", "webp"] }
+kurbo = { version = "0.13", features = ["serde"] }
+
+# The interface shell and its platform services. This is the newest craft-libs revision with the
+# craft-ui 0.1 API the app is written against; every crate that touches egui stays on it.
+craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["serde", "system_fonts"] }
+craft-window = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
+craft-menu = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["ui"] }
+craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", default-features = false, features = ["write-pdf", "write-simple-text"] }
+craft-print = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+craft-settings = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+craft-quit = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
+craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+# Hyphenation, line-break opportunities and bidi for the text composer.
+craft-typeset = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", package = "craft-text" }
+
+# File formats and data with no interface code, from a newer craft-libs revision (the one
+# DesignCraft ships on). None of these may depend on egui: `cargo xtask layers` checks it.
+craft-text = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c", default-features = false, features = ["spell"] }
+craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-csv = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-docx = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-rtf = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-flow = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-markdown = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+
+[package]
+name = "pubcraft"
+description = "Pubcraft: desktop publishing in pure Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
 
 [[bin]]
 name = "pubcraft"
 path = "src/main.rs"
 
 [dependencies]
-eframe = { version = "0.37", default-features = false, features = ["wgpu", "glow", "default_fonts"] }
+pubcraft-core = { workspace = true }
+pubcraft-engine = { workspace = true }
+pubcraft-mcp = { workspace = true }
+base64 = "0.22"
+pubcraft-fonts = { workspace = true }
+pubcraft-proofing = { workspace = true }
+# `x11` and `wayland` are needed for winit to have a Linux backend at all; `clipboard` connects copy
+# and paste to the system.
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "glow", "default_fonts", "x11", "wayland", "clipboard", "links"] }
 egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
 egui_extras = { version = "0.37", default-features = false, features = ["svg"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+image = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
+craft-ui = { workspace = true }
+craft-window = { workspace = true }
+craft-menu = { workspace = true }
+craft-keymap = { workspace = true }
+craft-print = { workspace = true }
+craft-settings = { workspace = true }
+craft-quit = { workspace = true }
+craft-atomic = { workspace = true }
 
-craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["serde", "system_fonts"] }
-craft-window = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
-craft-menu = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
-craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
-craft-text = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
-craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["write-pdf", "write-simple-text"] }
-craft-print = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
-craft-settings = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
-craft-quit = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
-craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+# Only for the option in `main.rs` that keeps a screenshot run from taking the focus. eframe picks the
+# version and its backends.
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = { version = "0.30", default-features = false }
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies are optimised even in debug builds: text shaping, rasterising and image decoding are
+# unusably slow without it.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# So is the core: pages are drawn in software.
+[profile.dev.package.pubcraft-core]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+debug = 0
 
 [patch.crates-io]
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }

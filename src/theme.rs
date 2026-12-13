@@ -116,11 +116,7 @@ impl ThemeTokens {
     }
 
     pub fn apply_to_ctx(&self, ctx: &egui::Context) {
-        let mut visuals = if self.dark {
-            Visuals::dark()
-        } else {
-            Visuals::light()
-        };
+        let mut visuals = if self.dark { Visuals::dark() } else { Visuals::light() };
         visuals.panel_fill = self.panel_bg;
         visuals.window_fill = self.panel_bg;
         visuals.extreme_bg_color = self.workspace_bg;
@@ -131,24 +127,12 @@ impl ThemeTokens {
 
         let palette = WidgetPalette {
             noninteractive: self.panel_bg,
-            inactive: if self.dark {
-                Color32::from_rgb(54, 57, 63)
-            } else {
-                Color32::from_rgb(236, 236, 236)
-            },
-            hovered: if self.dark {
-                Color32::from_rgb(68, 72, 79)
-            } else {
-                Color32::from_rgb(222, 232, 230)
-            },
+            inactive: if self.dark { Color32::from_rgb(54, 57, 63) } else { Color32::from_rgb(236, 236, 236) },
+            hovered: if self.dark { Color32::from_rgb(68, 72, 79) } else { Color32::from_rgb(222, 232, 230) },
             active: self.accent_soft,
             open: self.accent_soft,
         };
-        palette.apply_to(
-            &mut visuals.widgets,
-            CornerRadius::same(4),
-            Stroke::new(1.0, self.text),
-        );
+        palette.apply_to(&mut visuals.widgets, CornerRadius::same(4), Stroke::new(1.0, self.text));
         visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, self.text);
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, self.hairline);
         visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, self.accent);
@@ -158,26 +142,10 @@ impl ThemeTokens {
 
     pub fn icon_button_style(&self) -> IconButtonStyle {
         IconButtonStyle {
-            normal: ButtonVisuals {
-                fill: Color32::TRANSPARENT,
-                stroke: Stroke::NONE,
-                icon: self.text,
-            },
-            hovered: ButtonVisuals {
-                fill: self.accent_soft,
-                stroke: Stroke::new(1.0, self.accent),
-                icon: self.text,
-            },
-            pressed: Some(ButtonVisuals {
-                fill: self.accent,
-                stroke: Stroke::new(1.0, self.accent),
-                icon: Color32::WHITE,
-            }),
-            selected: ButtonVisuals {
-                fill: self.accent_soft,
-                stroke: Stroke::new(1.25, self.accent),
-                icon: self.accent,
-            },
+            normal: ButtonVisuals { fill: Color32::TRANSPARENT, stroke: Stroke::NONE, icon: self.text },
+            hovered: ButtonVisuals { fill: self.accent_soft, stroke: Stroke::new(1.0, self.accent), icon: self.text },
+            pressed: Some(ButtonVisuals { fill: self.accent, stroke: Stroke::new(1.0, self.accent), icon: Color32::WHITE }),
+            selected: ButtonVisuals { fill: self.accent_soft, stroke: Stroke::new(1.25, self.accent), icon: self.accent },
             corner_radius: CornerRadius::same(4),
             focus_stroke: Stroke::new(1.0, self.accent),
         }
@@ -200,11 +168,7 @@ impl ThemeTokens {
 
     #[allow(dead_code)]
     pub fn resize_handle_style(&self) -> ResizeHandleStyle {
-        ResizeHandleStyle {
-            hovered: self.accent,
-            dragged: self.accent_hover,
-            focused: self.accent,
-        }
+        ResizeHandleStyle { hovered: self.accent, dragged: self.accent_hover, focused: self.accent }
     }
 
     pub fn menu_bar_style(&self, style: &egui::Style) -> BarStyle {
@@ -212,5 +176,40 @@ impl ThemeTokens {
         bar.title_color = self.title_fg;
         bar.title_padding = egui::vec2(8.0, 4.0);
         bar
+    }
+}
+
+/// The interface font has no arrows, which the names of keys use. Liberation Sans, bundled for
+/// the page, has them. A Mac's names need more, and bring them along.
+pub fn add_symbols(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let mut add = |name: &str, data: egui::FontData| {
+        fonts.font_data.insert(name.to_owned(), std::sync::Arc::new(data));
+        fonts.families.values_mut().for_each(|list| list.push(name.to_owned()));
+    };
+    if let Some(f) = pubcraft_fonts::CRAFT_FONTS.iter().find(|f| f.family == "Liberation Sans") {
+        add("arrows", egui::FontData::from_static(f.bytes));
+    }
+    if cfg!(target_os = "macos")
+        && let Ok(bytes) = std::fs::read("/System/Library/Fonts/Apple Symbols.ttf")
+    {
+        add("keys", egui::FontData::from_owned(bytes));
+    }
+    ctx.set_fonts(fonts);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_names_of_keys_can_be_shown() {
+        let ctx = egui::Context::default();
+        super::add_symbols(&ctx);
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let font = egui::FontId::proportional(12.0);
+        let arrows = "\u{2190}\u{2191}\u{2192}\u{2193}\u{2212}";
+        let mac = "\u{21e7}\u{2303}\u{2318}\u{2325}\u{232b}\u{2326}\u{238b}\u{21e5}\u{21de}\u{21df}\u{2196}\u{2198}\u{21a9}\u{2324}";
+        let needed = arrows.chars().chain(mac.chars().filter(|_| cfg!(target_os = "macos")));
+        let missing: String = needed.filter(|c| !ctx.fonts_mut(|f| f.has_glyph(&font, *c))).collect();
+        assert_eq!(missing, "");
     }
 }

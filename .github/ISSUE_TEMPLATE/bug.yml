@@ -1,0 +1,42 @@
+# Adapted from NoteCraft.
+name: Bug report
+description: Something does not work as it should.
+body:
+  - type: markdown
+    attributes:
+      value: Please search the [open issues](https://github.com/DWAA1660/Pubcraft/issues) first, and take private things out of what you attach.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: System
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From Help > About Pubcraft, or the commit you built.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: From a new publication or a template, where you can.
+      placeholder: |
+        1. File > New > Newsletter
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: A picture, the publication, the printer.

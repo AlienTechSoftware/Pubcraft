@@ -2,3 +2,4 @@
 /shots
 *.pubx
 *.pdf
+!/crates/core/tests/fixtures/**/*.pubx

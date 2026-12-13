@@ -1,0 +1,230 @@
+{
+  "title": "Monthly_Calendar.pubx",
+  "file_path": null,
+  "dirty": false,
+  "page_size": "Letter",
+  "orientation": "Landscape",
+  "margins": {
+    "top": 36.0,
+    "bottom": 36.0,
+    "left": 36.0,
+    "right": 36.0
+  },
+  "guides": {
+    "columns": 1,
+    "rows": 1,
+    "col_gutter": 14.0,
+    "row_gutter": 14.0,
+    "show_guides": true,
+    "show_boundaries": false,
+    "snap_to_guides": true,
+    "snap_to_objects": true,
+    "custom_guides": []
+  },
+  "color_scheme": "Metro",
+  "font_scheme": "Calibri / Cambria",
+  "business_info": {
+    "organization": "Northwood Press Studio",
+    "individual": "Alex Rivera",
+    "job_title": "Publication Designer",
+    "tagline": "Clear Design for Everyday Print",
+    "address": "100 Main Street, Suite 200\nSpringfield, OR 97477",
+    "phone": "(555) 010-2040",
+    "email": "hello@example.org"
+  },
+  "mail_merge": {
+    "recipients": [
+      {
+        "first_name": "Jordan",
+        "last_name": "Ellis",
+        "organization": "Riverbend Civic Arts",
+        "address": "420 Market Street",
+        "city_state_zip": "Portland, OR 97204",
+        "email": "jordan@example.org"
+      },
+      {
+        "first_name": "Morgan",
+        "last_name": "Chen",
+        "organization": "Cedar Valley Library",
+        "address": "88 Oak Avenue",
+        "city_state_zip": "Eugene, OR 97401",
+        "email": "morgan@example.org"
+      },
+      {
+        "first_name": "Taylor",
+        "last_name": "Brooks",
+        "organization": "Hillside Print Guild",
+        "address": "15 Pine Terrace",
+        "city_state_zip": "Bend, OR 97701",
+        "email": "taylor@example.org"
+      }
+    ],
+    "preview": false,
+    "current_index": 0
+  },
+  "pages": [
+    {
+      "id": 2,
+      "name": "1",
+      "master_id": 1,
+      "background": {
+        "Solid": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "objects": [
+        {
+          "id": 10,
+          "name": "Calendar Header",
+          "rect_pt": [
+            36.0,
+            36.0,
+            720.0,
+            74.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": "HeaderBanner",
+              "title": "DECEMBER 2026 SCHEDULE",
+              "body": "STUDIO MILESTONES, WORKSHOPS & DEADLINES",
+              "accent": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "background": [
+                20,
+                82,
+                76,
+                255
+              ],
+              "text_color": [
+                255,
+                255,
+                255,
+                255
+              ]
+            }
+          }
+        },
+        {
+          "id": 11,
+          "name": "Full Calendar Grid",
+          "rect_pt": [
+            36.0,
+            124.0,
+            520.0,
+            444.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": {
+                "MonthlyCalendar": {
+                  "year": 2026,
+                  "month": 12
+                }
+              },
+              "title": "DECEMBER 2026",
+              "body": "",
+              "accent": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "background": [
+                255,
+                255,
+                255,
+                255
+              ],
+              "text_color": [
+                34,
+                37,
+                38,
+                255
+              ]
+            }
+          }
+        },
+        {
+          "id": 12,
+          "name": "Notes Sidebar",
+          "rect_pt": [
+            572.0,
+            124.0,
+            184.0,
+            444.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": "Sidebar",
+              "title": "KEY DATES",
+              "body": "• Dec 4 — Print Proofs\n• Dec 12 — Open Studio\n• Dec 18 — Newsletter Press\n• Dec 22 — Holiday Potluck",
+              "accent": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "background": [
+                234,
+                244,
+                242,
+                255
+              ],
+              "text_color": [
+                34,
+                37,
+                38,
+                255
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "masters": [
+    {
+      "id": 1,
+      "name": "Master A",
+      "header_text": "",
+      "footer_text": "",
+      "show_page_number": false,
+      "accent": [
+        68,
+        114,
+        196,
+        255
+      ],
+      "objects": []
+    }
+  ],
+  "active_page": 0,
+  "two_page_spread": false,
+  "editing_master": false,
+  "next_id": 30
+}

@@ -1,0 +1,20 @@
+[package]
+name = "pubcraft-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Pubcraft engine: every action on a publication as a command with an id and described parameters, for the command line, the control channel and the MCP server"
+
+[lints]
+workspace = true
+
+[dependencies]
+pubcraft-core = { workspace = true }
+serde_json = { workspace = true }
+base64 = "0.22"
+craft-atomic = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
+image = { workspace = true }

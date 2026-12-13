@@ -19,7 +19,7 @@ packages=(
   pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev
   libxrandr-dev libxi-dev libgtk-3-dev libfontconfig1-dev libfreetype-dev
 )
-runtime=(libvulkan1 mesa-vulkan-drivers)
+runtime=(libvulkan1 mesa-vulkan-drivers xvfb xauth libxkbcommon-x11-0)
 case "$1" in
   build) ;;
   test) packages+=("${runtime[@]}") ;;

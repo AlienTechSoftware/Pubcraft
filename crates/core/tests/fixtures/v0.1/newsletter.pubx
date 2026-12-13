@@ -1,0 +1,1123 @@
+{
+  "title": "Northwood_Newsletter.pubx",
+  "file_path": null,
+  "dirty": false,
+  "page_size": "Letter",
+  "orientation": "Portrait",
+  "margins": {
+    "top": 36.0,
+    "bottom": 36.0,
+    "left": 36.0,
+    "right": 36.0
+  },
+  "guides": {
+    "columns": 2,
+    "rows": 2,
+    "col_gutter": 14.0,
+    "row_gutter": 14.0,
+    "show_guides": true,
+    "show_boundaries": false,
+    "snap_to_guides": true,
+    "snap_to_objects": true,
+    "custom_guides": []
+  },
+  "color_scheme": "Metro",
+  "font_scheme": "Segoe / Calibri",
+  "business_info": {
+    "organization": "Northwood Press Studio",
+    "individual": "Alex Rivera",
+    "job_title": "Publication Designer",
+    "tagline": "Clear Design for Everyday Print",
+    "address": "100 Main Street, Suite 200\nSpringfield, OR 97477",
+    "phone": "(555) 010-2040",
+    "email": "hello@example.org"
+  },
+  "mail_merge": {
+    "recipients": [
+      {
+        "first_name": "Jordan",
+        "last_name": "Ellis",
+        "organization": "Riverbend Civic Arts",
+        "address": "420 Market Street",
+        "city_state_zip": "Portland, OR 97204",
+        "email": "jordan@example.org"
+      },
+      {
+        "first_name": "Morgan",
+        "last_name": "Chen",
+        "organization": "Cedar Valley Library",
+        "address": "88 Oak Avenue",
+        "city_state_zip": "Eugene, OR 97401",
+        "email": "morgan@example.org"
+      },
+      {
+        "first_name": "Taylor",
+        "last_name": "Brooks",
+        "organization": "Hillside Print Guild",
+        "address": "15 Pine Terrace",
+        "city_state_zip": "Bend, OR 97701",
+        "email": "taylor@example.org"
+      }
+    ],
+    "preview": false,
+    "current_index": 0
+  },
+  "pages": [
+    {
+      "id": 2,
+      "name": "Page 1 (Front)",
+      "master_id": 1,
+      "background": {
+        "Solid": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "objects": [
+        {
+          "id": 10,
+          "name": "Masthead Banner",
+          "rect_pt": [
+            36.0,
+            36.0,
+            540.0,
+            82.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": "HeaderBanner",
+              "title": "NORTHWOOD CHRONICLE",
+              "body": "AUTUMN EDITION  •  DESIGN, NEIGHBORHOOD & EVENTS",
+              "accent": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "background": [
+                20,
+                82,
+                76,
+                255
+              ],
+              "text_color": [
+                255,
+                255,
+                255,
+                255
+              ]
+            }
+          }
+        },
+        {
+          "id": 11,
+          "name": "Lead Story Frame",
+          "rect_pt": [
+            36.0,
+            134.0,
+            344.0,
+            212.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "TextBox": {
+              "text": "Main Street Pavilion Opens This Weekend\n\nAfter fourteen months of timber framing and brickwork, the new civic pavilion opens its doors on Saturday morning. Local growers, printmakers, and acoustic ensembles will host workshops throughout the courtyard.\n\nDouble-click any text frame on the canvas to edit copy directly, adjust column guides, or drag frames onto the gray scratch area to compare alternate layouts.",
+              "font_family": "Sans",
+              "font_size": 11.5,
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "strikethrough": false,
+              "color": [
+                34,
+                37,
+                38,
+                255
+              ],
+              "align": "Left",
+              "line_spacing": 1.3,
+              "bulleted": false,
+              "margin_pt": 8.0,
+              "fill": [
+                255,
+                255,
+                255,
+                255
+              ],
+              "stroke": [
+                218,
+                224,
+                224,
+                255
+              ],
+              "stroke_width": 0.75,
+              "hyphenate": true,
+              "wrap": "Square",
+              "linked_next": 15,
+              "linked_prev": null
+            }
+          }
+        },
+        {
+          "id": 12,
+          "name": "Hero Illustration",
+          "rect_pt": [
+            394.0,
+            134.0,
+            182.0,
+            150.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": true,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Picture": {
+              "title": "Pavilion Courtyard",
+              "caption": "Morning light across the timber atrium",
+              "art": "ScenicMountain",
+              "tint": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "border_color": [
+                204,
+                212,
+                212,
+                255
+              ],
+              "border_width": 1.0,
+              "show_caption": true,
+              "image_png": [
+                137,
+                80,
+                78,
+                71,
+                13,
+                10,
+                26,
+                10,
+                0,
+                0,
+                0,
+                13,
+                73,
+                72,
+                68,
+                82,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                2,
+                8,
+                2,
+                0,
+                0,
+                0,
+                253,
+                212,
+                154,
+                115,
+                0,
+                0,
+                0,
+                22,
+                73,
+                68,
+                65,
+                84,
+                120,
+                156,
+                99,
+                188,
+                35,
+                39,
+                199,
+                192,
+                192,
+                192,
+                196,
+                192,
+                192,
+                192,
+                192,
+                192,
+                0,
+                0,
+                14,
+                8,
+                1,
+                28,
+                227,
+                193,
+                251,
+                66,
+                0,
+                0,
+                0,
+                0,
+                73,
+                69,
+                78,
+                68,
+                174,
+                66,
+                96,
+                130
+              ]
+            }
+          }
+        },
+        {
+          "id": 13,
+          "name": "Accent Sidebar",
+          "rect_pt": [
+            394.0,
+            298.0,
+            182.0,
+            226.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": "Sidebar",
+              "title": "IN THIS ISSUE",
+              "body": "• Civic Pavilion Schedule\n• Volunteer Garden Roster\n• Saturday Farmers Market\n• Print Studio Open House\n• Library Book Exchange",
+              "accent": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "background": [
+                234,
+                244,
+                242,
+                255
+              ],
+              "text_color": [
+                34,
+                37,
+                38,
+                255
+              ]
+            }
+          }
+        },
+        {
+          "id": 14,
+          "name": "Pull Quote",
+          "rect_pt": [
+            36.0,
+            360.0,
+            344.0,
+            92.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": "PullQuote",
+              "title": "ARCHITECT'S NOTE",
+              "body": "\"Good public spaces give neighbors a natural reason to linger, share skills, and build lasting traditions together.\"",
+              "accent": [
+                122,
+                196,
+                72,
+                255
+              ],
+              "background": [
+                252,
+                248,
+                240,
+                255
+              ],
+              "text_color": [
+                34,
+                37,
+                38,
+                255
+              ]
+            }
+          }
+        },
+        {
+          "id": 15,
+          "name": "Weekend Schedule Table",
+          "rect_pt": [
+            36.0,
+            466.0,
+            344.0,
+            134.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Table": {
+              "rows": 4,
+              "cols": 3,
+              "cells": [
+                [
+                  "Time",
+                  "Program",
+                  "Location"
+                ],
+                [
+                  "09:00 AM",
+                  "Ribbon Cutting & Coffee",
+                  "North Plaza"
+                ],
+                [
+                  "11:30 AM",
+                  "Letterpress Demo",
+                  "Studio B"
+                ],
+                [
+                  "02:00 PM",
+                  "Acoustic Quartet",
+                  "Main Hall"
+                ]
+              ],
+              "header_row": true,
+              "header_fill": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "stripe_fill": [
+                234,
+                244,
+                242,
+                255
+              ],
+              "border_color": [
+                194,
+                204,
+                204,
+                255
+              ],
+              "border_width": 0.75,
+              "font_size": 10.0
+            }
+          }
+        },
+        {
+          "id": 16,
+          "name": "Feature Badge",
+          "rect_pt": [
+            394.0,
+            538.0,
+            182.0,
+            62.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": "CouponBox",
+              "title": "FREE ADMISSION",
+              "body": "Bring this bulletin for a complimentary workshop pass.",
+              "accent": [
+                122,
+                196,
+                72,
+                255
+              ],
+              "background": [
+                255,
+                255,
+                255,
+                255
+              ],
+              "text_color": [
+                34,
+                37,
+                38,
+                255
+              ]
+            }
+          }
+        },
+        {
+          "id": 17,
+          "name": "Footer Divider Line",
+          "rect_pt": [
+            36.0,
+            620.0,
+            540.0,
+            6.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Shape": {
+              "shape_kind": "Line",
+              "fill": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "fill_end": null,
+              "stroke": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "stroke_width": 2.0,
+              "dashed": false,
+              "corner_radius": 0.0
+            }
+          }
+        },
+        {
+          "id": 18,
+          "name": "Footer Notes",
+          "rect_pt": [
+            36.0,
+            636.0,
+            540.0,
+            96.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "TextBox": {
+              "text": "Volunteer Sign-Ups & Community Directory\nNeed extra copies for your block association? Stop by the Civic Desk Tuesday through Saturday, 10 AM - 5 PM, or export a print-ready PDF directly from the File menu.",
+              "font_family": "Sans",
+              "font_size": 10.5,
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "strikethrough": false,
+              "color": [
+                120,
+                134,
+                134,
+                255
+              ],
+              "align": "Left",
+              "line_spacing": 1.25,
+              "bulleted": false,
+              "margin_pt": 4.0,
+              "fill": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "stroke": [
+                180,
+                184,
+                188,
+                255
+              ],
+              "stroke_width": 0.0,
+              "hyphenate": false,
+              "wrap": "Square",
+              "linked_next": null,
+              "linked_prev": 11
+            }
+          }
+        },
+        {
+          "id": 19,
+          "name": "Scratch Note (Off-Page)",
+          "rect_pt": [
+            642.0,
+            140.0,
+            150.0,
+            110.0
+          ],
+          "rotation_deg": -2.5,
+          "opacity": 1.0,
+          "shadow": true,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Shape": {
+              "shape_kind": "Callout",
+              "fill": [
+                255,
+                249,
+                196,
+                255
+              ],
+              "fill_end": null,
+              "stroke": [
+                212,
+                180,
+                68,
+                255
+              ],
+              "stroke_width": 1.25,
+              "dashed": false,
+              "corner_radius": 8.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Page 2 (Events)",
+      "master_id": 1,
+      "background": {
+        "Solid": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "objects": [
+        {
+          "id": 20,
+          "name": "Page 2 WordArt Header",
+          "rect_pt": [
+            36.0,
+            44.0,
+            540.0,
+            58.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": true,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "WordArt": {
+              "text": "EVENTS & CALENDAR",
+              "font_size": 28.0,
+              "fill": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "outline": [
+                20,
+                82,
+                76,
+                255
+              ],
+              "shadow_color": [
+                180,
+                204,
+                200,
+                255
+              ],
+              "wave": false
+            }
+          }
+        },
+        {
+          "id": 21,
+          "name": "Monthly Calendar",
+          "rect_pt": [
+            36.0,
+            118.0,
+            540.0,
+            270.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "BuildingBlock": {
+              "block_kind": {
+                "MonthlyCalendar": {
+                  "year": 2026,
+                  "month": 12
+                }
+              },
+              "title": "DECEMBER 2026",
+              "body": "Community Events",
+              "accent": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "background": [
+                255,
+                255,
+                255,
+                255
+              ],
+              "text_color": [
+                34,
+                37,
+                38,
+                255
+              ]
+            }
+          }
+        },
+        {
+          "id": 22,
+          "name": "Column Left Copy",
+          "rect_pt": [
+            36.0,
+            408.0,
+            260.0,
+            320.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "TextBox": {
+              "text": "Winter Craft & Print Fair\n\nLocal illustrators, bookbinders, and ceramicists gather every first Saturday in the Main Hall. Tables are open to first-time exhibitors with sliding-scale booth rates.\n\n• Morning setup begins at 8:00 AM\n• Youth art table from 10:00 AM - 1:00 PM\n• Hot cider served in the courtyard",
+              "font_family": "Sans",
+              "font_size": 11.0,
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "strikethrough": false,
+              "color": [
+                34,
+                37,
+                38,
+                255
+              ],
+              "align": "Left",
+              "line_spacing": 1.25,
+              "bulleted": false,
+              "margin_pt": 10.0,
+              "fill": [
+                234,
+                244,
+                242,
+                255
+              ],
+              "stroke": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "stroke_width": 0.75,
+              "hyphenate": false,
+              "wrap": "Square",
+              "linked_next": null,
+              "linked_prev": null
+            }
+          }
+        },
+        {
+          "id": 23,
+          "name": "Geometric Showcase",
+          "rect_pt": [
+            316.0,
+            408.0,
+            260.0,
+            320.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": true,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Picture": {
+              "title": "Studio Workshop Showcase",
+              "caption": "Screenprinting & letterpress sessions",
+              "art": "GeometricAbstract",
+              "tint": [
+                122,
+                196,
+                72,
+                255
+              ],
+              "border_color": [
+                204,
+                212,
+                212,
+                255
+              ],
+              "border_width": 1.0,
+              "show_caption": true,
+              "image_png": [
+                137,
+                80,
+                78,
+                71,
+                13,
+                10,
+                26,
+                10,
+                0,
+                0,
+                0,
+                13,
+                73,
+                72,
+                68,
+                82,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                2,
+                8,
+                2,
+                0,
+                0,
+                0,
+                253,
+                212,
+                154,
+                115,
+                0,
+                0,
+                0,
+                22,
+                73,
+                68,
+                65,
+                84,
+                120,
+                156,
+                99,
+                188,
+                35,
+                39,
+                199,
+                192,
+                192,
+                192,
+                196,
+                192,
+                192,
+                192,
+                192,
+                192,
+                0,
+                0,
+                14,
+                8,
+                1,
+                28,
+                227,
+                193,
+                251,
+                66,
+                0,
+                0,
+                0,
+                0,
+                73,
+                69,
+                78,
+                68,
+                174,
+                66,
+                96,
+                130
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Page 3 (Directory)",
+      "master_id": 1,
+      "background": {
+        "Solid": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "objects": [
+        {
+          "id": 30,
+          "name": "Directory Header",
+          "rect_pt": [
+            36.0,
+            44.0,
+            540.0,
+            60.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Shape": {
+              "shape_kind": "RoundedRect",
+              "fill": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "fill_end": [
+                20,
+                82,
+                76,
+                255
+              ],
+              "stroke": [
+                20,
+                82,
+                76,
+                255
+              ],
+              "stroke_width": 0.0,
+              "dashed": false,
+              "corner_radius": 10.0
+            }
+          }
+        },
+        {
+          "id": 31,
+          "name": "Directory Title",
+          "rect_pt": [
+            52.0,
+            56.0,
+            508.0,
+            36.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "TextBox": {
+              "text": "NEIGHBORHOOD DIRECTORY & RESOURCES",
+              "font_family": "Sans",
+              "font_size": 16.0,
+              "bold": true,
+              "italic": false,
+              "underline": false,
+              "strikethrough": false,
+              "color": [
+                255,
+                255,
+                255,
+                255
+              ],
+              "align": "Center",
+              "line_spacing": 1.25,
+              "bulleted": false,
+              "margin_pt": 6.0,
+              "fill": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "stroke": [
+                180,
+                184,
+                188,
+                255
+              ],
+              "stroke_width": 0.0,
+              "hyphenate": false,
+              "wrap": "Square",
+              "linked_next": null,
+              "linked_prev": null
+            }
+          }
+        },
+        {
+          "id": 32,
+          "name": "Directory Table",
+          "rect_pt": [
+            36.0,
+            124.0,
+            540.0,
+            240.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Table": {
+              "rows": 5,
+              "cols": 3,
+              "cells": [
+                [
+                  "Service",
+                  "Hours",
+                  "Contact"
+                ],
+                [
+                  "Community Print Lab",
+                  "Tue - Sat, 10 - 6",
+                  "ext. 204"
+                ],
+                [
+                  "Tool Lending Library",
+                  "Wed - Sun, 9 - 5",
+                  "ext. 118"
+                ],
+                [
+                  "Civic Garden Co-op",
+                  "Daily Dawn - Dusk",
+                  "ext. 312"
+                ],
+                [
+                  "Youth Media Studio",
+                  "Mon - Fri, 3 - 8",
+                  "ext. 405"
+                ]
+              ],
+              "header_row": true,
+              "header_fill": [
+                7,
+                117,
+                104,
+                255
+              ],
+              "stripe_fill": [
+                234,
+                244,
+                242,
+                255
+              ],
+              "border_color": [
+                192,
+                202,
+                202,
+                255
+              ],
+              "border_width": 0.75,
+              "font_size": 10.5
+            }
+          }
+        },
+        {
+          "id": 33,
+          "name": "Back Cover Star Badge",
+          "rect_pt": [
+            446.0,
+            400.0,
+            120.0,
+            120.0
+          ],
+          "rotation_deg": 8.0,
+          "opacity": 1.0,
+          "shadow": true,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Shape": {
+              "shape_kind": "Star5",
+              "fill": [
+                122,
+                196,
+                72,
+                255
+              ],
+              "fill_end": null,
+              "stroke": [
+                20,
+                82,
+                76,
+                255
+              ],
+              "stroke_width": 1.5,
+              "dashed": false,
+              "corner_radius": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "masters": [
+    {
+      "id": 1,
+      "name": "Master A",
+      "header_text": "NORTHWOOD COMMUNITY QUARTERLY",
+      "footer_text": "Community Bulletin • Issue 14",
+      "show_page_number": true,
+      "accent": [
+        7,
+        117,
+        104,
+        255
+      ],
+      "objects": []
+    }
+  ],
+  "active_page": 0,
+  "two_page_spread": false,
+  "editing_master": false,
+  "next_id": 100
+}

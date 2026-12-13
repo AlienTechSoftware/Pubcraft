@@ -60,22 +60,30 @@ jobs:
           key: release-${{ matrix.platform }}
           save-if: false
       - name: Build release binary
-        run: cargo build --release --locked
+        run: cargo build --release --locked -p pubcraft -p pubcraft-cli
+      - name: The programs start
+        shell: bash
+        run: |
+          target/release/pubcraft-cli --version
+          target/release/pubcraft-cli new newsletter check.pubx
+          target/release/pubcraft-cli export check.pubx check.pdf
       - name: Package Unix archive
         if: matrix.os != 'windows'
         shell: bash
         run: |
           mkdir -p dist
-          cp "${{ matrix.bin }}" dist/
-          cp README.md dist/
+          cp "${{ matrix.bin }}" target/release/pubcraft-cli dist/
+          cp README.md ATTRIBUTION.md dist/
+          cp -r licenses dist/
           tar -czf "${{ matrix.archive }}" -C dist .
       - name: Package Windows archive
         if: matrix.os == 'windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "${{ matrix.bin }}" dist\
-          Copy-Item README.md dist\
+          Copy-Item "${{ matrix.bin }}", target\release\pubcraft-cli.exe dist\
+          Copy-Item README.md, ATTRIBUTION.md dist\
+          Copy-Item licenses dist\ -Recurse
           Compress-Archive -Path dist\* -DestinationPath "${{ matrix.archive }}" -Force
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -109,8 +117,14 @@ jobs:
           cat SHA256SUMS.txt
       - name: Create draft release
         run: |
-          version="$(awk '/^\[/ { p = ($0 == "[package]"); next } p && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
+          set -euo pipefail
+          version="$(awk '/^\[/ { p = ($0 == "[workspace.package]"); next } p && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
+          [[ -n "$version" ]] || { echo "::error::No version in Cargo.toml"; exit 1; }
           tag="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$tag" != "v$version"* ]]; then
+            echo "::error::Tag $tag does not match version $version in Cargo.toml"
+            exit 1
+          fi
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
             tag="v${version}-dev.${GITHUB_SHA::7}"
           fi

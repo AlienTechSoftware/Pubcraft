@@ -1,0 +1,14 @@
+name: Missing feature
+description: Something Publisher does that Pubcraft does not, or another idea.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is missing
+      description: How Publisher does it, if it does. Please look in docs/feature-parity.md first.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What you would make with it

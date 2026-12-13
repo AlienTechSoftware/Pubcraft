@@ -1,0 +1,1162 @@
+//! The commands. Each checks what it was given before it changes anything.
+
+use std::path::Path;
+
+use pubcraft_core::checker::{IssueSeverity, run_design_checker};
+use pubcraft_core::export::{self, ImageKind};
+use pubcraft_core::gallery::{self, PARTS};
+use pubcraft_core::import;
+use pubcraft_core::merge::FilterRule;
+use pubcraft_core::model::*;
+use pubcraft_core::ops::{AlignOp, AlignTo, FONT_SCHEMES, FindOptions, Order, TableFormat, built_in_styles, text_for_typing, text_of};
+use pubcraft_core::pdf::{self, PdfOptions};
+use pubcraft_core::render::{RenderOptions, Renderer};
+use pubcraft_core::session::Session;
+use pubcraft_core::{sheets, store};
+use serde_json::{Value, json};
+
+use crate::describe::{hex, object_json, outline, text};
+use crate::{Args, Command, Effect, Kind, Param};
+
+type Done = Result<Value, String>;
+
+const fn need(name: &'static str, kind: Kind, about: &'static str) -> Param {
+    Param { name, kind, required: true, about }
+}
+
+const fn opt(name: &'static str, kind: Kind, about: &'static str) -> Param {
+    Param { name, kind, required: false, about }
+}
+
+use Effect::{Changes, Reads, Replaces, Writes};
+use Kind::{Color, Flag, Length, Number, Text};
+
+const ID: Param = need("id", Number, "the object's id, from `publication.outline`");
+const IDS: Param = need("ids", Text, "ids of objects on one page, with commas between");
+const PAGE: Param = opt("page", Number, "the page; the open one when left out");
+const PATH: Param = need("path", Text, "the file");
+const OVERWRITE: Param = opt("overwrite", Flag, "replace a file that is already there");
+const X: Param = opt("x", Length, "left edge; in the middle of the page when left out");
+const Y: Param = opt("y", Length, "top edge");
+const WIDTH: Param = opt("width", Length, "width");
+const HEIGHT: Param = opt("height", Length, "height");
+
+macro_rules! commands {
+    ($($id:literal $effect:ident $about:literal [$($p:expr),* $(,)?] $run:expr;)*) => {
+        /// Every command there is, by what it is about.
+        pub const COMMANDS: &[Command] = &[$(Command { id: $id, about: $about, params: &[$($p),*], effect: $effect, run: $run }),*];
+    };
+}
+
+commands! {
+    "publication.new" Replaces "Start a publication from a template" [
+        opt("template", Text, "one of `list.templates`; a blank page when left out"),
+        opt("discard", Flag, "give up unsaved changes to the open one"),
+    ] new;
+    "publication.open" Replaces "Open a .pubx file" [PATH, opt("discard", Flag, "give up unsaved changes to the open one")] open;
+    "publication.save" Writes "Save the publication, to another file if one is named" [
+        opt("path", Text, "where to; the file it was opened from when left out"), OVERWRITE,
+    ] save;
+    "publication.info" Reads "Title, page size, colours, fonts and how much is in it" [] |s, _| Ok(info(&s.doc));
+    "publication.outline" Reads "Every page and the objects on it, with their ids, places and text" [] |s, _| Ok(outline(&s.doc));
+    "publication.check" Reads "What the Design Checker finds" [] |s, _| Ok(findings(&s.doc));
+    "publication.fix" Changes "Put right what the Design Checker can put right by itself, except by deleting" [] fix;
+    "publication.text" Reads "All text, page after page" [] |s, _| Ok(export::plain_text(&s.doc).into());
+    "publication.export" Writes "Write it in another format, chosen by the file's ending: pdf, png, jpg, tif, bmp, gif, html, docx, rtf, txt, zip (Pack and Go) or pubx (a copy)" [
+        PATH,
+        OVERWRITE,
+        opt("pages", Text, "such as 1-3,5; all of them when left out. For pdf and pictures"),
+        opt("dpi", Number, "resolution of pictures; 150 when left out"),
+        opt("transparent", Flag, "png without the white paper"),
+        opt("merge", Flag, "pdf with a copy of the pages for every included recipient"),
+        opt("layout", Text, "pdf sheets: page, booklet, copies, multiple or tiled"),
+        opt("paper", Text, "paper for the sheets, such as Letter or A4"),
+        opt("crop_marks", Flag, "pdf with crop marks"),
+        opt("bleed", Length, "pdf with objects running this far past the edge"),
+        opt("grayscale", Flag, "pdf in shades of grey"),
+    ] export_file;
+    "publication.properties" Changes "Set what the file says about itself" [
+        opt("author", Text, "who made it"),
+        opt("subject", Text, "what it is about"),
+        opt("keywords", Text, "with commas between"),
+        opt("language", Text, "for spelling and hyphenation, such as en-US"),
+    ] properties;
+    "publication.undo" Changes "Take back the last change" [] |s, _| step(s.undo_label().map(str::to_owned), s.undo());
+    "publication.redo" Changes "Do again what was taken back" [] |s, _| step(s.redo_label().map(str::to_owned), s.redo());
+
+    "page.show" Reads "Go to a page" [need("page", Number, "the page")] |s, a| { page(s, a)?; done() };
+    "page.picture" Reads "A picture of a page as it will print, as base64 PNG" [
+        PAGE, opt("dpi", Number, "resolution; 72 when left out, at most 300"),
+    ] picture_of_page;
+    "page.add" Changes "Add an empty page after another" [PAGE, opt("name", Text, "its name")] page_add;
+    "page.duplicate" Changes "Copy a page after itself" [PAGE] |s, a| {
+        let at = page(s, a)?;
+        s.change("Duplicate Page", |m| m.doc.copy_page(at));
+        Ok(json!({ "page": s.doc.active_page + 1 }))
+    };
+    "page.move" Changes "Move a page" [need("page", Number, "the page"), need("to", Number, "where it goes")] page_move;
+    "page.delete" Changes "Delete a page" [need("page", Number, "the page")] page_delete;
+    "page.rename" Changes "Name a page" [PAGE, need("name", Text, "its name")] |s, a| {
+        let (at, name) = (page(s, a)?, a.text("name")?.to_owned());
+        s.change("Rename Page", |m| m.doc.pages[at].name = name);
+        done()
+    };
+    "page.background" Changes "Colour a page's background" [
+        PAGE, need("color", Color, "the colour"), opt("to", Color, "a second colour to fade into, from top to bottom"),
+    ] background;
+    "page.setup" Changes "Change the size, direction and margins of all pages" [
+        opt("size", Text, "one of `list.sizes`"),
+        opt("width", Length, "a width of your own, with `height`"),
+        opt("height", Length, "a height of your own, with `width`"),
+        opt("landscape", Flag, "wider than tall"),
+        opt("scale", Flag, "shrink or grow the objects with the page"),
+        opt("margins", Length, "all four margins"),
+    ] page_setup;
+    "page.master" Changes "Work on the master page behind the open page, or go back to the page" [need("on", Flag, "true for the master page")] master;
+
+    "object.get" Reads "One object, with all of its text" [ID] |s, a| Ok(object_json(object(s, a)?, true));
+    "object.set" Changes "Move, resize, turn or restyle an object; what is left out stays" [
+        ID,
+        opt("name", Text, "its name"),
+        opt("x", Length, "left edge"),
+        opt("y", Length, "top edge"),
+        WIDTH,
+        HEIGHT,
+        opt("rotation", Number, "degrees, clockwise"),
+        opt("opacity", Number, "from 0 to 1"),
+        opt("visible", Flag, "shown and printed"),
+        opt("locked", Flag, "kept from being moved in the window"),
+        opt("alt_text", Text, "what it shows, for people who cannot see it"),
+        opt("link", Text, "a web address, or #bookmark; empty for none"),
+        opt("fill", Color, "fill colour"),
+        opt("line", Color, "outline colour"),
+        opt("line_width", Length, "outline width"),
+        opt("wrap", Text, "how text runs around it: none, square, tight or top-and-bottom"),
+    ] object_set;
+    "object.delete" Changes "Delete objects" [IDS] |s, a| {
+        let ids = ids(s, a)?;
+        s.change("Delete", |m| m.doc.delete_objects(&ids));
+        s.select(Vec::new());
+        done()
+    };
+    "object.duplicate" Changes "Copy objects beside themselves" [IDS] |s, a| {
+        let ids = ids(s, a)?;
+        let new = s.change("Duplicate", |m| m.doc.duplicate(&ids));
+        Ok(json!({ "ids": new }))
+    };
+    "object.order" Changes "Put objects in front of others or behind them" [IDS, need("to", Text, "front, back, forward or backward")] order;
+    "object.align" Changes "Line objects up or space them evenly" [
+        IDS,
+        need("how", Text, "left, center, right, top, middle, bottom, across or down"),
+        opt("to", Text, "selection, margins or page; selection when left out"),
+    ] align;
+    "object.group" Changes "Group objects, so that they move together" [IDS] |s, a| {
+        let ids = ids(s, a)?;
+        if s.change("Group", |m| m.doc.group(&ids)) { done() } else { Err("a group needs two objects or more".to_owned()) }
+    };
+    "object.ungroup" Changes "Take a group apart" [IDS] |s, a| {
+        let ids = ids(s, a)?;
+        Ok(json!({ "ids": s.change("Ungroup", |m| m.doc.ungroup(&ids)) }))
+    };
+
+    "insert.text_box" Changes "Add a text box" [
+        PAGE, X, Y, WIDTH, HEIGHT,
+        need("text", Text, "what it says; a line break starts a paragraph"),
+        opt("font", Text, "font; the scheme's when left out"),
+        opt("size", Number, "font size in points"),
+        opt("color", Color, "text colour"),
+        opt("fill", Color, "fill colour"),
+    ] |s, a| {
+        let mut o = s.doc.new_text_box([0.0, 0.0, 216.0, 72.0]);
+        let (size, color, fill) = (a.number("size")?, a.color("color", &s.doc.palette())?, a.color("fill", &s.doc.palette())?);
+        if let Some(t) = text_for_typing(&mut o) {
+            a.text("text")?.clone_into(&mut t.text);
+            t.font_family = a.get("font").map_or_else(|| t.font_family.clone(), str::to_owned);
+            t.font_size = size.unwrap_or(t.font_size).clamp(1.0, 2000.0);
+            t.color = color.unwrap_or(t.color);
+            t.fill = fill.unwrap_or(t.fill);
+        }
+        put(s, a, "Text Box", vec![o])
+    };
+    "insert.text_file" Changes "Add a text box with what a Word, RTF or text file says" [PAGE, X, Y, WIDTH, HEIGHT, PATH] |s, a| {
+        let story = import::read_capped(Path::new(a.text("path")?)).and_then(|b| import::story_from_bytes(&b))?;
+        let [w, h] = s.doc.page_dims_pt();
+        let m = s.doc.margins;
+        let mut o = s.doc.new_text_box([m.left, m.top, (w - m.left - m.right).max(36.0), (h - m.top - m.bottom).max(36.0)]);
+        if let Some(t) = text_for_typing(&mut o) {
+            story.fill(t);
+        }
+        put(s, a, "Insert Text File", vec![o])
+    };
+    "insert.shape" Changes "Add an AutoShape" [
+        PAGE, X, Y, WIDTH, HEIGHT,
+        need("shape", Text, "one of `list.shapes`"),
+        opt("fill", Color, "fill colour"),
+        opt("line", Color, "outline colour"),
+        opt("text", Text, "text in it"),
+    ] insert_shape;
+    "insert.picture" Changes "Add a picture from a file: PNG, JPEG, GIF, BMP, TIFF or WebP" [
+        PAGE, X, Y, WIDTH, HEIGHT, PATH, opt("alt_text", Text, "what it shows, for people who cannot see it"),
+    ] insert_picture;
+    "insert.table" Changes "Add a table" [
+        PAGE, X, Y, WIDTH, HEIGHT,
+        opt("rows", Number, "rows; as many as the cells need when left out"),
+        opt("columns", Number, "columns"),
+        opt("cells", Text, "the cells: a tab between columns, a line break between rows"),
+        opt("design", Text, "banded, header, grid, lines, contrast, first-column, plain or none"),
+    ] insert_table;
+    "insert.word_art" Changes "Add WordArt" [PAGE, X, Y, WIDTH, HEIGHT, need("text", Text, "the words"), opt("style", Number, "from 1 to 12")] |s, a| {
+        let style = a.whole("style")?.unwrap_or(1).clamp(1, 12) - 1;
+        let o = s.doc.new_word_art(a.text("text")?, style);
+        put(s, a, "WordArt", vec![o])
+    };
+    "insert.qr_code" Changes "Add a QR code" [PAGE, X, Y, WIDTH, HEIGHT, need("text", Text, "the address or text it holds")] |s, a| {
+        let o = s.doc.new_qr_code(a.text("text")?)?;
+        put(s, a, "QR Code", vec![o])
+    };
+    "insert.part" Changes "Add a page part: a heading, sidebar, calendar, advertisement or border" [
+        PAGE, X, Y, WIDTH, HEIGHT, need("part", Text, "one of `list.parts`"),
+    ] |s, a| {
+        let want = a.text("part")?;
+        let full = |p: &gallery::Part| format!("{}/{}", p.category.label(), p.name);
+        let part = PARTS.iter().find(|p| same(&full(p), want)).or_else(|| PARTS.iter().find(|p| same(p.name, want)));
+        let part = part.ok_or_else(|| format!("there is no part called {want}; see list.parts"))?;
+        let objects = part.build(&s.doc);
+        put(s, a, part.name, objects)
+    };
+
+    "text.get" Reads "What an object says" [ID] |s, a| {
+        let head = s.doc.story_head(id(s, a)?);
+        Ok(s.doc.find_object(head).map(text).unwrap_or_default().into())
+    };
+    "text.set" Changes "Replace what a text box, shape or WordArt says, keeping its look" [ID, need("text", Text, "the new text")] text_set;
+    "text.append" Changes "Add to the end of a text box's story" [ID, need("text", Text, "the text to add")] text_append;
+    "text.format" Changes "Format text; what is left out stays" [
+        ID,
+        opt("match", Text, "format only these words, wherever the object has them"),
+        opt("font", Text, "font"),
+        opt("size", Number, "points"),
+        opt("color", Color, "colour"),
+        opt("highlight", Color, "colour behind the text"),
+        opt("bold", Flag, "bold"),
+        opt("italic", Flag, "italic"),
+        opt("underline", Flag, "underlined"),
+        opt("strike", Flag, "struck through"),
+        opt("link", Text, "a web address the words lead to"),
+        opt("align", Text, "left, center, right or justify"),
+        opt("line_spacing", Number, "1 for single"),
+        opt("space_before", Length, "space above each paragraph"),
+        opt("space_after", Length, "space below each paragraph"),
+    ] text_format;
+    "text.style" Changes "Give a text box one of the publication's styles" [ID, need("style", Text, "one of `list.styles`")] |s, a| {
+        let (id, want) = (id(s, a)?, a.text("style")?);
+        let mut all = s.doc.settings.styles.clone();
+        all.extend(built_in_styles(&s.doc));
+        let style = all.into_iter().find(|n| same(&n.name, want)).ok_or_else(|| format!("there is no style called {want}; see list.styles"))?;
+        s.reveal(id);
+        s.apply_style(&style);
+        done()
+    };
+    "text.find" Reads "Every place some text is" [
+        need("text", Text, "what to find"), opt("match_case", Flag, "tell capitals apart"), opt("whole_word", Flag, "whole words only"),
+    ] |s, a| {
+        let found = s.doc.find_text(a.text("text")?, &find_options(a)?);
+        Ok(found.iter().map(|f| json!({ "id": f.object, "page": f.page.map(|p| p + 1) })).collect())
+    };
+    "text.replace" Changes "Replace text everywhere" [
+        need("text", Text, "what to find"),
+        need("with", Text, "what to put there"),
+        opt("match_case", Flag, "tell capitals apart"),
+        opt("whole_word", Flag, "whole words only"),
+    ] |s, a| {
+        let (find, with, opts) = (a.text("text")?.to_owned(), a.text("with")?.to_owned(), find_options(a)?);
+        Ok(json!({ "replaced": s.change("Replace All", |m| m.doc.replace_all(&find, &with, &opts)) }))
+    };
+    "text.link" Changes "Let a text box's story run on in another, empty one" [ID, need("to", Number, "id of the empty text box")] |s, a| {
+        let from = id(s, a)?;
+        let to = a.whole("to")?.unwrap_or(0) as u64;
+        s.change("Link Text Boxes", |m| m.doc.link_boxes(from, to))?;
+        done()
+    };
+
+    "table.get" Reads "The cells of a table, row by row" [ID] |s, a| match &object(s, a)?.kind {
+        PubObjectKind::Table(t) => Ok(json!(t.cells)),
+        _ => Err("that object is not a table".to_owned()),
+    };
+    "table.set" Changes "Write into a table, growing it if the cells need it" [
+        ID,
+        opt("row", Number, "the first row; 1 when left out"),
+        opt("column", Number, "the first column; 1 when left out"),
+        need("cells", Text, "a tab between columns, a line break between rows"),
+    ] |s, a| {
+        let (r, c) = (a.whole("row")?.unwrap_or(1).max(1) - 1, a.whole("column")?.unwrap_or(1).max(1) - 1);
+        let cells = a.text("cells")?.to_owned();
+        table(s, a, "Type in Table", |t, _| {
+            if r >= t.rows || c >= t.cols {
+                return Err(format!("the table has {} rows and {} columns", t.rows, t.cols));
+            }
+            t.paste_cells(r, c, &cells);
+            Ok(())
+        })
+    };
+    "table.insert" Changes "Insert rows or columns" [
+        ID, opt("rows", Number, "how many rows"), opt("columns", Number, "how many columns"), opt("at", Number, "before which; at the end when left out"),
+    ] |s, a| {
+        let (rows, cols, at) = (a.whole("rows")?.unwrap_or(0).min(200), a.whole("columns")?.unwrap_or(0).min(64), a.whole("at")?);
+        table(s, a, "Insert in Table", |t, _| {
+            let (r, c) = (at.map_or(t.rows, |n| n.max(1) - 1).min(t.rows), at.map_or(t.cols, |n| n.max(1) - 1).min(t.cols));
+            (0..rows).for_each(|_| t.insert_row(r));
+            (0..cols).for_each(|_| t.insert_col(c));
+            Ok(())
+        })
+    };
+    "table.delete" Changes "Delete a row or a column" [ID, opt("row", Number, "which row"), opt("column", Number, "which column")] |s, a| {
+        let (row, col) = (a.whole("row")?, a.whole("column")?);
+        table(s, a, "Delete from Table", |t, _| {
+            if row.is_some_and(|r| r == 0 || r > t.rows || t.rows < 2) || col.is_some_and(|c| c == 0 || c > t.cols || t.cols < 2) {
+                return Err(format!("the table has {} rows and {} columns, and keeps at least one of each", t.rows, t.cols));
+            }
+            if let Some(r) = row {
+                t.delete_row(r - 1);
+            }
+            if let Some(c) = col {
+                t.delete_col(c - 1);
+            }
+            Ok(())
+        })
+    };
+    "table.design" Changes "Give a table one of the ready-made designs" [
+        ID, need("design", Text, "banded, header, grid, lines, contrast, first-column, plain or none"),
+    ] |s, a| {
+        let f = design(a.text("design")?)?;
+        table(s, a, "Table Design", |t, p| { f.apply(t, p); Ok(()) })
+    };
+
+    "design.colors" Changes "Change the colour scheme" [need("scheme", Text, "one of `list.colors`")] |s, a| {
+        let want = a.text("scheme")?;
+        let c = ColorSchemeId::ALL.into_iter().find(|c| same(c.name(), want)).ok_or_else(|| format!("there is no scheme called {want}; see list.colors"))?;
+        s.change("Colour Scheme", |m| m.doc.set_color_scheme(c));
+        done()
+    };
+    "design.fonts" Changes "Change the font scheme" [need("scheme", Text, "one of `list.fonts`")] |s, a| {
+        let want = a.text("scheme")?;
+        let f = FONT_SCHEMES.iter().find(|f| same(f.0, want)).ok_or_else(|| format!("there is no scheme called {want}; see list.fonts"))?;
+        s.change("Font Scheme", |m| m.doc.set_font_scheme(f.1));
+        done()
+    };
+    "design.template" Changes "Pour the publication into another template" [need("template", Text, "one of `list.templates`")] |s, a| {
+        let t = template(a.text("template")?)?;
+        s.change("Change Template", |m| m.doc.change_template(t));
+        done()
+    };
+    "design.business" Changes "Set the business information that <<My Name>> and its like stand for" [
+        opt("organization", Text, "<<My Organization>>"),
+        opt("name", Text, "<<My Name>>"),
+        opt("job_title", Text, "<<My Job Title>>"),
+        opt("tagline", Text, "<<My Tagline>>"),
+        opt("address", Text, "<<My Address>>"),
+        opt("phone", Text, "<<My Phone>>"),
+        opt("email", Text, "<<My Email>>"),
+    ] business;
+
+    "merge.load" Changes "Read the recipients from a CSV, text or Excel file; its first row names the fields" [PATH] |s, a| {
+        let path = Path::new(a.text("path")?);
+        let records = import::read_capped(path).and_then(|b| import::records_from_bytes(&b))?;
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        s.change("Use List", |m| m.doc.mail_merge.load(records, name))?;
+        Ok(recipients(&s.doc))
+    };
+    "merge.info" Reads "The recipients' fields and how many are included" [] |s, _| Ok(recipients(&s.doc));
+    "merge.filter" Changes "Include only the recipients that pass" [
+        need("field", Text, "the field"),
+        need("rule", Text, "is, is-not, contains, over, under, blank or not-blank"),
+        opt("value", Text, "what to compare with"),
+    ] filter;
+    "merge.sort" Changes "Sort the recipients" [need("field", Text, "the field"), opt("descending", Flag, "last first")] |s, a| {
+        let (c, down) = (field(s, a)?, a.flag("descending")?.unwrap_or(false));
+        s.change("Sort Recipients", |m| m.doc.mail_merge.sort_by(c, down));
+        done()
+    };
+    "merge.all" Changes "Include every recipient again, or every one but repeats" [opt("no_repeats", Flag, "leave out repeats")] |s, a| {
+        let once = a.flag("no_repeats")?.unwrap_or(false);
+        s.change("Include Recipients", |m| {
+            m.doc.mail_merge.rows.iter_mut().for_each(|r| r.include = true);
+            if once {
+                m.doc.mail_merge.exclude_duplicates();
+            }
+        });
+        Ok(recipients(&s.doc))
+    };
+    "merge.preview" Changes "Show one recipient's values in place of the fields, or the fields again" [opt("record", Number, "which recipient; none when left out")] |s, a| {
+        let (n, count) = (a.whole("record")?, s.doc.mail_merge.rows.len());
+        if n.is_some_and(|n| n == 0 || n > count) {
+            return Err(format!("there are {count} recipients"));
+        }
+        s.doc.mail_merge.preview = n.is_some();
+        s.doc.mail_merge.current_index = n.map_or(0, |n| n - 1);
+        s.revision += 1;
+        done()
+    };
+    "merge.finish" Changes "Turn the publication into one with the pages filled in for every included recipient" [] |s, _| {
+        if s.doc.mail_merge.included().is_empty() {
+            return Err("no recipients are included".to_owned());
+        }
+        s.change("Merge", |m| m.doc = m.doc.merged());
+        Ok(json!({ "pages": s.doc.pages.len() }))
+    };
+    "merge.catalog" Changes "Repeat some objects for every included recipient, several to a page, on new pages" [
+        IDS, opt("columns", Number, "how many side by side; 2 when left out"), opt("rows", Number, "how many one above the other; 4 when left out"),
+    ] |s, a| {
+        let (list, c, r) = (ids(s, a)?, a.whole("columns")?.unwrap_or(2), a.whole("rows")?.unwrap_or(4));
+        Ok(json!({ "pages_added": s.change("Catalog Merge", |m| m.doc.catalog_merge(&list, c, r))? }))
+    };
+
+    "list.templates" Reads "The templates" [] |_, _| Ok(TemplateKind::ALL.iter().map(|k| json!({ "name": template_name(*k), "about": k.label() })).collect());
+    "list.sizes" Reads "The page sizes, in points" [] |_, _| Ok(sizes().into_iter().map(|(n, [w, h])| json!({ "name": n, "width": w, "height": h })).collect());
+    "list.colors" Reads "The colour schemes" [] |_, _| Ok(ColorSchemeId::ALL.iter().map(|c| c.name()).collect());
+    "list.fonts" Reads "The font schemes: heading and body font" [] |_, _| Ok(FONT_SCHEMES.iter().map(|(n, f)| json!({ "name": n, "fonts": f })).collect());
+    "list.styles" Reads "The text styles" [] |s, _| {
+        Ok(s.doc.settings.styles.iter().cloned().chain(built_in_styles(&s.doc)).map(|n| n.name).collect())
+    };
+    "list.shapes" Reads "The AutoShapes" [] |_, _| Ok(gallery::SHAPES.iter().map(|i| json!({ "name": i.name, "about": i.label })).collect());
+    "list.parts" Reads "The page parts" [] |_, _| Ok(PARTS.iter().map(|p| format!("{}/{}", p.category.label(), p.name)).collect());
+}
+
+fn done() -> Done {
+    Ok(Value::Null)
+}
+
+/// Names match however they are spelt: `Tri-Fold Brochure`, `trifold_brochure`.
+fn same(a: &str, b: &str) -> bool {
+    let key = |s: &str| s.chars().filter(|c| c.is_alphanumeric() || matches!(c, '/' | '#')).flat_map(char::to_lowercase).collect::<String>();
+    key(a) == key(b)
+}
+
+fn step(label: Option<String>, did: bool) -> Done {
+    if did { Ok(json!({ "did": label })) } else { Err("there is nothing to do".to_owned()) }
+}
+
+/// The zero-based page the parameters name, which becomes the open one.
+fn page(s: &mut Session, a: &Args) -> Result<usize, String> {
+    if let Some(n) = a.whole("page")? {
+        let count = s.doc.pages.len();
+        if n == 0 || n > count {
+            return Err(format!("there is no page {n}; the publication has {count}"));
+        }
+        s.doc.editing_master = false;
+        s.go_to_page(n - 1);
+    }
+    Ok(s.doc.active_page)
+}
+
+fn id(s: &Session, a: &Args) -> Result<u64, String> {
+    object(s, a).map(|o| o.id)
+}
+
+fn object<'s>(s: &'s Session, a: &Args) -> Result<&'s PubObject, String> {
+    let n = a.whole("id")?.ok_or("id is missing")? as u64;
+    s.doc.find_object(n).ok_or_else(|| format!("there is no object {n}; see publication.outline"))
+}
+
+/// The objects named, after going to the page they are on.
+fn ids(s: &mut Session, a: &Args) -> Result<Vec<u64>, String> {
+    let mut out = Vec::new();
+    for w in a.text("ids")?.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+        let n: u64 = w.parse().map_err(|_| format!("\u{201c}{w}\u{201d} is not an id"))?;
+        s.doc.find_object(n).ok_or_else(|| format!("there is no object {n}; see publication.outline"))?;
+        out.push(n);
+    }
+    let first = *out.first().ok_or("name at least one object")?;
+    s.reveal(first);
+    if let Some(n) = out.iter().find(|n| !s.doc.objects().iter().any(|o| o.id == **n)) {
+        return Err(format!("object {n} is on another page than {first}"));
+    }
+    s.select(out.clone());
+    Ok(out)
+}
+
+fn rect_args(a: &Args) -> Result<[Option<f32>; 4], String> {
+    let r = [a.length("x")?, a.length("y")?, a.length("width")?, a.length("height")?];
+    if r[2].is_some_and(|w| w <= 0.0) || r[3].is_some_and(|h| h <= 0.0) {
+        return Err("width and height must be above 0".to_owned());
+    }
+    Ok(r)
+}
+
+/// Add new objects where the parameters say, and answer with their ids.
+fn put(s: &mut Session, a: &Args, label: &str, objects: Vec<PubObject>) -> Done {
+    let [x, y, w, h] = rect_args(a)?;
+    page(s, a)?;
+    let new = s.change(label, |m| {
+        let new = m.doc.insert_centered(objects, None);
+        if let Some(was) = m.doc.bounds_of(&new) {
+            // A width alone keeps the proportions of a picture; a text box only gets wider.
+            let keep = new.len() == 1 && m.doc.find_object(new[0]).is_some_and(|o| matches!(o.kind, PubObjectKind::Picture(_)));
+            let (nw, nh) = match (w, h) {
+                (Some(w), None) if keep => (w, was[3] * w / was[2].max(0.01)),
+                (None, Some(h)) if keep => (was[2] * h / was[3].max(0.01), h),
+                _ => (w.unwrap_or(was[2]), h.unwrap_or(was[3])),
+            };
+            let to = [x.unwrap_or(was[0] + (was[2] - nw) / 2.0), y.unwrap_or(was[1] + (was[3] - nh) / 2.0), nw, nh];
+            m.doc.scale_objects(&new, was, to);
+        }
+        new
+    });
+    s.select(new.clone());
+    Ok(if let [one] = new[..] { json!({ "id": one }) } else { json!({ "ids": new }) })
+}
+
+fn find_options(a: &Args) -> Result<FindOptions, String> {
+    if a.text("text")?.is_empty() {
+        return Err("text must not be empty".to_owned());
+    }
+    Ok(FindOptions { match_case: a.flag("match_case")?.unwrap_or(false), whole_word: a.flag("whole_word")?.unwrap_or(false) })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Publications
+// ---------------------------------------------------------------------------------------------
+
+/// `TriFoldBrochure` as `tri-fold-brochure`.
+fn template_name(k: TemplateKind) -> String {
+    let mut out = String::new();
+    for c in format!("{k:?}").chars() {
+        if c.is_uppercase() && !out.is_empty() && !out.ends_with(|p: char| p.is_ascii_digit()) {
+            out.push('-');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
+}
+
+fn template(name: &str) -> Result<TemplateKind, String> {
+    let is = |k: &TemplateKind| same(&template_name(*k), name) || same(k.label(), name);
+    TemplateKind::ALL.into_iter().find(is).ok_or_else(|| format!("there is no template called {name}; see list.templates"))
+}
+
+fn may_replace(s: &Session, a: &Args) -> Result<(), String> {
+    if s.doc.dirty && !a.flag("discard")?.unwrap_or(false) {
+        return Err("the open publication has unsaved changes; save it first, or pass discard=true".to_owned());
+    }
+    Ok(())
+}
+
+fn new(s: &mut Session, a: &Args) -> Done {
+    may_replace(s, a)?;
+    let kind = a.get("template").map_or(Ok(TemplateKind::BlankLetter), template)?;
+    s.replace(Publication::from_template(kind));
+    Ok(info(&s.doc))
+}
+
+fn open(s: &mut Session, a: &Args) -> Done {
+    may_replace(s, a)?;
+    let doc = store::open(Path::new(a.text("path")?))?;
+    s.replace(doc);
+    Ok(info(&s.doc))
+}
+
+/// Refuse to write over a file nobody said may go.
+fn free(path: &Path, a: &Args) -> Result<(), String> {
+    if path.exists() && !a.flag("overwrite")?.unwrap_or(false) {
+        return Err(format!("{} is already there; pass overwrite=true to replace it", path.display()));
+    }
+    Ok(())
+}
+
+fn save(s: &mut Session, a: &Args) -> Done {
+    let own = s.doc.file_path.clone();
+    let path = a.get("path").map(str::to_owned).or_else(|| own.clone()).ok_or("the publication has no file yet; pass path")?;
+    if own.as_deref() != Some(path.as_str()) {
+        free(Path::new(&path), a)?;
+    }
+    store::save(&mut s.doc, Path::new(&path))?;
+    s.revision += 1;
+    Ok(json!({ "file": path }))
+}
+
+fn info(doc: &Publication) -> Value {
+    let [w, h] = doc.page_dims_pt();
+    let p = doc.palette();
+    json!({
+        "title": doc.title,
+        "file": doc.file_path,
+        "unsaved": doc.dirty,
+        "pages": doc.pages.len(),
+        "page_size": doc.page_size.label(),
+        "width": w,
+        "height": h,
+        "objects": doc.pages.iter().map(|p| p.objects.len()).sum::<usize>(),
+        "words": doc.word_count(),
+        "colors": { "scheme": doc.color_scheme.name(), "primary": hex(p.primary), "secondary": hex(p.secondary),
+            "accent1": hex(p.accent1), "accent2": hex(p.accent2), "accent3": hex(p.accent3), "text": hex(p.text_dark), "muted": hex(p.muted) },
+        "fonts": doc.font_scheme,
+        "recipients": doc.mail_merge.rows.len(),
+        "author": doc.settings.author,
+        "subject": doc.settings.subject,
+        "keywords": doc.settings.keywords,
+    })
+}
+
+fn findings(doc: &Publication) -> Value {
+    run_design_checker(doc)
+        .iter()
+        .map(|i| {
+            json!({
+                "page": i.page_index + 1,
+                "id": i.object_id,
+                "kind": if i.severity == IssueSeverity::Warning { "warning" } else { "note" },
+                "title": i.title,
+                "detail": i.detail,
+                "fix": i.fix.map(|f| f.label()),
+            })
+        })
+        .collect()
+}
+
+fn fix(s: &mut Session, _: &Args) -> Done {
+    let before = run_design_checker(&s.doc);
+    s.change("Fix Design", |m| {
+        for i in before.iter().filter(|i| i.fix.is_some_and(|f| f != pubcraft_core::checker::Fix::Delete)) {
+            m.doc.apply_fix(i);
+        }
+    });
+    let left = run_design_checker(&s.doc).len();
+    Ok(json!({ "fixed": before.len().saturating_sub(left), "left": left }))
+}
+
+fn properties(s: &mut Session, a: &Args) -> Done {
+    s.change("Properties", |m| {
+        let p = &mut m.doc.settings;
+        for (name, to) in [("author", &mut p.author), ("subject", &mut p.subject), ("keywords", &mut p.keywords), ("language", &mut p.language)] {
+            if let Some(v) = a.get(name) {
+                v.clone_into(to);
+            }
+        }
+    });
+    done()
+}
+
+fn sizes() -> Vec<(String, [f32; 2])> {
+    let named = PageSizePreset::ALL_NAMED.iter().map(|p| (format!("{p:?}"), p.size_pt()));
+    let more = PageSizePreset::MORE.iter().flat_map(|(kind, list)| list.iter().map(move |(n, size)| (format!("{kind}/{n}"), *size)));
+    named.chain(more).collect()
+}
+
+/// A named size, and for one of the everyday papers the preset it is.
+fn size(name: &str) -> Result<PageSizePreset, String> {
+    if let Some(p) = PageSizePreset::ALL_NAMED.into_iter().find(|p| same(&format!("{p:?}"), name) || same(p.label(), name)) {
+        return Ok(p);
+    }
+    let tail = |n: &str| n.split_once('/').map_or(String::new(), |p| p.1.to_owned());
+    let all = sizes();
+    let hit = all.iter().find(|(n, _)| same(n, name)).or_else(|| all.iter().find(|(n, _)| same(&tail(n), name)));
+    hit.map(|(_, [w, h])| PageSizePreset::Custom(*w, *h)).ok_or_else(|| format!("there is no size called {name}; see list.sizes"))
+}
+
+fn export_file(s: &mut Session, a: &Args) -> Done {
+    let path = Path::new(a.text("path")?).to_path_buf();
+    let doc = &s.doc;
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let pages = a.get("pages").map(|p| sheets::parse_range(p, doc.pages.len())).transpose()?;
+    let write = |path: &Path, bytes: &[u8]| -> Result<String, String> {
+        free(path, a)?;
+        craft_atomic::atomic_write(path, bytes).map_err(|e| format!("{} could not be written: {e}", path.display()))?;
+        Ok(path.display().to_string())
+    };
+    let mut files = Vec::new();
+    if let Some(kind) = ImageKind::from_extension(&ext) {
+        let pages = pages.unwrap_or_else(|| (0..doc.pages.len()).collect());
+        let (dpi, clear) = (a.number("dpi")?.unwrap_or(150.0), a.flag("transparent")?.unwrap_or(false));
+        let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = |p: usize| if pages.len() == 1 { path.clone() } else { path.with_file_name(format!("{stem} {}.{ext}", p + 1)) };
+        // Nothing is written when one of them may not be.
+        pages.iter().try_for_each(|p| free(&name(*p), a))?;
+        for p in &pages {
+            files.push(write(&name(*p), &export::page_image(doc, *p, dpi, kind, clear)?)?);
+        }
+        return Ok(json!({ "files": files }));
+    }
+    let bytes = match ext.as_str() {
+        "pdf" => {
+            let merge = a.flag("merge")?.unwrap_or(false);
+            if merge && doc.mail_merge.included().is_empty() {
+                return Err("no recipients are included".to_owned());
+            }
+            let layout = match a.get("layout").unwrap_or("page") {
+                "page" => SheetLayout::OnePage,
+                "booklet" => SheetLayout::Booklet,
+                "copies" => SheetLayout::CopiesPerSheet,
+                "multiple" => SheetLayout::MultiplePages,
+                "tiled" => SheetLayout::Tiled,
+                other => return Err(format!("layout must be page, booklet, copies, multiple or tiled, not {other}")),
+            };
+            let settings = PrintSettings {
+                layout,
+                paper: a.get("paper").map(size).transpose()?.map(PageSizePreset::size_pt),
+                crop_marks: a.flag("crop_marks")?.unwrap_or(false),
+                bleed: a.length("bleed")?.unwrap_or(0.0).clamp(0.0, 72.0),
+                grayscale: a.flag("grayscale")?.unwrap_or(false),
+                ..Default::default()
+            };
+            let render = RenderOptions::print(if merge { None } else { doc.preview_record() });
+            pdf::export_with(doc, &PdfOptions { pages, merge, settings, render }).map_err(|e| e.to_string())?
+        }
+        "html" | "htm" => export::html(doc)?.into_bytes(),
+        "docx" => export::docx(doc)?,
+        "rtf" => export::rtf(doc),
+        "txt" => export::plain_text(doc).into_bytes(),
+        "zip" => export::pack_and_go(doc)?,
+        "pubx" => {
+            let mut copy = doc.clone();
+            copy.file_path = None;
+            store::to_bytes(&copy)?
+        }
+        "pub" => return Err("Publisher's own .pub files cannot be written".to_owned()),
+        _ => return Err("the file must end in pdf, png, jpg, tif, bmp, gif, html, docx, rtf, txt, zip or pubx".to_owned()),
+    };
+    files.push(write(&path, &bytes)?);
+    Ok(json!({ "files": files }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pages
+// ---------------------------------------------------------------------------------------------
+
+fn picture_of_page(s: &mut Session, a: &Args) -> Done {
+    use base64::Engine as _;
+    let at = page(s, a)?;
+    let dpi = a.number("dpi")?.unwrap_or(72.0).clamp(10.0, 300.0);
+    let scene = Renderer::new(&s.doc, RenderOptions::print(s.doc.preview_record())).page(at);
+    let png = export::scene_image(&scene, dpi, ImageKind::Png, false)?;
+    Ok(json!({ "page": at + 1, "png": base64::engine::general_purpose::STANDARD.encode(png) }))
+}
+
+fn page_add(s: &mut Session, a: &Args) -> Done {
+    let at = page(s, a)?;
+    let name = a.get("name").map(str::to_owned);
+    s.change("Insert Page", |m| {
+        m.doc.add_blank_page(at);
+        if let Some(n) = name {
+            m.doc.pages[at + 1].name = n;
+        }
+    });
+    s.select(Vec::new());
+    Ok(json!({ "page": at + 2 }))
+}
+
+fn page_move(s: &mut Session, a: &Args) -> Done {
+    let (from, to, count) = (page(s, a)?, a.whole("to")?.unwrap_or(0), s.doc.pages.len());
+    if to == 0 || to > count {
+        return Err(format!("there is no page {to}; the publication has {count}"));
+    }
+    s.change("Move Page", |m| m.doc.move_page(from, to - 1));
+    done()
+}
+
+fn page_delete(s: &mut Session, a: &Args) -> Done {
+    let at = page(s, a)?;
+    if s.doc.pages.len() < 2 {
+        return Err("a publication keeps at least one page".to_owned());
+    }
+    s.change("Delete Page", |m| m.doc.remove_page(at));
+    s.select(Vec::new());
+    done()
+}
+
+fn background(s: &mut Session, a: &Args) -> Done {
+    let p = s.doc.palette();
+    let (from, to) = (a.color("color", &p)?.unwrap_or([255; 4]), a.color("to", &p)?);
+    let at = page(s, a)?;
+    s.change("Background", |m| {
+        let page = &mut m.doc.pages[at];
+        page.background = to.map_or(PageBackground::Solid(from), |to| PageBackground::TopGradient(from, to));
+        page.background_fill = None;
+    });
+    done()
+}
+
+fn page_setup(s: &mut Session, a: &Args) -> Done {
+    let new = match (a.get("size"), a.length("width")?, a.length("height")?) {
+        (Some(n), None, None) => Some(size(n)?),
+        (None, Some(w), Some(h)) if (18.0..=17_280.0).contains(&w) && (18.0..=17_280.0).contains(&h) => Some(PageSizePreset::Custom(w, h)),
+        (None, Some(_), Some(_)) => return Err("a page is between 0.25 and 240 inches each way".to_owned()),
+        (None, None, None) => None,
+        _ => return Err("give size, or width and height together".to_owned()),
+    };
+    let (wide, scale, margins) = (a.flag("landscape")?, a.flag("scale")?.unwrap_or(false), a.length("margins")?);
+    let to = new.unwrap_or(s.doc.page_size);
+    let way = match (wide, new) {
+        (Some(true), _) => Orientation::Landscape,
+        (Some(false), _) => Orientation::Portrait,
+        (None, Some(n)) => Orientation::of(n.size_pt()),
+        (None, None) => s.doc.orientation,
+    };
+    let [w, h] = to.size_pt();
+    if margins.is_some_and(|m| m < 0.0 || m * 2.0 >= w.min(h)) {
+        return Err("the margins leave no room on the page".to_owned());
+    }
+    s.change("Page Setup", |m| {
+        m.doc.resize_pages(to, way, scale);
+        if let Some(n) = margins {
+            m.doc.margins = Margins { top: n, bottom: n, left: n, right: n };
+        }
+    });
+    Ok(info(&s.doc))
+}
+
+fn master(s: &mut Session, a: &Args) -> Done {
+    let on = a.flag("on")?.unwrap_or(true);
+    let first = s.doc.masters.first().map(|m| m.id).ok_or("the publication has no master page")?;
+    s.select(Vec::new());
+    s.change("Master Page", |m| {
+        if let Some(p) = m.doc.current_page_mut().filter(|_| on) {
+            p.master_id = p.master_id.or(Some(first));
+        }
+        m.doc.editing_master = on;
+    });
+    done()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Objects
+// ---------------------------------------------------------------------------------------------
+
+fn object_set(s: &mut Session, a: &Args) -> Done {
+    let id = id(s, a)?;
+    let [x, y, w, h] = rect_args(a)?;
+    let p = s.doc.palette();
+    let (turn, opacity) = (a.number("rotation")?, a.number("opacity")?);
+    let (visible, locked) = (a.flag("visible")?, a.flag("locked")?);
+    let (fill, line, width) = (a.color("fill", &p)?, a.color("line", &p)?, a.length("line_width")?);
+    let wrap = match a.get("wrap") {
+        None => None,
+        Some(v) => {
+            let mode = WrapMode::ALL.into_iter().find(|m| same(m.label(), v) || same(&format!("{m:?}"), v));
+            Some(mode.ok_or_else(|| format!("wrap must be none, square, tight or top-and-bottom, not {v}"))?)
+        }
+    };
+    if width.is_some_and(|w| !(0.0..=500.0).contains(&w)) {
+        return Err("line_width must be between 0 and 500 points".to_owned());
+    }
+    s.reveal(id);
+    s.change("Format Object", |m| {
+        if [x, y, w, h].iter().any(Option::is_some)
+            && let Some(was) = m.doc.find_object(id).map(|o| o.rect_pt)
+        {
+            let to = [x.unwrap_or(was[0]), y.unwrap_or(was[1]), w.unwrap_or(was[2]), h.unwrap_or(was[3])];
+            if let Some(o) = m.doc.find_object_mut(id) {
+                o.rect_pt = to;
+            }
+        }
+        let Some(o) = m.doc.find_object_mut(id) else { return };
+        if let Some(n) = a.get("name") {
+            n.clone_into(&mut o.name);
+        }
+        o.rotation_deg = turn.map_or(o.rotation_deg, |t| t.rem_euclid(360.0));
+        o.opacity = opacity.unwrap_or(o.opacity).clamp(0.0, 1.0);
+        o.visible = visible.unwrap_or(o.visible);
+        o.locked = locked.unwrap_or(o.locked);
+        if let Some(t) = a.get("alt_text") {
+            t.clone_into(&mut o.props.alt_text);
+        }
+        if let Some(l) = a.get("link") {
+            o.props.link = Some(l.trim().to_owned()).filter(|l| !l.is_empty());
+        }
+        o.props.wrap = wrap.unwrap_or(o.props.wrap);
+        paint(o, fill, line, width);
+    });
+    Ok(s.doc.find_object(id).map_or(Value::Null, |o| object_json(o, false)))
+}
+
+fn paint(o: &mut PubObject, fill: Option<Rgba>, line: Option<Rgba>, width: Option<f32>) {
+    let (f, l, w): (Option<&mut Rgba>, &mut Rgba, &mut f32) = match &mut o.kind {
+        PubObjectKind::Shape(s) => {
+            if fill.is_some() {
+                (s.style.fill, s.fill_end) = (None, None);
+            }
+            (Some(&mut s.fill), &mut s.stroke, &mut s.stroke_width)
+        }
+        PubObjectKind::TextBox(t) => {
+            if fill.is_some() {
+                o.props.fill = None;
+            }
+            (Some(&mut t.fill), &mut t.stroke, &mut t.stroke_width)
+        }
+        PubObjectKind::WordArt(a) => {
+            if fill.is_some() {
+                a.style.fill = None;
+            }
+            (Some(&mut a.fill), &mut a.outline, &mut a.style.outline_width)
+        }
+        PubObjectKind::Picture(p) => (None, &mut p.border_color, &mut p.border_width),
+        PubObjectKind::Table(t) => (None, &mut t.border_color, &mut t.border_width),
+        PubObjectKind::BuildingBlock(_) => return,
+    };
+    if let (Some(to), Some(c)) = (f, fill) {
+        *to = c;
+    }
+    if let Some(c) = line {
+        *l = c;
+        if *w <= 0.0 && c[3] > 0 {
+            *w = 1.0;
+        }
+    }
+    *w = width.unwrap_or(*w);
+}
+
+fn order(s: &mut Session, a: &Args) -> Done {
+    let to = match a.text("to")? {
+        "front" => Order::Front,
+        "back" => Order::Back,
+        "forward" => Order::Forward,
+        "backward" => Order::Backward,
+        v => return Err(format!("to must be front, back, forward or backward, not {v}")),
+    };
+    let ids = ids(s, a)?;
+    s.change("Order", |m| m.doc.reorder(&ids, to));
+    done()
+}
+
+fn align(s: &mut Session, a: &Args) -> Done {
+    let how = match a.text("how")? {
+        "left" => AlignOp::Left,
+        "center" => AlignOp::CenterH,
+        "right" => AlignOp::Right,
+        "top" => AlignOp::Top,
+        "middle" => AlignOp::CenterV,
+        "bottom" => AlignOp::Bottom,
+        "across" => AlignOp::DistributeH,
+        "down" => AlignOp::DistributeV,
+        v => return Err(format!("how must be left, center, right, top, middle, bottom, across or down, not {v}")),
+    };
+    let to = match a.get("to").unwrap_or("selection") {
+        "selection" => AlignTo::Selection,
+        "margins" => AlignTo::Margins,
+        "page" => AlignTo::Page,
+        v => return Err(format!("to must be selection, margins or page, not {v}")),
+    };
+    let ids = ids(s, a)?;
+    s.change("Align", |m| m.doc.align(&ids, how, to));
+    done()
+}
+
+fn insert_shape(s: &mut Session, a: &Args) -> Done {
+    let want = a.text("shape")?;
+    let info = gallery::SHAPES.iter().find(|i| i.name == want).or_else(|| gallery::SHAPES.iter().find(|i| same(i.name, want) || same(i.label, want)));
+    let info = info.ok_or_else(|| format!("there is no shape called {want}; see list.shapes"))?;
+    let p = s.doc.palette();
+    let (fill, line) = (a.color("fill", &p)?, a.color("line", &p)?);
+    let mut o = s.doc.new_shape(info.name, [0.0, 0.0, 108.0, 108.0]);
+    paint(&mut o, fill, line, None);
+    if let (Some(words), Some(t)) = (a.get("text"), a.get("text").and_then(|_| text_for_typing(&mut o))) {
+        words.clone_into(&mut t.text);
+    }
+    put(s, a, info.label, vec![o])
+}
+
+fn insert_picture(s: &mut Session, a: &Args) -> Done {
+    let path = Path::new(a.text("path")?);
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut o = s.doc.new_picture(ImageBytes::new(import::read_capped(path)?), &name)?;
+    o.name.clone_from(&name);
+    a.get("alt_text").unwrap_or_default().clone_into(&mut o.props.alt_text);
+    put(s, a, "Picture", vec![o])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tables
+// ---------------------------------------------------------------------------------------------
+
+fn design(name: &str) -> Result<TableFormat, String> {
+    let name = match name {
+        "banded" => "Banded rows",
+        "header" => "Header row",
+        "lines" => "Lines only",
+        "none" => "No borders",
+        n => n,
+    };
+    let hit = TableFormat::ALL.iter().find(|f| same(f.1, name));
+    hit.map(|f| f.0).ok_or_else(|| format!("design must be banded, header, grid, lines, contrast, first-column, plain or none, not {name}"))
+}
+
+fn insert_table(s: &mut Session, a: &Args) -> Done {
+    let cells = a.get("cells").unwrap_or_default().trim_end_matches('\n').to_owned();
+    let wide = cells.lines().map(|l| l.split('\t').count()).max().unwrap_or(3);
+    let tall = if cells.is_empty() { 4 } else { cells.lines().count() };
+    let (rows, cols) = (a.whole("rows")?.unwrap_or(tall).clamp(1, 200), a.whole("columns")?.unwrap_or(wide).clamp(1, 64));
+    let look = a.get("design").map(design).transpose()?;
+    let mut o = s.doc.new_table(rows, cols, [0.0, 0.0, (cols as f32 * 90.0).min(500.0), rows as f32 * 22.0]);
+    if let PubObjectKind::Table(t) = &mut o.kind {
+        if let Some(f) = look {
+            f.apply(t, &s.doc.palette());
+        }
+        if !cells.is_empty() {
+            t.paste_cells(0, 0, &cells);
+        }
+    }
+    put(s, a, "Table", vec![o])
+}
+
+fn table(s: &mut Session, a: &Args, label: &str, f: impl FnOnce(&mut TableData, &ColorPalette) -> Result<(), String>) -> Done {
+    let PubObjectKind::Table(t) = &object(s, a)?.kind else { return Err("that object is not a table".to_owned()) };
+    let (mut t, id, p) = (t.clone(), id(s, a)?, s.doc.palette());
+    f(&mut t, &p)?;
+    let size = json!({ "rows": t.rows, "columns": t.cols });
+    s.reveal(id);
+    s.change(label, |m| {
+        if let Some(PubObjectKind::Table(old)) = m.doc.find_object_mut(id).map(|o| &mut o.kind) {
+            *old = t;
+        }
+    });
+    Ok(size)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Text
+// ---------------------------------------------------------------------------------------------
+
+fn text_set(s: &mut Session, a: &Args) -> Done {
+    write_text(s, a, "Type Text", |t, new| t.replace(0..t.text.len(), new))
+}
+
+fn text_append(s: &mut Session, a: &Args) -> Done {
+    write_text(s, a, "Add Text", |t, new| t.replace(t.text.len()..t.text.len(), new))
+}
+
+fn write_text(s: &mut Session, a: &Args, label: &str, f: impl FnOnce(&mut TextBoxData, &str)) -> Done {
+    let head = s.doc.story_head(id(s, a)?);
+    let new = a.text("text")?.replace("\r\n", "\n");
+    let mut o = s.doc.find_object(head).cloned().ok_or("there is no such object")?;
+    if let PubObjectKind::WordArt(w) = &mut o.kind {
+        let mut t = TextBoxData { text: std::mem::take(&mut w.text), ..Default::default() };
+        f(&mut t, &new);
+        w.text = t.text;
+    } else {
+        let t = text_for_typing(&mut o).ok_or("that object holds no text of its own; for a table use table.set")?;
+        f(t, &new);
+    }
+    s.reveal(head);
+    s.change(label, |m| {
+        if let Some(old) = m.doc.find_object_mut(head) {
+            *old = o;
+        }
+        m.doc.settle(head);
+    });
+    let left = s.doc.overflowing().iter().find(|f| s.doc.story_head(f.0) == head).map(|f| f.1);
+    Ok(left.map_or(Value::Null, |n| json!({ "does_not_fit": n })))
+}
+
+fn text_format(s: &mut Session, a: &Args) -> Done {
+    let target = id(s, a)?;
+    let p = s.doc.palette();
+    let chars = CharPatch {
+        font: a.get("font").map(str::to_owned),
+        size: a.number("size")?.map(|n| n.clamp(1.0, 2000.0)),
+        color: a.color("color", &p)?,
+        highlight: a.color("highlight", &p)?,
+        bold: a.flag("bold")?,
+        italic: a.flag("italic")?,
+        underline: a.flag("underline")?,
+        strike: a.flag("strike")?,
+        link: a.get("link").map(str::to_owned),
+        ..Default::default()
+    };
+    let align = match a.get("align") {
+        None => None,
+        Some("left") => Some(TextAlign::Left),
+        Some("center") => Some(TextAlign::Center),
+        Some("right") => Some(TextAlign::Right),
+        Some("justify") => Some(TextAlign::Justify),
+        Some(v) => return Err(format!("align must be left, center, right or justify, not {v}")),
+    };
+    let paras = ParaPatch {
+        align,
+        line_spacing: a.number("line_spacing")?.map(|n| n.clamp(0.5, 10.0)),
+        space_before: a.length("space_before")?.map(|n| n.clamp(0.0, 500.0)),
+        space_after: a.length("space_after")?.map(|n| n.clamp(0.0, 500.0)),
+        ..Default::default()
+    };
+    if chars.is_empty() && paras.is_empty() {
+        return Err("say what to change, such as bold=true".to_owned());
+    }
+    let Some(words) = a.get("match") else {
+        s.reveal(target);
+        if !chars.is_empty() {
+            s.format("Format Text", &chars);
+        }
+        if !paras.is_empty() {
+            s.format_paras("Format Text", &paras);
+        }
+        return done();
+    };
+    let head = s.doc.story_head(target);
+    let body = s.doc.find_object(head).and_then(text_of).map(|t| t.text.clone()).ok_or("match works in text boxes and shapes")?;
+    let hits = pubcraft_core::ops::find_in(&body, words, &FindOptions { match_case: true, whole_word: false });
+    if hits.is_empty() {
+        return Err(format!("the object does not say \u{201c}{words}\u{201d}"));
+    }
+    s.reveal(head);
+    s.change("Format Text", |m| {
+        let Some(t) = m.doc.find_object_mut(head).and_then(pubcraft_core::ops::text_of_mut) else { return };
+        for r in &hits {
+            t.rich.format(r.clone(), &chars);
+            if !paras.is_empty() {
+                let lines = t.paragraphs_in(r.clone());
+                t.rich.format_paras(lines, &paras);
+            }
+        }
+    });
+    Ok(json!({ "places": hits.len() }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mailings
+// ---------------------------------------------------------------------------------------------
+
+fn business(s: &mut Session, a: &Args) -> Done {
+    s.change("Business Information", |m| {
+        let b = &mut m.doc.business_info;
+        for (name, to) in [
+            ("organization", &mut b.organization),
+            ("name", &mut b.individual),
+            ("job_title", &mut b.job_title),
+            ("tagline", &mut b.tagline),
+            ("address", &mut b.address),
+            ("phone", &mut b.phone),
+            ("email", &mut b.email),
+        ] {
+            if let Some(v) = a.get(name) {
+                v.clone_into(to);
+            }
+        }
+    });
+    done()
+}
+
+fn recipients(doc: &Publication) -> Value {
+    let m = &doc.mail_merge;
+    json!({ "recipients": m.rows.len(), "included": m.included().len(), "columns": m.columns, "fields": m.field_names(), "from": m.source })
+}
+
+fn field(s: &Session, a: &Args) -> Result<usize, String> {
+    let want = a.text("field")?;
+    let m = &s.doc.mail_merge;
+    m.columns.iter().position(|c| same(c, want)).ok_or_else(|| format!("there is no field called {want}; there are {}", m.columns.join(", ")))
+}
+
+fn filter(s: &mut Session, a: &Args) -> Done {
+    let c = field(s, a)?;
+    let v = || a.get("value").map(str::to_owned).ok_or_else(|| "this rule needs a value".to_owned());
+    let rule = match a.text("rule")? {
+        "is" => FilterRule::Equals(v()?),
+        "is-not" => FilterRule::NotEquals(v()?),
+        "contains" => FilterRule::Contains(v()?),
+        "over" => FilterRule::GreaterThan(v()?),
+        "under" => FilterRule::LessThan(v()?),
+        "blank" => FilterRule::IsBlank,
+        "not-blank" => FilterRule::IsNotBlank,
+        r => return Err(format!("rule must be is, is-not, contains, over, under, blank or not-blank, not {r}")),
+    };
+    s.change("Filter Recipients", |m| m.doc.mail_merge.filter(c, &rule));
+    Ok(recipients(&s.doc))
+}

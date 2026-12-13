@@ -1,0 +1,247 @@
+{
+  "title": "Event_Postcard.pubx",
+  "file_path": null,
+  "dirty": false,
+  "page_size": "Postcard",
+  "orientation": "Landscape",
+  "margins": {
+    "top": 24.0,
+    "bottom": 24.0,
+    "left": 24.0,
+    "right": 24.0
+  },
+  "guides": {
+    "columns": 1,
+    "rows": 1,
+    "col_gutter": 14.0,
+    "row_gutter": 14.0,
+    "show_guides": true,
+    "show_boundaries": false,
+    "snap_to_guides": true,
+    "snap_to_objects": true,
+    "custom_guides": []
+  },
+  "color_scheme": "Concourse",
+  "font_scheme": "Calibri / Cambria",
+  "business_info": {
+    "organization": "Northwood Press Studio",
+    "individual": "Alex Rivera",
+    "job_title": "Publication Designer",
+    "tagline": "Clear Design for Everyday Print",
+    "address": "100 Main Street, Suite 200\nSpringfield, OR 97477",
+    "phone": "(555) 010-2040",
+    "email": "hello@example.org"
+  },
+  "mail_merge": {
+    "recipients": [
+      {
+        "first_name": "Jordan",
+        "last_name": "Ellis",
+        "organization": "Riverbend Civic Arts",
+        "address": "420 Market Street",
+        "city_state_zip": "Portland, OR 97204",
+        "email": "jordan@example.org"
+      },
+      {
+        "first_name": "Morgan",
+        "last_name": "Chen",
+        "organization": "Cedar Valley Library",
+        "address": "88 Oak Avenue",
+        "city_state_zip": "Eugene, OR 97401",
+        "email": "morgan@example.org"
+      },
+      {
+        "first_name": "Taylor",
+        "last_name": "Brooks",
+        "organization": "Hillside Print Guild",
+        "address": "15 Pine Terrace",
+        "city_state_zip": "Bend, OR 97701",
+        "email": "taylor@example.org"
+      }
+    ],
+    "preview": false,
+    "current_index": 0
+  },
+  "pages": [
+    {
+      "id": 2,
+      "name": "1",
+      "master_id": 1,
+      "background": {
+        "Solid": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "objects": [
+        {
+          "id": 10,
+          "name": "Postcard Left Message",
+          "rect_pt": [
+            24.0,
+            24.0,
+            186.0,
+            240.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "TextBox": {
+              "text": "<<Greeting Line>>\n\nJoin us at the seasonal studio open house this Saturday from 10 AM to 4 PM!\n\nToggle Preview Results on the Mailings tab to step through recipients.",
+              "font_family": "Sans",
+              "font_size": 10.5,
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "strikethrough": false,
+              "color": [
+                30,
+                36,
+                40,
+                255
+              ],
+              "align": "Left",
+              "line_spacing": 1.25,
+              "bulleted": false,
+              "margin_pt": 8.0,
+              "fill": [
+                236,
+                247,
+                250,
+                255
+              ],
+              "stroke": [
+                45,
+                162,
+                191,
+                255
+              ],
+              "stroke_width": 0.75,
+              "hyphenate": false,
+              "wrap": "Square",
+              "linked_next": null,
+              "linked_prev": null
+            }
+          }
+        },
+        {
+          "id": 11,
+          "name": "Stamp Box",
+          "rect_pt": [
+            346.0,
+            24.0,
+            62.0,
+            72.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "Shape": {
+              "shape_kind": "Rectangle",
+              "fill": [
+                255,
+                255,
+                255,
+                255
+              ],
+              "fill_end": null,
+              "stroke": [
+                134,
+                156,
+                168,
+                255
+              ],
+              "stroke_width": 1.0,
+              "dashed": true,
+              "corner_radius": 0.0
+            }
+          }
+        },
+        {
+          "id": 12,
+          "name": "Recipient Merge Block",
+          "rect_pt": [
+            228.0,
+            128.0,
+            180.0,
+            120.0
+          ],
+          "rotation_deg": 0.0,
+          "opacity": 1.0,
+          "shadow": false,
+          "locked": false,
+          "visible": true,
+          "group_id": null,
+          "kind": {
+            "TextBox": {
+              "text": "<<Address Block>>",
+              "font_family": "Sans",
+              "font_size": 11.0,
+              "bold": false,
+              "italic": false,
+              "underline": false,
+              "strikethrough": false,
+              "color": [
+                30,
+                36,
+                40,
+                255
+              ],
+              "align": "Left",
+              "line_spacing": 1.25,
+              "bulleted": false,
+              "margin_pt": 6.0,
+              "fill": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "stroke": [
+                134,
+                156,
+                168,
+                255
+              ],
+              "stroke_width": 0.5,
+              "hyphenate": false,
+              "wrap": "Square",
+              "linked_next": null,
+              "linked_prev": null
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "masters": [
+    {
+      "id": 1,
+      "name": "Master A",
+      "header_text": "",
+      "footer_text": "",
+      "show_page_number": false,
+      "accent": [
+        68,
+        114,
+        196,
+        255
+      ],
+      "objects": []
+    }
+  ],
+  "active_page": 0,
+  "two_page_spread": false,
+  "editing_master": false,
+  "next_id": 30
+}

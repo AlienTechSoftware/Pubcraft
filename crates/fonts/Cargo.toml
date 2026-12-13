@@ -1,0 +1,22 @@
+[package]
+name = "pubcraft-fonts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# As where it was ported from.
+license = "MIT OR Apache-2.0"
+publish.workspace = true
+description = "Pubcraft fonts: font database (bundled Office-compatible faces + system), substitutes, metrics, outlines, shaping"
+
+[dependencies]
+craft-font-catalog = { workspace = true }
+kurbo = { workspace = true }
+skrifa = "0.47"
+harfrust = "0.13"
+unicode-bidi = "0.3"
+log = "0.4"
+# Last-resort face only (Ubuntu Light); no UI code.
+epaint_default_fonts = "0.37"
+
+[dev-dependencies]
+tempfile = "3"

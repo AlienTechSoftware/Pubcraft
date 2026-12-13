@@ -1,0 +1,183 @@
+//! The recipient list and finishing a merge.
+
+use egui::Ui;
+use egui_extras::{Column, TableBuilder};
+use pubcraft_core::merge::MergeRow;
+
+use super::{Act, Dialog, RULES, done};
+use crate::app::App;
+use crate::backstage::BackstageTab;
+use crate::files::{After, Purpose};
+use crate::widgets as w;
+
+impl Dialog {
+    pub fn recipients() -> Self {
+        Self::Recipients { column: 0, rule: 0, value: String::new(), name: String::new() }
+    }
+}
+
+impl App {
+    pub(super) fn merge_dialog(&mut self, ui: &mut Ui, d: &mut Dialog) -> Act {
+        match d {
+            Dialog::Recipients { column, rule, value, name } => {
+                self.recipients_table(ui);
+                ui.add_space(8.0);
+                let columns = self.s.doc.mail_merge.columns.clone();
+                *column = (*column).min(columns.len().saturating_sub(1));
+                ui.horizontal(|ui| {
+                    if ui.button("Add Recipient").clicked() {
+                        self.s.change("Add Recipient", |m| {
+                            let n = m.doc.mail_merge.columns.len();
+                            m.doc.mail_merge.rows.push(MergeRow::new(vec![String::new(); n]));
+                        });
+                    }
+                    if ui.button("Use a File...").clicked() {
+                        self.ask_file(Purpose::Recipients);
+                    }
+                    if ui.button("Find Duplicates").on_hover_text("Untick recipients that appear more than once").clicked() {
+                        let n = self.s.change("Find Duplicates", |m| m.doc.mail_merge.exclude_duplicates());
+                        self.say(format!("{n} duplicates were unticked."));
+                    }
+                    if ui.button("Tick All").clicked() {
+                        self.s.change("Tick All", |m| m.doc.mail_merge.rows.iter_mut().for_each(|r| r.include = true));
+                    }
+                    let m = &self.s.doc.mail_merge;
+                    ui.label(format!("{} of {} ticked", m.included().len(), m.rows.len()));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Column");
+                    egui::ComboBox::from_id_salt("merge column").selected_text(columns.get(*column).map_or("", String::as_str)).show_ui(ui, |ui| {
+                        for (i, c) in columns.iter().enumerate() {
+                            ui.selectable_value(column, i, c);
+                        }
+                    });
+                    for (label, down) in [("Sort A to Z", false), ("Sort Z to A", true)] {
+                        if ui.button(label).clicked() {
+                            self.s.change("Sort Recipients", |m| m.doc.mail_merge.sort_by(*column, down));
+                        }
+                    }
+                    ui.separator();
+                    egui::ComboBox::from_id_salt("merge rule").selected_text(RULES[*rule].0).show_ui(ui, |ui| {
+                        for (i, r) in RULES.iter().enumerate() {
+                            ui.selectable_value(rule, i, r.0);
+                        }
+                    });
+                    ui.add(egui::TextEdit::singleline(value).desired_width(110.0));
+                    if ui.button("Filter").on_hover_text("Tick only the recipients this is true for").clicked() {
+                        let r = RULES[*rule].1(value.clone());
+                        self.s.change("Filter Recipients", |m| m.doc.mail_merge.filter(*column, &r));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(name).hint_text("New column").desired_width(130.0));
+                    if ui.add_enabled(!name.trim().is_empty(), egui::Button::new("Add Column")).clicked() {
+                        self.s.change("Add Column", |m| m.doc.mail_merge.add_column(name.trim()));
+                        name.clear();
+                    }
+                    if ui.add_enabled(columns.len() > 1, egui::Button::new("Delete Column")).clicked() {
+                        self.s.change("Delete Column", |m| m.doc.mail_merge.remove_column(*column));
+                    }
+                });
+                // What is typed here is kept as it is typed, so there is nothing to cancel.
+                if done(ui, "Done") { Act::Close } else { Act::Keep }
+            }
+            Dialog::FinishMerge => {
+                ui.label(format!("{} recipients are ticked.", self.s.doc.mail_merge.included().len()));
+                let mut act = Act::Keep;
+                for (label, to) in
+                    [("Print", Some(BackstageTab::Print)), ("Save as PDF", Some(BackstageTab::Export)), ("Make a New Publication", None)]
+                {
+                    if ui.button(label).clicked() {
+                        match to {
+                            Some(t) => {
+                                self.back.merge = true;
+                                self.backstage = Some(t);
+                            }
+                            None => {
+                                let doc = self.s.doc.merged();
+                                self.leave(After::Replace(Box::new(doc)));
+                            }
+                        }
+                        act = Act::Close;
+                    }
+                }
+                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) { Act::Close } else { act }
+            }
+            _ => Act::Close,
+        }
+    }
+
+    fn recipients_table(&mut self, ui: &mut Ui) {
+        let t = self.theme;
+        let (columns, rows) = (self.s.doc.mail_merge.columns.clone(), self.s.doc.mail_merge.rows.len());
+        let mut edits: Vec<(usize, Option<(usize, String)>)> = Vec::new();
+        let mut gone = None;
+        ui.set_width(820.0);
+        egui::ScrollArea::horizontal().show(ui, |ui| {
+            TableBuilder::new(ui)
+                .striped(true)
+                .column(Column::exact(24.0))
+                .columns(Column::initial(118.0).at_least(40.0).resizable(true).clip(true), columns.len())
+                .column(Column::exact(24.0))
+                .min_scrolled_height(260.0)
+                .max_scroll_height(300.0)
+                .header(20.0, |mut h| {
+                    h.col(|_| {});
+                    for c in &columns {
+                        h.col(|ui| {
+                            ui.strong(c);
+                        });
+                    }
+                    h.col(|_| {});
+                })
+                .body(|body| {
+                    body.rows(22.0, rows, |mut line| {
+                        let i = line.index();
+                        let r = &self.s.doc.mail_merge.rows[i];
+                        line.col(|ui| {
+                            let mut on = r.include;
+                            if ui.checkbox(&mut on, "").changed() {
+                                edits.push((i, None));
+                            }
+                        });
+                        for c in 0..columns.len() {
+                            line.col(|ui| {
+                                let mut v = r.values.get(c).cloned().unwrap_or_default();
+                                if ui.add(egui::TextEdit::singleline(&mut v).frame(egui::Frame::NONE).desired_width(f32::INFINITY)).changed() {
+                                    edits.push((i, Some((c, v))));
+                                }
+                            });
+                        }
+                        line.col(|ui| {
+                            if ui.small_button("\u{d7}").on_hover_text("Delete this recipient").clicked() {
+                                gone = Some(i);
+                            }
+                        });
+                    });
+                });
+        });
+        for (i, e) in edits {
+            self.s.change("Edit Recipients", |m| {
+                let Some(r) = m.doc.mail_merge.rows.get_mut(i) else { return };
+                match e {
+                    None => r.include = !r.include,
+                    Some((c, v)) => {
+                        if r.values.len() <= c {
+                            r.values.resize(c + 1, String::new());
+                        }
+                        r.values[c] = v;
+                    }
+                }
+            });
+        }
+        if let Some(i) = gone {
+            self.s.change("Delete Recipient", |m| {
+                m.doc.mail_merge.rows.remove(i);
+                m.doc.mail_merge.step(0);
+            });
+        }
+        if rows == 0 {
+            w::heading(ui, &t, "No recipients yet. Add them here or use a list from a file.");
+        }
+    }
+}

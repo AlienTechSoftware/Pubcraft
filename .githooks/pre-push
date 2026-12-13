@@ -1,0 +1,6 @@
+#!/bin/sh
+# The whole gate before a push. Adapted from NoteCraft.
+set -e
+cat > /dev/null # the refs git sends on stdin
+exec < /dev/null
+cargo xtask ci

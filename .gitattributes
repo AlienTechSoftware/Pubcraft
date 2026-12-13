@@ -1,0 +1,7 @@
+# Text files are stored and checked out with LF, whatever a writer's editor does. Without this a
+# file saved with CRLF reads as every line changed.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.pubx -text

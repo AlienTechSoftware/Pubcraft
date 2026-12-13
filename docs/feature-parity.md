@@ -1,0 +1,133 @@
+# Feature parity with Microsoft Publisher
+
+What Publisher does and how far Pubcraft does it. **Yes** means it works in the window and the test
+named proves the part a test can prove; `cargo xtask docs` checks that the tests exist. **Partly** says
+what is missing. **No** means no.
+
+## Publications and files
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| Open and save publications, recover after a crash | Yes, in Pubcraft's own `.pubx` | `saving_and_opening_brings_everything_back`, `damaged_files_are_put_right` |
+| Files of earlier versions | Yes | `version_0_1_files_open_with_everything_in_them` |
+| **Open Publisher's `.pub` files** | **No.** The format is undocumented, and a reader needs real files to test against | |
+| Save as `.pub` | No | |
+| Templates | Partly: 12, and any you save yourself. Publisher has hundreds, most of them online | `every_template_renders_with_ink_on_it`, `templates_are_clean` |
+| Change template | Yes | `changing_the_template_loses_nothing` |
+| Page sizes: paper, envelopes, labels, cards, posters, your own | Yes | `every_page_size_can_be_used` |
+| Pages: insert, duplicate, move, rename, delete, two-page spreads | Yes | `page_operations_and_table_mutations`, `spreads_pair_pages_as_a_bound_book_does` |
+| Sections | No | |
+| Master pages, headers and footers, page numbers, date and time | Yes | `page_numbers_come_out_on_every_page`, `master_objects_are_the_active_ones_in_master_view` |
+| Business information sets | Partly: one set per publication | `codes_resolve_and_keep_their_formatting` |
+| Earlier versions of a saved file | Yes (Publisher leaves it to OneDrive) | `what_a_save_replaces_is_kept_up_to_a_number` |
+| Undo and redo of everything | Yes | `every_command_runs_and_can_be_undone`, `undo_survives_whatever_is_selected` |
+
+## Text
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| Mixed fonts, sizes, colours and styles in one box | Yes | `formatting_splits_and_joins_spans` |
+| Font dialog: capitals, super- and subscript, spacing, scaling, highlight | Yes | `superscript_caps_and_tracking` |
+| Shadow, outline, engrave and emboss | Yes | `rich_text_prints_as_it_looks` |
+| Ligatures, stylistic sets, number styles | No: fonts' usual ligatures only | |
+| Alignment, indents, spacing, line spacing | Yes | `alignment_places_lines`, `justified_lines_reach_both_edges_except_the_last` |
+| Bullets and numbering | Yes | `numbered_lists_count_and_bullets_hang`, `lists_end_with_an_empty_item` |
+| Tab stops | Partly: fixed stops, none of your own | |
+| Baseline guides | Partly: shown, but text does not align to them | |
+| Linked boxes | Yes | `linked_boxes_share_one_story`, `linking_and_unlinking_stories` |
+| Columns, margins, vertical alignment, direction | Yes | `columns_fill_one_after_the_other`, `vertical_alignment_moves_text_down` |
+| Text fit: shrink, best fit, grow the box | Yes | `shrink_on_overflow_and_best_fit_fill_the_box` |
+| Drop caps | Yes | `drop_capital_pushes_the_first_lines_aside` |
+| Hyphenation | Partly: English | `hyphenation_breaks_long_words_with_a_hyphen` |
+| Text around objects | Yes: square, tight, top and bottom. No editing of wrap points | `text_runs_around_an_obstacle`, `text_wraps_only_around_objects_in_front` |
+| Styles | Yes | `styles_use_the_publications_fonts_and_colours` |
+| Format painter | Yes | `the_brush_keeps_the_shape_and_its_words` |
+| Find and replace | Yes | `find_and_replace_everywhere` |
+| Spelling | Yes, with the computer's dictionaries or a built-in English list | `codes_are_not_checked_and_offsets_are_bytes` |
+| Thesaurus | Yes, where the computer has one (MyThes) | |
+| Translation and research | No | |
+| Right-to-left text | Yes | `right_to_left_text_is_set_from_the_right` |
+| Symbols, hyperlinks, bookmarks | Yes | `links_and_bookmarks_are_live_and_unsafe_ones_are_not` |
+| Insert Word, RTF and text files | Yes | `word_documents_bring_lists_tables_and_styles`, `rtf_keeps_its_formatting`, `plain_text_in_any_encoding` |
+
+## Objects
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| AutoShapes with yellow handles, and text in them | Yes | `every_autoshape_draws_something`, `yellow_handles_follow_the_pointer`, `shapes_take_text_and_lose_it_when_left_empty` |
+| Connectors, curves and freeforms drawn by hand | No | |
+| Gradient, pattern and picture fills | Yes. No textures | `shapes_fills_and_effects_print_as_they_look`, `every_pattern_draws_both_colours` |
+| Outlines, dashes, arrows | Yes | `shapes_fills_and_effects_print_as_they_look` |
+| Shadow, glow, reflection | Yes | `shadows_are_soft_and_one_colour` |
+| Bevel and 3-D | No | |
+| Pictures: insert, paste, drop, change, swap, placeholders | Yes: PNG, JPEG, GIF, BMP, TIFF, WebP. No EMF, WMF or EPS | `large_pictures_fit_the_page`, `empty_picture_frames_show_on_screen_only` |
+| Crop, crop to shape, fit and fill | Yes | `cropping_keeps_what_is_left_in_place`, `impossible_crops_leave_something` |
+| Brightness, contrast, recolour, transparent colour, compress, reset | Yes | `brightness_contrast_and_transparent_colour`, `crop_and_recolour`, `compressing_shrinks_to_the_printed_size` |
+| Picture styles and captions | Yes | `every_ribbon_button_can_be_pressed` |
+| Online pictures, scanner | No | |
+| WordArt | Yes | `every_wordart_warp_fills_its_box`, `word_art_styles_all_draw` |
+| Building blocks: page parts, calendars, borders, advertisements | Yes. Saving your own to the gallery: no | `every_part_draws_on_the_page`, `calendars_start_on_the_right_weekday` |
+| BorderArt | Partly: 12 borders, none of your own | `shapes_fills_and_effects_print_as_they_look` |
+| QR codes | Yes (not in Publisher) | `qr_codes_hold_their_text` |
+| Objects of other programs (OLE) | No | |
+
+## Tables
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| Insert, type in, tab through | Yes | `tables_edit_cell_by_cell` |
+| Rows and columns: insert, delete, resize | Yes | `table_rows_and_columns_carry_their_formatting`, `table_cells_and_borders` |
+| Merge, split, diagonals | Yes | `merging_grows_over_partly_covered_cells_and_splits_back` |
+| Designs, fills, borders | Yes | `table_designs_apply_and_clear` |
+| Paste from a spreadsheet | Yes | `spreadsheet_cells_paste_into_a_growing_table` |
+
+## Arranging and design
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| Order, group, align, distribute, rotate, flip | Yes | `groups_move_turn_and_stack_together`, `aligning_and_spacing`, `flipping_twice_changes_nothing` |
+| Layout guides, ruler guides, snapping | Yes | `snapping_picks_the_nearest_line` |
+| Margins, orientation, backgrounds | Yes | `every_ribbon_button_can_be_pressed` |
+| Colour schemes and your own | Yes | `colour_schemes_replace_only_their_own_colours` |
+| Font schemes | Yes | `styles_use_the_publications_fonts_and_colours` |
+| Scratch area, rulers, page navigation, Graphics Manager | Yes | `every_file_page_draws_in_every_theme` |
+| Design Checker | Yes: text that does not fit, objects off the page, coarse or stretched pictures, empty frames | `overflow_is_found_and_fixed`, `objects_off_the_page_come_back`, `coarse_and_stretched_pictures_are_reported` |
+
+## Mailings
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| Recipients: typed, CSV, Excel | Yes. No Outlook or Access | `lists_from_csv`, `numbers_and_dates_read_as_written` |
+| Sort, filter, duplicates | Yes | `filters_sorting_and_duplicates` |
+| Fields, address block, greeting line, preview | Yes | `fields_match_by_meaning_not_spelling`, `preview_steps_over_excluded_rows` |
+| Merge to the printer, PDF or a new publication | Yes | `merges_print_each_included_record`, `merging_to_a_new_publication_fills_in_every_record` |
+| Catalog merge | Yes | `catalog_pages_repeat_the_entry` |
+| Picture fields | No | |
+| Email and email merge | No | |
+
+## Printing and sharing
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| Print with a preview, copies, two-sided | Yes | `every_file_page_draws_in_every_theme` |
+| Booklets, several pages or copies on a sheet, tiled posters | Yes | `booklets_fold_in_order`, `business_cards_fill_a_sheet`, `tiles_cover_the_whole_page` |
+| Crop marks and bleed, shades of grey | Yes | `crop_marks_grow_the_sheet_and_stay_off_the_page`, `grayscale_leaves_no_colour` |
+| CMYK, spot colours, separations | No: everything is RGB | |
+| PDF with embedded fonts, links and bookmarks | Yes. No PDF/A, no password | `every_template_prints_as_it_looks`, `sheets_reach_the_pdf` |
+| Pictures of pages | Yes: PNG, JPEG, TIFF, BMP, GIF | `pictures_have_the_right_size_and_resolution` |
+| Web page | Yes, one file | `web_pages_hold_their_text_safely` |
+| Word, RTF and text | Yes, the text and tables | `word_export_comes_back_with_its_formatting` |
+| Pack and Go | Yes | `the_package_holds_what_a_printer_needs` |
+
+## The program
+
+| Feature | Pubcraft | Tests |
+|---|---|---|
+| Ribbon, contextual tabs, File screen, shortcuts | Yes | `every_tab_draws_for_every_kind_of_object`, `every_command_is_unique_with_shortcuts_that_parse` |
+| Key tips (Alt, then letters) | Yes. Not on a Mac's Option key, which types letters | `alt_marks_the_ribbon_and_its_letters_press_it` |
+| Customising shortcuts and the quick access bar | Yes | `shortcuts_can_be_changed` |
+| Customising the ribbon | No | |
+| Automation | Yes, its own: command line, control channel, MCP server | `a_publication_is_made_changed_and_exported_in_a_shell`, `scripts_reach_the_window`, `a_card_is_made_looked_at_and_saved_through_the_tools` |
+| Screen readers | Partly: controls are announced, the page's contents are not | |
+| Languages of the interface | No: English only | |
+| Macros (VBA), COM add-ins | No | |

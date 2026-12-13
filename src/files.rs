@@ -1,0 +1,545 @@
+//! Opening, saving, exporting and everything else that touches files. The system's file dialogs
+//! and long exports run beside the window, which collects their results each frame.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+use pubcraft_core::export::{self, ImageKind};
+use pubcraft_core::import;
+use pubcraft_core::model::*;
+use pubcraft_core::pdf::{self, PdfOptions};
+use pubcraft_core::store;
+
+use crate::app::App;
+use crate::dialogs::Dialog;
+use crate::versions;
+
+/// What to do once the publication is saved, or left unsaved.
+#[derive(Clone, Debug, PartialEq)]
+pub enum After {
+    Nothing,
+    Close,
+    Replace(Box<Publication>),
+    OpenDialog,
+    OpenFile(PathBuf),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ExportAs {
+    Pdf(Box<PdfOptionsChoice>),
+    Image { kind: ImageKind, dpi: f32, all: bool, transparent: bool },
+    Html,
+    Word,
+    Rtf,
+    Text,
+    Pack,
+    Template,
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct PdfOptionsChoice {
+    pub pages: Option<Vec<usize>>,
+    pub merge: bool,
+    pub settings: PrintSettings,
+}
+
+impl ExportAs {
+    fn filter(&self) -> (&'static str, Vec<&'static str>) {
+        match self {
+            Self::Pdf(_) => ("PDF", vec!["pdf"]),
+            Self::Image { kind, .. } => match kind {
+                ImageKind::Png => ("PNG picture", vec!["png"]),
+                ImageKind::Jpeg => ("JPEG picture", vec!["jpg", "jpeg"]),
+                ImageKind::Tiff => ("TIFF picture", vec!["tif", "tiff"]),
+                ImageKind::Bmp => ("Bitmap", vec!["bmp"]),
+                ImageKind::Gif => ("GIF picture", vec!["gif"]),
+            },
+            Self::Html => ("Web page", vec!["html"]),
+            Self::Word => ("Word document", vec!["docx"]),
+            Self::Rtf => ("Rich text", vec!["rtf"]),
+            Self::Text => ("Plain text", vec!["txt"]),
+            Self::Pack => ("Pack and Go", vec!["zip"]),
+            Self::Template => ("Pubcraft template", vec!["pubx"]),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Purpose {
+    Open,
+    SaveAs(After),
+    Picture,
+    ChangePicture(u64),
+    FillPicture,
+    BackgroundPicture,
+    TextFile,
+    Recipients,
+    Export(ExportAs),
+}
+
+#[derive(Default)]
+pub struct Jobs {
+    asked: Option<(Purpose, Receiver<Vec<PathBuf>>)>,
+    work: Vec<Receiver<Result<String, String>>>,
+}
+
+impl Jobs {
+    pub fn busy(&self) -> bool {
+        self.asked.is_some() || !self.work.is_empty()
+    }
+}
+
+/// Run `f` away from the window. The system dialogs of macOS only work on its own thread.
+fn beside<T: Send + 'static>(ctx: &egui::Context, on_window: bool, f: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
+    let (tx, rx) = channel();
+    let ctx = ctx.clone();
+    let run = move || {
+        let _ = tx.send(f());
+        ctx.request_repaint();
+    };
+    if on_window {
+        run();
+    } else {
+        std::thread::spawn(run);
+    }
+    rx
+}
+
+/// Write `bytes` without ever leaving a half-written file behind.
+pub fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    craft_atomic::atomic_write(path, bytes).map_err(|e| format!("{} could not be written: {e}", path.display()))
+}
+
+/// Make the file or files of an export; returns what to tell the user.
+pub fn export_to(doc: &Publication, how: &ExportAs, path: &Path) -> Result<String, String> {
+    let done = |p: &Path| Ok(format!("Exported to {}", p.display()));
+    match how {
+        ExportAs::Pdf(c) => {
+            let mut o = PdfOptions { pages: c.pages.clone(), merge: c.merge, settings: c.settings.clone(), ..Default::default() };
+            if !c.merge {
+                o.render.record = doc.preview_record();
+            }
+            write(path, &pdf::export_with(doc, &o).map_err(|e| e.to_string())?)?;
+        }
+        ExportAs::Image { kind, dpi, all: true, transparent } => {
+            let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            for i in 0..doc.pages.len() {
+                let p = path.with_file_name(format!("{stem} {}.{}", i + 1, kind.extension()));
+                write(&p, &export::page_image(doc, i, *dpi, *kind, *transparent)?)?;
+            }
+            return Ok(format!("Exported {} pictures beside {}", doc.pages.len(), path.display()));
+        }
+        ExportAs::Image { kind, dpi, transparent, .. } => write(path, &export::page_image(doc, doc.active_page, *dpi, *kind, *transparent)?)?,
+        ExportAs::Html => write(path, export::html(doc)?.as_bytes())?,
+        ExportAs::Word => write(path, &export::docx(doc)?)?,
+        ExportAs::Rtf => write(path, &export::rtf(doc))?,
+        ExportAs::Text => write(path, export::plain_text(doc).as_bytes())?,
+        ExportAs::Pack => write(path, &export::pack_and_go(doc)?)?,
+        ExportAs::Template => {
+            let mut copy = doc.clone();
+            copy.file_path = None;
+            write(path, &store::to_bytes(&copy)?)?;
+        }
+    }
+    done(path)
+}
+
+pub fn templates_dir() -> Option<PathBuf> {
+    craft_settings::paths::data_dir("pubcraft").map(|d| d.join("templates"))
+}
+
+fn recovery_file() -> Option<PathBuf> {
+    craft_settings::paths::data_dir("pubcraft").map(|d| d.join("recovery.pubx"))
+}
+
+impl App {
+    /// Show the system's file dialog for `purpose`.
+    pub fn ask_file(&mut self, purpose: Purpose) {
+        // Nobody is there to answer when the window only poses for a picture.
+        if self.jobs.asked.is_some() || self.snapshot {
+            return;
+        }
+        let mut d = rfd::FileDialog::new();
+        let here = self.s.doc.file_path.as_ref().and_then(|p| Path::new(p).parent().map(Path::to_path_buf));
+        if let Some(dir) = here.or_else(|| self.prefs.last_folder.clone().map(PathBuf::from)).filter(|d| d.is_dir()) {
+            d = d.set_directory(dir);
+        }
+        let stem = export::file_stem(&self.s.doc.title);
+        let pictures = ["png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp"];
+        let mut save = false;
+        d = match &purpose {
+            Purpose::Open => d.set_title("Open Publication").add_filter("Pubcraft publications", &["pubx"]).add_filter("All files", &["*"]),
+            Purpose::SaveAs(_) => {
+                save = true;
+                d.set_title("Save As").add_filter("Pubcraft publication", &["pubx"]).set_file_name(format!("{stem}.pubx"))
+            }
+            Purpose::Picture | Purpose::ChangePicture(_) | Purpose::FillPicture | Purpose::BackgroundPicture => {
+                d.set_title("Insert Picture").add_filter("Pictures", &pictures)
+            }
+            Purpose::TextFile => d.set_title("Insert Text File").add_filter("Word, rich text and text files", &import::TEXT_EXTENSIONS),
+            Purpose::Recipients => d.set_title("Recipient List").add_filter("Excel and text lists", &import::LIST_EXTENSIONS),
+            Purpose::Export(how) => {
+                save = true;
+                let (name, ext) = how.filter();
+                let d = if *how == ExportAs::Template {
+                    let dir = templates_dir().filter(|t| std::fs::create_dir_all(t).is_ok());
+                    dir.map_or(d.clone(), |t| d.set_directory(t))
+                } else {
+                    d
+                };
+                d.set_title("Export").add_filter(name, &ext).set_file_name(format!("{stem}.{}", ext[0]))
+            }
+        };
+        let many = purpose == Purpose::Picture;
+        let rx = beside(&self.ctx, cfg!(target_os = "macos"), move || match (save, many) {
+            (true, _) => d.save_file().into_iter().collect(),
+            (false, true) => d.pick_files().unwrap_or_default(),
+            (false, false) => d.pick_file().into_iter().collect(),
+        });
+        self.jobs.asked = Some((purpose, rx));
+    }
+
+    /// Collect what finished beside the window.
+    pub fn poll_jobs(&mut self) {
+        let answer = self.jobs.asked.as_ref().map(|(_, rx)| rx.try_recv());
+        match answer {
+            Some(Ok(paths)) => {
+                if let Some((purpose, _)) = self.jobs.asked.take() {
+                    if let Some(dir) = paths.first().and_then(|p| p.parent()) {
+                        self.prefs.last_folder = Some(dir.display().to_string());
+                        self.save_prefs();
+                    }
+                    for p in paths {
+                        self.file_chosen(&purpose, &p);
+                    }
+                }
+            }
+            Some(Err(TryRecvError::Disconnected)) => self.jobs.asked = None,
+            _ => {}
+        }
+        let mut said = Vec::new();
+        self.jobs.work.retain(|rx| match rx.try_recv() {
+            Ok(r) => {
+                said.push(r);
+                false
+            }
+            Err(e) => e == TryRecvError::Empty,
+        });
+        for r in said {
+            match r {
+                Ok(m) => self.say(m),
+                Err(e) => self.fail("Export", e),
+            }
+        }
+    }
+
+    fn file_chosen(&mut self, purpose: &Purpose, path: &Path) {
+        match purpose {
+            Purpose::Open => self.open_path(path),
+            Purpose::SaveAs(after) => {
+                let path = if path.extension().is_none() { path.with_extension("pubx") } else { path.to_path_buf() };
+                if self.save_to(&path) {
+                    self.go_on(after.clone());
+                }
+            }
+            Purpose::Export(how) => {
+                let path = if path.extension().is_none() { path.with_extension(how.filter().1[0]) } else { path.to_path_buf() };
+                self.export(how.clone(), path);
+            }
+            Purpose::TextFile => match import::read_capped(path).and_then(|b| import::story_from_bytes(&b)) {
+                Ok(story) => self.insert_story(&story),
+                Err(e) => self.fail("Insert Text File", e),
+            },
+            Purpose::Recipients => self.load_recipients(path),
+            Purpose::Picture | Purpose::ChangePicture(_) | Purpose::FillPicture | Purpose::BackgroundPicture => {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                match import::read_capped(path) {
+                    Ok(bytes) => self.use_picture(purpose, ImageBytes::new(bytes), &name),
+                    Err(e) => self.fail("Picture", e),
+                }
+            }
+        }
+    }
+
+    pub fn use_picture(&mut self, purpose: &Purpose, bytes: ImageBytes, name: &str) {
+        let mut new = match self.s.doc.new_picture(bytes.clone(), name) {
+            Ok(o) => o,
+            Err(e) => return self.fail("Picture", e),
+        };
+        match purpose {
+            Purpose::ChangePicture(id) => {
+                let id = *id;
+                self.s.change("Change Picture", |m| {
+                    let Some(o) = m.doc.find_object_mut(id) else { return };
+                    let was = o.rect_pt;
+                    if let (PubObjectKind::Picture(p), PubObjectKind::Picture(n)) = (&mut o.kind, &new.kind) {
+                        // The frame keeps its place; the picture keeps its proportions.
+                        let k = (was[2] / new.rect_pt[2]).min(was[3] / new.rect_pt[3]);
+                        let (w, h) = (new.rect_pt[2] * k, new.rect_pt[3] * k);
+                        o.rect_pt = [was[0] + (was[2] - w) / 2.0, was[1] + (was[3] - h) / 2.0, w, h];
+                        p.image_png.clone_from(&n.image_png);
+                        p.art = PlaceholderArt::Empty;
+                        p.edit.crop = [0.0; 4];
+                        p.edit.source.clone_from(&n.edit.source);
+                        p.edit.transparent = None;
+                    }
+                });
+            }
+            Purpose::FillPicture => self.fill_with(Some(FillStyle::Picture { image: bytes, tile: false })),
+            Purpose::BackgroundPicture => self.set_background(PageBackground::default(), Some(FillStyle::Picture { image: bytes, tile: false })),
+            _ => {
+                // A picture put in while an empty frame is selected goes into the frame.
+                let frame = self.s.selected().filter(|o| matches!(&o.kind, PubObjectKind::Picture(p) if p.image_png.is_none())).map(|o| o.id);
+                if let Some(id) = frame {
+                    return self.use_picture(&Purpose::ChangePicture(id), bytes, name);
+                }
+                new.name = name.to_owned();
+                self.add("Picture", vec![new]);
+            }
+        }
+    }
+
+    fn insert_story(&mut self, story: &import::Story) {
+        let target = self.s.selected().filter(|o| matches!(o.kind, PubObjectKind::TextBox(_))).map(|o| o.id);
+        if self.s.edit.is_some() && target.is_some() {
+            return self.s.insert_text("Insert Text File", &story.text, None);
+        }
+        let empty = target
+            .map(|id| self.s.doc.story_head(id))
+            .filter(|id| self.s.doc.find_object(*id).and_then(pubcraft_core::ops::text_of).is_some_and(|t| t.text.trim().is_empty()));
+        if let Some(id) = empty {
+            self.s.change("Insert Text File", |m| {
+                if let Some(t) = m.doc.find_object_mut(id).and_then(pubcraft_core::ops::text_of_mut) {
+                    story.fill(t);
+                }
+            });
+        } else {
+            let [pw, ph] = self.s.doc.page_dims_pt();
+            let m = self.s.doc.margins;
+            let mut o = self.s.doc.new_text_box([m.left, m.top, (pw - m.left - m.right).max(72.0), (ph - m.top - m.bottom).max(72.0)]);
+            if let Some(t) = pubcraft_core::ops::text_of_mut(&mut o) {
+                story.fill(t);
+            }
+            self.s.add_at("Insert Text File", o);
+        }
+        if !self.s.doc.overflowing().is_empty() {
+            self.dialogs.push(Dialog::Autoflow);
+        }
+        for bytes in &story.pictures {
+            if let Ok(o) = self.s.doc.new_picture(bytes.clone(), "Picture from the text") {
+                self.add("Picture", vec![o]);
+            }
+        }
+    }
+
+    fn load_recipients(&mut self, path: &Path) {
+        let records = import::read_capped(path).and_then(|b| import::records_from_bytes(&b));
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        let loaded = records.and_then(|r| self.s.change("Use List", |m| m.doc.mail_merge.load(r, name)));
+        match loaded {
+            Ok(n) => {
+                self.say(format!("{n} recipients"));
+                self.dialogs.push(Dialog::recipients());
+            }
+            Err(e) => self.fail("Recipient List", e),
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Publications
+    // -----------------------------------------------------------------------------------------
+
+    pub fn open_path(&mut self, path: &Path) {
+        if self.s.doc.dirty {
+            return self.dialogs.push(Dialog::Unsaved(After::OpenFile(path.to_path_buf())));
+        }
+        match store::open(path) {
+            Ok(doc) => {
+                self.remember(path);
+                self.show_document(doc);
+            }
+            Err(e) => self.fail("Open", e),
+        }
+    }
+
+    pub fn show_document(&mut self, doc: Publication) {
+        self.s.replace(doc);
+        self.backstage = None;
+        self.view.reset();
+        self.tool = crate::canvas::Tool::Select;
+    }
+
+    pub fn remember(&mut self, path: &Path) {
+        let p = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()).display().to_string();
+        self.prefs.recent.retain(|r| *r != p);
+        self.prefs.recent.insert(0, p);
+        self.prefs.recent.truncate(12);
+        self.save_prefs();
+    }
+
+    pub fn save(&mut self, after: After) {
+        match self.s.doc.file_path.clone() {
+            Some(p) => {
+                if self.save_to(Path::new(&p)) {
+                    self.go_on(after);
+                }
+            }
+            None => self.ask_file(Purpose::SaveAs(after)),
+        }
+    }
+
+    /// Before `path` is written over. Not being able to must not stop anybody from saving.
+    pub fn keep_version(&mut self, path: &Path) {
+        if !self.snapshot
+            && let Some(root) = versions::root()
+            && let Err(e) = versions::keep(&root, path, self.prefs.versions)
+        {
+            eprintln!("The older version of {} could not be kept: {e}", path.display());
+        }
+    }
+
+    fn save_to(&mut self, path: &Path) -> bool {
+        self.keep_version(path);
+        match store::save(&mut self.s.doc, path) {
+            Ok(()) => {
+                self.remember(path);
+                self.say(format!("Saved to {}", path.display()));
+                self.forget_recovery();
+                true
+            }
+            Err(e) => {
+                self.fail("Save", e);
+                false
+            }
+        }
+    }
+
+    /// Do `after`, asking first when that would lose changes.
+    pub fn leave(&mut self, after: After) {
+        if self.s.doc.dirty {
+            self.dialogs.retain(|d| !matches!(d, Dialog::Unsaved(_)));
+            self.dialogs.push(Dialog::Unsaved(after));
+        } else {
+            self.go_on(after);
+        }
+    }
+
+    pub fn go_on(&mut self, after: After) {
+        match after {
+            After::Nothing => {}
+            After::Close => {
+                self.closing = true;
+                self.forget_recovery();
+                self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            After::Replace(doc) => {
+                self.s.doc.dirty = false;
+                self.show_document(*doc);
+            }
+            After::OpenDialog => {
+                self.s.doc.dirty = false;
+                self.ask_file(Purpose::Open);
+            }
+            After::OpenFile(p) => {
+                self.s.doc.dirty = false;
+                self.open_path(&p);
+            }
+        }
+    }
+
+    pub fn export(&mut self, how: ExportAs, path: PathBuf) {
+        let doc = self.s.doc.clone();
+        self.say("Exporting...");
+        let rx = beside(&self.ctx, false, move || export_to(&doc, &how, &path));
+        self.jobs.work.push(rx);
+        self.backstage = None;
+    }
+
+    /// Files dropped on the window.
+    pub fn take_drops(&mut self) {
+        let files = self.ctx.input_mut(|i| std::mem::take(&mut i.raw.dropped_files));
+        for f in files {
+            let path = f.path().to_path_buf();
+            let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let purpose = match ext.as_str() {
+                "pubx" | "pub" => Purpose::Open,
+                e if import::TEXT_EXTENSIONS.contains(&e) => Purpose::TextFile,
+                "csv" | "tsv" | "xlsx" | "xlsm" => Purpose::Recipients,
+                _ => Purpose::Picture,
+            };
+            self.file_chosen(&purpose, &path);
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Recovery
+    // -----------------------------------------------------------------------------------------
+
+    /// Keep a copy of unsaved work every two minutes.
+    pub fn auto_recover(&mut self) {
+        const EVERY: f64 = 120.0;
+        let now = self.ctx.input(|i| i.time);
+        if self.snapshot || !self.s.doc.dirty || self.recovered == Some(self.s.revision) {
+            self.recover_at = now + EVERY;
+            return;
+        }
+        if now < self.recover_at {
+            return self.ctx.request_repaint_after(std::time::Duration::from_secs_f64((self.recover_at - now).max(1.0)));
+        }
+        self.recover_at = now + EVERY;
+        self.recovered = Some(self.s.revision);
+        if let Some(path) = recovery_file() {
+            let doc = self.s.doc.clone();
+            std::thread::spawn(move || {
+                let _ = path.parent().map(std::fs::create_dir_all);
+                if let Ok(bytes) = store::to_bytes(&doc) {
+                    let _ = write(&path, &bytes);
+                }
+            });
+        }
+    }
+
+    pub fn forget_recovery(&mut self) {
+        if !self.snapshot
+            && let Some(p) = recovery_file()
+        {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+
+    /// Offer what was left by a run that did not end well.
+    pub fn offer_recovery(&mut self) {
+        let Some(path) = recovery_file().filter(|p| p.is_file()) else { return };
+        if let Ok(mut doc) = store::open(&path) {
+            doc.dirty = true;
+            self.dialogs.push(Dialog::Recover(Box::new(doc)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_export_writes_its_file() {
+        let dir = std::env::temp_dir().join(format!("pubcraft-export-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let doc = Publication::from_template(TemplateKind::BusinessCard);
+        let image = |kind| ExportAs::Image { kind, dpi: 72.0, all: false, transparent: false };
+        let mut all =
+            vec![ExportAs::Pdf(Box::default()), ExportAs::Html, ExportAs::Word, ExportAs::Rtf, ExportAs::Text, ExportAs::Pack, ExportAs::Template];
+        all.extend(ImageKind::ALL.map(image));
+        for how in all {
+            let p = dir.join(format!("out.{}", how.filter().1[0]));
+            export_to(&doc, &how, &p).unwrap();
+            assert!(std::fs::metadata(&p).unwrap().len() > 20, "{how:?}");
+            std::fs::remove_file(&p).unwrap();
+        }
+        let all = ExportAs::Image { kind: ImageKind::Png, dpi: 40.0, all: true, transparent: true };
+        export_to(&doc, &all, &dir.join("card.png")).unwrap();
+        assert!(dir.join("card 1.png").is_file());
+        assert!(export_to(&doc, &ExportAs::Html, &dir.join("no/such/folder/x.html")).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
