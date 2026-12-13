@@ -1560,7 +1560,7 @@ fn build_newsletter_template() -> Publication {
                 ..Default::default()
             }),
         },
-        // Object parked on the Publisher Scratch Area!
+        // Object parked on the Pubcraft Scratch Area!
         PubObject {
             id: 19,
             name: "Scratch Note (Off-Page)".to_owned(),

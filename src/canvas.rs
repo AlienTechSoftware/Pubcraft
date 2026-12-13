@@ -276,7 +276,7 @@ pub fn show_canvas(
 
     let canvas_resp = ui.interact(
         viewport_rect,
-        Id::unique("mspub_canvas_interact"),
+        Id::unique("pubcraft_canvas_interact"),
         Sense::click_and_drag(),
     );
 
@@ -385,7 +385,7 @@ pub fn show_canvas(
             }
         }
 
-        // Page outline (crisp light gray border matching MS Publisher)
+        // Page outline (crisp light gray border)
         let border_col = Color32::from_rgb(198, 198, 198);
         painter.rect_stroke(
             page_screen,
@@ -1502,7 +1502,7 @@ pub fn paint_object(
                 }
             }
 
-            // MS Publisher signature red "Text in Overflow" indicator
+            // Signature red "Text in Overflow" indicator
             if layout.overflowed && tb.linked_next.is_none() && rect.width() > 28.0 {
                 let badge = Rect::from_min_size(
                     pos2(rect.right() - 16.0, rect.bottom() - 14.0),
@@ -2119,7 +2119,7 @@ fn paint_rulers(
     painter.rect_filled(h_ruler, 0.0, outside_bg);
     painter.rect_filled(v_ruler, 0.0, outside_bg);
 
-    // Highlight active page span in crisp white on both rulers (just like MS Publisher)
+    // Highlight active page span in crisp white on both rulers
     let h_active = Rect::from_min_max(
         pos2(
             (page_origin.x).clamp(h_ruler.left(), h_ruler.right()),
@@ -2164,7 +2164,7 @@ fn paint_rulers(
         MeasureUnit::Points => 72.0,
     };
 
-    // Horizontal ticks (8 subdivisions per inch like MS Publisher)
+    // Horizontal ticks (8 subdivisions per inch)
     let h_clip = painter.with_clip_rect(h_ruler);
     let min_u = ((h_ruler.left() - page_origin.x) / (step_pt * zoom)).floor() as i32 - 1;
     let max_u = ((h_ruler.right() - page_origin.x) / (step_pt * zoom)).ceil() as i32 + 1;

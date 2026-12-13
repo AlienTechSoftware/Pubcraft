@@ -248,7 +248,7 @@ pub fn icon_set() -> &'static SvgIconSet {
                 current_color: "#ffffff",
                 stroke_width: Some("1.9"),
             },
-            "bytes://mspub-clone/icons/",
+            "bytes://pubcraft/icons/",
             "select",
         )
     })

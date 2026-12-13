@@ -50,7 +50,7 @@ pub struct UserPrefs {
 impl Default for UserPrefs {
     fn default() -> Self {
         Self {
-            theme: AppTheme::PublisherTeal,
+            theme: AppTheme::PubcraftTeal,
             unit: MeasureUnit::Inches,
             show_rulers: true,
             show_nav_pane: true,
@@ -62,7 +62,7 @@ impl Default for UserPrefs {
 }
 
 impl Settings for UserPrefs {
-    const APP_ID: &'static str = "craft-publisher";
+    const APP_ID: &'static str = "pubcraft";
     const SCHEMA_VERSION: u32 = 2;
 }
 
@@ -139,7 +139,7 @@ enum AlignOp {
     DistributeV,
 }
 
-pub struct PublisherApp {
+pub struct PubcraftApp {
     pub pub_doc: Publication,
     pub undo_stack: Vec<Publication>,
     pub redo_stack: Vec<Publication>,
@@ -172,13 +172,13 @@ pub struct PublisherApp {
     pub screenshot_done: bool,
 }
 
-impl PublisherApp {
+impl PubcraftApp {
     pub fn new(screenshot_target: Option<PathBuf>) -> Self {
         let (store, _) = SettingsStore::<UserPrefs>::open(Location::Auto);
         let mut prefs = store.get().clone();
         if screenshot_target.is_some() {
             // Keep clean default reference layout for automated screenshot verification.
-            prefs.theme = AppTheme::PublisherTeal;
+            prefs.theme = AppTheme::PubcraftTeal;
             prefs.show_nav_pane = true;
             prefs.show_inspector = false;
             prefs.show_rulers = true;
@@ -1284,7 +1284,7 @@ enum ReorderMode {
     Backward,
 }
 
-impl eframe::App for PublisherApp {
+impl eframe::App for PubcraftApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.handle_screenshot_step(&ctx);
@@ -1318,10 +1318,10 @@ impl eframe::App for PublisherApp {
 
         let mut pending_cmds: Vec<CommandRef> = Vec::new();
 
-        // 1. Unified MS Publisher Teal Header (Quick Access Bar + Centered Title + Ribbon Tabs)
+        // 1. Unified Pubcraft Teal Header (Quick Access Bar + Centered Title + Ribbon Tabs)
         self.show_teal_header_and_ribbon(ui, &theme, typing, &mut pending_cmds);
 
-        // 2. Bottom Light Gray MS Publisher Status Bar
+        // 2. Bottom Light Gray Pubcraft Status Bar
         self.show_status_bar(ui, &theme, &mut pending_cmds);
 
         // 3. Dockable Side Panes via craft_ui::panes::PaneHost
@@ -1340,7 +1340,7 @@ impl eframe::App for PublisherApp {
                 theme: &theme,
                 pending_cmds: &mut pending_cmds,
             };
-            PaneHost::new(Id::unique("mspub_panes"))
+            PaneHost::new(Id::unique("pubcraft_panes"))
                 .policy(SidePolicy::Columns)
                 .max_fraction(0.35)
                 .body_margin(Margin::same(6))
@@ -1424,7 +1424,7 @@ impl eframe::App for PublisherApp {
         // Right-click canvas context menu
         if let Some(pos) = self.context_menu_pos {
             let mut close_ctx = false;
-            egui::Area::new(Id::unique("mspub_ctx_menu"))
+            egui::Area::new(Id::unique("pubcraft_ctx_menu"))
                 .fixed_pos(pos)
                 .order(egui::Order::Foreground)
                 .show(&ctx, |ui| {
@@ -1502,7 +1502,7 @@ impl eframe::App for PublisherApp {
     }
 }
 
-impl PublisherApp {
+impl PubcraftApp {
     fn show_teal_header_and_ribbon(
         &mut self,
         ui: &mut Ui,
@@ -1513,11 +1513,11 @@ impl PublisherApp {
         let has_sel = !self.canvas.selected_ids.is_empty();
 
         // Top Teal Header Strip: Row 1 (Quick Access + Title) + Row 2 (File + Ribbon Tabs)
-        egui::Panel::top("mspub_teal_chrome")
+        egui::Panel::top("pubcraft_teal_chrome")
             .frame(Frame::new().fill(theme.title_bg).inner_margin(Margin::ZERO))
             .show_separator_line(false)
             .show(ui, |ui| {
-                // Row 1: Quick Access Toolbar (left) + Centered Title ("Publication1 - Publisher")
+                // Row 1: Quick Access Toolbar (left) + Centered Title ("Publication1 - Pubcraft")
                 Frame::new()
                     .fill(theme.title_bg)
                     .inner_margin(Margin {
@@ -1638,9 +1638,9 @@ impl PublisherApp {
                             }
                         });
 
-                        // Centered title matching "Publication1 - Publisher" in reference pictures
+                        // Centered title ("Publication1 - Pubcraft")
                         let dirty = if self.pub_doc.dirty { "*" } else { "" };
-                        let title_text = format!("{}{}  -  Publisher", self.pub_doc.title, dirty);
+                        let title_text = format!("{}{}  -  Pubcraft", self.pub_doc.title, dirty);
                         ui.painter().text(
                             pos2(row_rect.center().x, row_rect.top() + 10.0),
                             Align2::CENTER_CENTER,
@@ -1717,7 +1717,7 @@ impl PublisherApp {
             });
 
         // Ribbon Body Strip (#F3F3F3 flat Office 2016 ribbon)
-        egui::Panel::top("mspub_ribbon_body")
+        egui::Panel::top("pubcraft_ribbon_body")
             .frame(Frame::new().fill(theme.ribbon_bg).inner_margin(Margin {
                 left: 6,
                 right: 6,
@@ -2658,7 +2658,7 @@ impl PublisherApp {
         ui.horizontal(|ui| {
             flat_ribbon_group(ui, theme, "Help & Shortcuts", |ui| {
                 ui.vertical(|ui| {
-                    ui.label("Craft Publisher — Desktop Publishing built with craft-libs (craft-ui, craft-menu, craft-keymap, craft-text, craft-pdf, craft-print)");
+                    ui.label("Pubcraft — Desktop Publishing built with craft-libs (craft-ui, craft-menu, craft-keymap, craft-text, craft-pdf, craft-print)");
                     ui.small("Shortcuts: Ctrl+N Templates • Ctrl+S Save • Ctrl+E Export PDF • Ctrl+P Print • Ctrl+Z/Y Undo/Redo • Double-click text/table to edit");
                 });
             });
@@ -2738,7 +2738,7 @@ impl PublisherApp {
     }
 
     fn show_status_bar(&mut self, ui: &mut Ui, theme: &ThemeTokens, pending: &mut Vec<CommandRef>) {
-        egui::Panel::bottom("mspub_status_bar")
+        egui::Panel::bottom("pubcraft_status_bar")
             .frame(
                 Frame::new()
                     .fill(theme.status_bg)
@@ -2874,8 +2874,8 @@ impl PublisherApp {
         active_tab: BackstageTab,
         theme: &ThemeTokens,
     ) {
-        // Left solid Publisher Teal Backstage rail (matching picture-3, picture-4, picture-5!)
-        egui::Panel::left("mspub_backstage_rail")
+        // Left solid Pubcraft Teal Backstage rail
+        egui::Panel::left("pubcraft_backstage_rail")
             .exact_size(136.0)
             .resizable(false)
             .frame(
@@ -3152,7 +3152,7 @@ impl PublisherApp {
                                 let _ = self.print_state.begin(rx);
                             }
                             ui.add_space(10.0);
-                            self.print_state.show(ui, Id::unique("mspub_print_ui"), &discover, &labels);
+                            self.print_state.show(ui, Id::unique("pubcraft_print_ui"), &discover, &labels);
                             if let Some(msg) = &self.print_state.message {
                                 ui.add_space(6.0);
                                 ui.small(format!("Status: {msg:?}"));
@@ -3568,7 +3568,7 @@ impl PublisherApp {
 }
 
 struct HostAdapter<'a> {
-    app: &'a mut PublisherApp,
+    app: &'a mut PubcraftApp,
     theme: &'a ThemeTokens,
     pending_cmds: &'a mut Vec<CommandRef>,
 }

@@ -381,8 +381,8 @@ pub fn render_publication_pdf(pub_doc: &Publication) -> Result<Vec<u8>, WriteErr
     let [pw, ph] = pub_doc.page_dims_pt();
     let font = load_system_font();
     let metadata = Metadata {
-        creator: "Craft Publisher".into(),
-        producer: "Craft Publisher (craft-pdf / krilla)".into(),
+        creator: "Pubcraft".into(),
+        producer: "Pubcraft (craft-pdf / krilla)".into(),
         title: Some(pub_doc.title.clone()),
         ..Default::default()
     };

@@ -12,7 +12,7 @@ mod ui;
 
 use std::path::PathBuf;
 
-use ui::PublisherApp;
+use ui::PubcraftApp;
 
 fn parse_screenshot_arg() -> Option<PathBuf> {
     let mut args = std::env::args().skip(1);
@@ -33,9 +33,9 @@ fn main() -> eframe::Result {
     let screenshot_target = parse_screenshot_arg();
     let is_screenshot = screenshot_target.is_some();
 
-    let choice = craft_window::Choice::probe(craft_window::Prefix::new("MSPUB"));
+    let choice = craft_window::Choice::probe(craft_window::Prefix::new("PUBCRAFT"));
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Publisher — Craft")
+        .with_title("Pubcraft")
         .with_inner_size([1360.0, 860.0])
         .with_min_inner_size([900.0, 600.0]);
     viewport = craft_window::decorate(viewport, choice.frame());
@@ -68,11 +68,11 @@ fn main() -> eframe::Result {
     };
 
     eframe::run_native(
-        "Craft Publisher",
+        "Pubcraft",
         options,
         Box::new(move |cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
-            Ok(Box::new(PublisherApp::new(screenshot_target)))
+            Ok(Box::new(PubcraftApp::new(screenshot_target)))
         }),
     )
 }

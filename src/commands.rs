@@ -405,6 +405,6 @@ pub fn build_menu_bar(keymap: &Keymap, state: MenuUiState) -> MenuBar {
         }
     });
 
-    let laid = layout(&bar, Target::current(), &LayoutOptions::new("Publisher"));
+    let laid = layout(&bar, Target::current(), &LayoutOptions::new("Pubcraft"));
     laid.bar
 }

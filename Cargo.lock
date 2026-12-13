@@ -2303,29 +2303,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mspub-clone"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "craft-atomic",
- "craft-keymap",
- "craft-menu",
- "craft-pdf",
- "craft-print",
- "craft-quit",
- "craft-settings",
- "craft-text",
- "craft-ui",
- "craft-window",
- "eframe",
- "egui",
- "egui_extras",
- "image",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "muda"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3078,6 +3055,29 @@ name = "profiling"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
+
+[[package]]
+name = "pubcraft"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "craft-atomic",
+ "craft-keymap",
+ "craft-menu",
+ "craft-pdf",
+ "craft-print",
+ "craft-quit",
+ "craft-settings",
+ "craft-text",
+ "craft-ui",
+ "craft-window",
+ "eframe",
+ "egui",
+ "egui_extras",
+ "image",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "pxfm"

@@ -32,18 +32,18 @@ jobs:
           - platform: linux-x86_64
             os: linux
             runner: ubuntu-24.04
-            bin: target/release/mspub-clone
-            archive: craft-publisher-linux-x86_64.tar.gz
+            bin: target/release/pubcraft
+            archive: pubcraft-linux-x86_64.tar.gz
           - platform: windows-x86_64
             os: windows
             runner: windows-2025
-            bin: target/release/mspub-clone.exe
-            archive: craft-publisher-windows-x86_64.zip
+            bin: target/release/pubcraft.exe
+            archive: pubcraft-windows-x86_64.zip
           - platform: macos-arm64
             os: macos
             runner: macos-15
-            bin: target/release/mspub-clone
-            archive: craft-publisher-macos-arm64.tar.gz
+            bin: target/release/pubcraft
+            archive: pubcraft-macos-arm64.tar.gz
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -83,7 +83,7 @@ jobs:
           subject-path: ${{ matrix.archive }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: craft-publisher-${{ matrix.platform }}
+          name: pubcraft-${{ matrix.platform }}
           path: ${{ matrix.archive }}
 
   draft-release:
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: craft-publisher-*
+          pattern: pubcraft-*
           path: dist
           merge-multiple: true
       - name: Generate SHA256SUMS.txt
@@ -114,4 +114,4 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
             tag="v${version}-dev.${GITHUB_SHA::7}"
           fi
-          gh release create "$tag" dist/* --draft --prerelease --target "$GITHUB_SHA" --title "Craft Publisher $tag" --generate-notes
+          gh release create "$tag" dist/* --draft --prerelease --target "$GITHUB_SHA" --title "Pubcraft $tag" --generate-notes

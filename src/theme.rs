@@ -9,17 +9,17 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum AppTheme {
     #[default]
-    PublisherTeal,
+    PubcraftTeal,
     ClassicGray,
     DarkStudio,
 }
 
 impl AppTheme {
-    pub const ALL: [Self; 3] = [Self::PublisherTeal, Self::ClassicGray, Self::DarkStudio];
+    pub const ALL: [Self; 3] = [Self::PubcraftTeal, Self::ClassicGray, Self::DarkStudio];
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::PublisherTeal => "Publisher Teal (Office)",
+            Self::PubcraftTeal => "Pubcraft Teal",
             Self::ClassicGray => "Classic Light Gray",
             Self::DarkStudio => "Dark Studio",
         }
@@ -52,7 +52,7 @@ pub struct ThemeTokens {
 impl ThemeTokens {
     pub fn for_theme(theme: AppTheme) -> Self {
         match theme {
-            AppTheme::PublisherTeal => Self {
+            AppTheme::PubcraftTeal => Self {
                 dark: false,
                 title_bg: Color32::from_rgb(7, 117, 104),
                 title_fg: Color32::WHITE,

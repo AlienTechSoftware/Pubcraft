@@ -1,11 +1,11 @@
 [package]
-name = "mspub-clone"
+name = "pubcraft"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 
 [[bin]]
-name = "mspub-clone"
+name = "pubcraft"
 path = "src/main.rs"
 
 [dependencies]
