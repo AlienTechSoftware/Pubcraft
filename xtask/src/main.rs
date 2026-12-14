@@ -157,7 +157,7 @@ fn read(path: &str) -> Result<String, String> {
 /// Files that are somebody's work rather than source text.
 fn is_asset(f: &str) -> bool {
     const KINDS: &[&str] =
-        &["ttf", "otf", "ttc", "woff2", "png", "jpg", "jpeg", "gif", "ico", "icns", "svg", "dic", "aff", "dat", "pubx", "docx", "xlsx"];
+        &["ttf", "otf", "ttc", "woff2", "png", "jpg", "jpeg", "gif", "ico", "icns", "svg", "dic", "aff", "dat", "pub", "pubx", "docx", "xlsx"];
     Path::new(f).extension().and_then(|e| e.to_str()).is_some_and(|e| KINDS.contains(&e.to_lowercase().as_str()))
 }
 

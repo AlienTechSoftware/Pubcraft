@@ -196,7 +196,7 @@ impl App {
         let pictures = pubcraft_core::picture::EXTENSIONS;
         let mut save = false;
         d = match &purpose {
-            Purpose::Open => d.set_title("Open Publication").add_filter("Pubcraft publications", &["pubx"]).add_filter("All files", &["*"]),
+            Purpose::Open => d.set_title("Open Publication").add_filter("Publications", &["pubx", "pub"]).add_filter("All files", &["*"]),
             Purpose::SaveAs(_) => {
                 save = true;
                 d.set_title("Save As").add_filter("Pubcraft publication", &["pubx"]).set_file_name(format!("{stem}.pubx"))
@@ -408,7 +408,11 @@ impl App {
         match store::open(path) {
             Ok(doc) => {
                 self.remember(path);
+                let copy = doc.file_path.is_none();
                 self.show_document(doc);
+                if copy {
+                    self.say("Opened from a Publisher file, which stays as it is. Save keeps your work in a new .pubx file.");
+                }
             }
             Err(e) => self.fail("Open", e),
         }

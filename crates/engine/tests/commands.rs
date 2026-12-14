@@ -167,6 +167,22 @@ fn files_are_not_written_over_unasked() {
     assert_eq!(s.doc.pages.len(), 2);
 }
 
+/// A Publisher file opens, and what becomes of it is saved beside it, never over it.
+#[test]
+fn publisher_files_open_and_stay_as_they_are() {
+    let dir = tempfile::tempdir().unwrap();
+    let original = dir.path().join("words.pub");
+    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/pub/words.pub")).unwrap();
+    std::fs::write(&original, &bytes).unwrap();
+    let mut s = session(TemplateKind::BlankLetter);
+    ok(&mut s, "publication.open", &[&format!("path={}", original.display()), "discard=true"]);
+    assert!(!ok(&mut s, "text.find", &["text=Bold red 20"]).as_array().unwrap().is_empty());
+    err(&mut s, "publication.save", &[]);
+    assert!(err(&mut s, "publication.save", &[&format!("path={}", original.display()), "overwrite=true"]).contains(".pubx"));
+    ok(&mut s, "publication.save", &[&format!("path={}", dir.path().join("words.pubx").display())]);
+    assert_eq!(std::fs::read(&original).unwrap(), bytes);
+}
+
 /// What the lists offer is what the commands take.
 #[test]
 fn everything_listed_can_be_used() {

@@ -55,7 +55,7 @@ commands! {
         opt("template", Text, "one of `list.templates`; a blank page when left out"),
         opt("discard", Flag, "give up unsaved changes to the open one"),
     ] new;
-    "publication.open" Replaces "Open a .pubx file" [PATH, opt("discard", Flag, "give up unsaved changes to the open one")] open;
+    "publication.open" Replaces "Open a .pubx file, or a .pub file of Microsoft Publisher" [PATH, opt("discard", Flag, "give up unsaved changes to the open one")] open;
     "publication.save" Writes "Save the publication, to another file if one is named" [
         opt("path", Text, "where to; the file it was opened from when left out"), OVERWRITE,
     ] save;

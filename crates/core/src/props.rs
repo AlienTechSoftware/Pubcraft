@@ -458,6 +458,10 @@ pub struct RichText {
     /// Left, top, right and bottom margins, when they are not all `margin_pt`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub insets: Option<[f32; 4]>,
+    /// Set lines as Publisher does: the gap a font asks for between lines lies above its letters,
+    /// and what line spacing adds below them. Otherwise both are shared out evenly.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gap_above: bool,
 }
 
 impl RichText {
@@ -928,6 +932,11 @@ pub struct CellStyle {
     pub valign: Option<VAlign>,
     #[serde(skip_serializing_if = "CharPatch::is_empty")]
     pub text: CharPatch,
+    #[serde(skip_serializing_if = "ParaPatch::is_empty")]
+    pub para: ParaPatch,
+    /// Left, top, right and bottom margins; `None` keeps the table's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub insets: Option<[f32; 4]>,
     /// Left, top, right and bottom borders; `None` keeps the table's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub borders: Option<[Option<(Rgba, f32)>; 4]>,
@@ -970,6 +979,9 @@ pub struct TableLayout {
     pub grow_to_fit: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cell_margin: Option<f32>,
+    /// As `RichText::gap_above`, for every cell.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub gap_above: bool,
 }
 
 // ---------------------------------------------------------------------------------------------

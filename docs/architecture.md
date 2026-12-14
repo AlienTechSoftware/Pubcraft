@@ -1,9 +1,9 @@
 # How Pubcraft is put together
 
 ```
-  .pubx  .docx  .rtf  .csv  .xlsx
+  .pubx  .pub  .docx  .rtf  .csv  .xlsx
      \____________|____________/
-             import, store
+        import, publisher, store
                   |
    ops  -->  Publication (model, props)  <--  Session (selection, caret, undo)
                   |                                  ^
@@ -20,6 +20,7 @@
 - **`crates/core`** is everything but the window. It runs in tests, without a display.
   - `model` and `props` are what a `.pubx` file holds, as JSON. `store` reads and writes it, and puts
     damaged or old files right.
+  - `publisher` reads Microsoft Publisher's files. [What is known of them](pub-format.md) is written down.
   - `ops` changes a publication; `session` adds what is selected, the caret and undo.
   - `layout` sets text: shaping, line breaks, hyphens, columns, linked boxes, text around objects.
   - `render` turns pages into a `Scene`: filled paths, pictures, clips, groups. Nothing after this

@@ -18,6 +18,7 @@ pub mod pdf;
 pub mod picture;
 pub mod press;
 pub mod props;
+pub mod publisher;
 pub mod raster;
 pub mod render;
 pub mod scene;

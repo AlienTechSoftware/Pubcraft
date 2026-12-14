@@ -3884,6 +3884,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "craft-atomic",
+ "craft-cfb",
  "craft-cms",
  "craft-csv",
  "craft-docx",

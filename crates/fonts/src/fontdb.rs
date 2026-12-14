@@ -335,6 +335,32 @@ impl FontFace {
     pub fn vertical_metrics(&self) -> (f64, f64) {
         (self.ascent, self.descent)
     }
+    /// What one single-spaced line takes above and below its baseline, as shares of the font's size,
+    /// the way Publisher counts, measured with forty-two fonts. A font whose OS/2 table is of version 2
+    /// or newer gives its typographic ascent with the line gap on top, and its typographic descent. An
+    /// older one gives its `hhea` line or its Windows line, whichever is taller. So does a font whose
+    /// typographic line is too low to hold its letters, as Courier New's is.
+    pub fn typographic_line(&self) -> (f64, f64) {
+        use skrifa::raw::TableProvider;
+        let font = self.skrifa();
+        let usable = |(a, d): &(f64, f64)| *a > 0.0 && *d >= 0.0;
+        let os2 = font.as_ref().and_then(|f| f.os2().ok());
+        let hhea = font.as_ref().and_then(|f| f.hhea().ok()).map(|h| {
+            let gap = f64::from(h.line_gap().to_i16()).max(0.0);
+            (f64::from(h.ascender().to_i16()) + gap, -f64::from(h.descender().to_i16()))
+        });
+        let win = os2.as_ref().map(|o| (f64::from(o.us_win_ascent()), f64::from(o.us_win_descent())));
+        let typo = os2.as_ref().filter(|o| o.version() >= 2).map(|o| {
+            let gap = f64::from(o.s_typo_line_gap()).max(0.0);
+            (f64::from(o.s_typo_ascender()) + gap, -f64::from(o.s_typo_descender()))
+        });
+        let (up, down) = typo
+            .filter(usable)
+            .filter(|(a, d)| a + d >= 0.9 * self.upem)
+            .or_else(|| hhea.into_iter().chain(win).filter(usable).reduce(|a, b| if b.0 + b.1 > a.0 + a.1 { b } else { a }))
+            .unwrap_or((self.ascent, self.descent.abs()));
+        (up / self.upem, down / self.upem)
+    }
     /// Every mapped character and its glyph id, sorted by code point (the Glyphs panel).
     pub fn chars(&self) -> Vec<(char, u32)> {
         let Some(f) = self.skrifa() else { return vec![] };
