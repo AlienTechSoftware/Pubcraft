@@ -10,7 +10,8 @@ pictures you attach. For a missing feature, say how Publisher does it.
 
 Security problems go [elsewhere](SECURITY.md).
 
-**Publisher files you may share are worth a lot**: without them nobody can write a `.pub` reader. Make them
+**Publisher files you may share are worth a lot**, above all from versions older than 2019: they show what
+the [`.pub` reader](docs/pub-format.md) gets wrong. Make them
 yourself, with made-up content, and add a PDF that Publisher exported from each.
 
 ## Changing something

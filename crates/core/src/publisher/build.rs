@@ -1,0 +1,520 @@
+//! The publication, from what the streams say.
+
+use std::collections::{HashMap, HashSet};
+
+use kurbo::{Affine, Point};
+
+use super::escher::{Drawings, Part, Props, Shape};
+use super::looks::{self, length};
+use super::quill::{Para, Quill, Story};
+use super::tagged::{Fields, index};
+use super::{Colors, Contents, forms, words};
+use crate::model::*;
+
+const EMU: f64 = 12_700.0;
+const MAX_PAGES: usize = 5000;
+/// Most objects, and most cells of tables, in one publication.
+const MAX_OBJECTS: usize = 200_000;
+const MAX_CELLS: usize = 1_000_000;
+const MAX_SIDE: usize = 500;
+/// How deep groups go.
+const MAX_DEPTH: usize = 32;
+
+/// Objects of the contents, by what they are.
+const PAGE: u32 = 0x43;
+const DOCUMENT: u32 = 0x44;
+const TABLE: u32 = 0x10;
+
+/// Publisher keeps four more pages than it shows, at the end of the list, with nothing on them.
+/// Nothing else sets them apart, but every publication is made with them and so they always have
+/// the same numbers.
+const SPARE_PAGES: [u32; 4] = [0x10d, 0x110, 0x113, 0x117];
+
+pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], pictures: &[u8]) -> Option<Publication> {
+    let main = contents.fields(contents.first(DOCUMENT)?);
+    let size = main.block(0x12)?;
+    let [w, h] = [size.num(1)?, size.num(2)?].map(|v| (f64::from(v) / EMU) as f32);
+    if !(1.0..=20_000.0).contains(&w) || !(1.0..=20_000.0).contains(&h) {
+        return None;
+    }
+    let mut doc = Publication::from_template(TemplateKind::BlankLetter);
+    let named = PageSizePreset::ALL_NAMED.into_iter().find(|p| {
+        let [a, b] = p.size_pt();
+        (a.min(b) - w.min(h)).abs() < 0.5 && (a.max(b) - w.max(h)).abs() < 0.5
+    });
+    doc.page_size = named.unwrap_or(PageSizePreset::Custom(w, h));
+    doc.orientation = Orientation::of([w, h]);
+
+    let mut colors = Colors::default();
+    if let Some(scheme) = main.num(0x22).map(|n| contents.fields(n)) {
+        for (to, c) in colors.0.iter_mut().zip(scheme.blocks(2)) {
+            *to = super::bgr(c.num(1).unwrap_or(0));
+        }
+        let c = colors.0;
+        let palette = ColorPalette { primary: c[1], secondary: c[2], accent1: c[3], accent2: c[4], accent3: c[5], text_dark: c[0], muted: c[6] };
+        doc.settings.custom_colors = Some(CustomColors(palette));
+    }
+    let quill = Quill::read(quill, &colors);
+    let font = quill.default_font();
+    doc.font_scheme = format!("{font} / {font}");
+
+    let mut drawings = Drawings::read(shapes, pictures);
+    let mut on_page = HashMap::new();
+    for (i, s) in std::mem::take(&mut drawings.shapes).into_iter().enumerate() {
+        if let Some(n) = s.object {
+            on_page.insert(n, (i, s));
+        }
+    }
+    let mut parts: HashMap<u32, Vec<&Shape<'_>>> = HashMap::new();
+    for s in &drawings.parts {
+        parts.entry(s.part.table.unwrap_or(0)).or_default().push(s);
+    }
+    let mut b = Build { contents, quill: &quill, drawings: &drawings, colors, parts, next: 1, cells: 0, boxes: HashMap::new() };
+
+    let (mut masters, mut pages) = (Vec::new(), Vec::new());
+    for n in main.numbers(2).into_iter().take(MAX_PAGES) {
+        if contents.kind(n) != Some(PAGE) {
+            continue;
+        }
+        let page = contents.fields(n);
+        // Back to front is the order of the drawing, not of the page's own list.
+        let mut own: Vec<(usize, Shape<'_>)> = page.numbers(2).into_iter().filter_map(|s| on_page.remove(&s)).collect();
+        own.sort_by_key(|s| s.0);
+        let mut objects = Vec::new();
+        for (_, s) in &own {
+            b.object(s, &Ground::page([f64::from(w), f64::from(h)]), None, 0, &mut objects);
+        }
+        let background = page.num(0x0a).and_then(|s| on_page.remove(&s)).map(|s| b.fill(&s.1.props));
+        if let Some(letter) = page.text(0x0e) {
+            let master = MasterPage {
+                id: b.id(),
+                name: page.text(0x0f).unwrap_or_else(|| format!("Master {letter}")),
+                header_text: String::new(),
+                footer_text: String::new(),
+                show_page_number: false,
+                accent: colors.0[1],
+                objects,
+            };
+            masters.push((n, background, page.num(3), master));
+        } else if !(objects.is_empty() && background.is_none() && SPARE_PAGES.contains(&n)) {
+            pages.push((page, background, objects));
+        }
+    }
+    if pages.is_empty() {
+        pages.push(Default::default());
+    }
+
+    let mut margins = None;
+    doc.pages.clear();
+    for (i, (page, background, objects)) in pages.into_iter().enumerate() {
+        let master = page.num(0x0d).and_then(|n| masters.iter().find(|m| m.0 == n));
+        let hidden = page.on(7).unwrap_or(false);
+        margins = margins.or_else(|| sides(contents, master?.2?, [w, h]));
+        // A page shows its master's background where it has none.
+        let shown = background.or_else(|| master.filter(|_| !hidden).and_then(|m| m.1.clone()));
+        let (plain, fill) = shown.unwrap_or(([255; 4], None));
+        doc.pages.push(PubPage {
+            id: b.id(),
+            name: (i + 1).to_string(),
+            master_id: master.map(|m| m.3.id),
+            background: PageBackground::Solid(if plain[3] == 0 { [255; 4] } else { plain }),
+            objects,
+            hide_master: hidden,
+            background_fill: fill,
+            section: None,
+        });
+    }
+    if let Some(m) = margins {
+        doc.margins = m;
+    }
+    doc.masters = masters.into_iter().map(|m| m.3).collect();
+    b.fill_boxes(&mut doc);
+    doc.next_id = b.next;
+    Some(doc)
+}
+
+/// The margins a master's guides make: left, right, top and bottom come first in their list.
+fn sides(contents: &Contents<'_>, guides: u32, [w, h]: [f32; 2]) -> Option<Margins> {
+    let g = contents.fields(guides).blocks(2);
+    let at = |i: usize| g.get(i).and_then(|g| g.num(1)).map(|v| (f64::from(v) / EMU) as f32);
+    let m = Margins { left: at(0)?, right: w - at(1)?, top: at(2)?, bottom: h - at(3)? };
+    let fits = |a: f32, b: f32, all: f32| a >= -0.01 && b >= -0.01 && a + b < all;
+    (fits(m.left, m.right, w) && fits(m.top, m.bottom, h)).then(|| Margins {
+        top: m.top.max(0.0),
+        bottom: m.bottom.max(0.0),
+        left: m.left.max(0.0),
+        right: m.right.max(0.0),
+    })
+}
+
+/// What a shape is placed on: the page, or the group it is in.
+struct Ground {
+    /// From the measure its places are in to points on the page.
+    to_page: Affine,
+    /// Points to one of that measure, across and down.
+    scale: [f64; 2],
+    turn: f64,
+    flip: [bool; 2],
+}
+
+impl Ground {
+    /// Places count from the middle of the page.
+    fn page([w, h]: [f64; 2]) -> Self {
+        Self { to_page: Affine::translate((w / 2.0, h / 2.0)) * Affine::scale(1.0 / EMU), scale: [1.0 / EMU; 2], turn: 0.0, flip: [false; 2] }
+    }
+}
+
+/// A shape's box on the page before it is turned, its turn in degrees and its flips.
+struct Spot {
+    center: Point,
+    size: [f64; 2],
+    turn: f64,
+    flip: [bool; 2],
+}
+
+impl Spot {
+    fn of(s: &Shape<'_>, on: &Ground) -> Option<Self> {
+        let [l, t, r, b] = s.place?;
+        let mut turn = f64::from(s.props.fixed(4).unwrap_or(0.0));
+        // What is flipped one way is kept with its turn the other way round.
+        if s.flip[0] != s.flip[1] {
+            turn = -turn;
+        }
+        let mut size = [(r - l).abs() * on.scale[0], (b - t).abs() * on.scale[1]];
+        // The box of what is turned nearer to its side than to upright is kept lying on that side.
+        if (45.0..135.0).contains(&turn.rem_euclid(180.0)) {
+            size.swap(0, 1);
+        }
+        if on.flip[0] != on.flip[1] {
+            turn = -turn;
+        }
+        let flip = [s.flip[0] != on.flip[0], s.flip[1] != on.flip[1]];
+        Some(Self { center: on.to_page * Point::new((l + r) / 2.0, (t + b) / 2.0), size, turn: (on.turn + turn).rem_euclid(360.0), flip })
+    }
+
+    /// For the shapes in a group here, whose places are in `space`.
+    fn ground(&self, [l, t, r, b]: [f64; 4]) -> Ground {
+        let part = |size: f64, from: f64, to: f64| if (to - from).abs() > 0.5 { size / (to - from).abs() } else { 1.0 / EMU };
+        let scale = [part(self.size[0], l, r), part(self.size[1], t, b)];
+        let sign = self.flip.map(|f| if f { -1.0 } else { 1.0 });
+        let to_page = Affine::translate(self.center.to_vec2())
+            * Affine::rotate(self.turn.to_radians())
+            * Affine::scale_non_uniform(sign[0] * scale[0], sign[1] * scale[1])
+            * Affine::translate((-(l + r) / 2.0, -(t + b) / 2.0));
+        Ground { to_page, scale, turn: self.turn, flip: self.flip }
+    }
+
+    fn rect(&self) -> [f32; 4] {
+        let [w, h] = self.size;
+        [self.center.x - w / 2.0, self.center.y - h / 2.0, w, h].map(|v| v as f32)
+    }
+}
+
+pub(super) struct Build<'a> {
+    contents: &'a Contents<'a>,
+    quill: &'a Quill<'a>,
+    pub(super) drawings: &'a Drawings<'a>,
+    pub(super) colors: Colors,
+    /// How each table's cells and edges look.
+    parts: HashMap<u32, Vec<&'a Shape<'a>>>,
+    next: u64,
+    cells: usize,
+    /// The text boxes each story runs through: their place in it, and which they are.
+    boxes: HashMap<u32, Vec<(u32, u64)>>,
+}
+
+impl Build<'_> {
+    fn id(&mut self) -> u64 {
+        self.next += 1;
+        self.next - 1
+    }
+
+    /// The objects shape `s` becomes, added to `out`.
+    fn object(&mut self, s: &Shape<'_>, on: &Ground, group: Option<u64>, depth: usize, out: &mut Vec<PubObject>) {
+        let Some(mut spot) = Spot::of(s, on) else { return };
+        if out.len() >= MAX_OBJECTS || depth > MAX_DEPTH {
+            return;
+        }
+        if !s.children.is_empty() {
+            // Only one level of groups here, so what is in inner ones joins the outer.
+            let id = group.unwrap_or_else(|| self.id());
+            let ground = spot.ground(s.space);
+            for c in &s.children {
+                self.object(c, &ground, Some(id), depth + 1, out);
+            }
+            return;
+        }
+        let about = s.object.map(|n| self.contents.fields(n)).unwrap_or_default();
+        let p = &s.props;
+        // The old one is wide at the top.
+        if forms::name(s.form) == Some("trapezoid") {
+            spot.flip[1] = !spot.flip[1];
+        }
+        // WordArt with upright letters under each other is kept as a line of letters on their backs,
+        // turned. Here it stands in a box that is not turned.
+        if forms::warp(s.form).is_some() && s.props.on(0xff, 0x2000) == Some(true) && (45.0..135.0).contains(&spot.turn) {
+            spot.turn -= 90.0;
+            spot.size.swap(0, 1);
+        }
+        let is_table = s.object.is_some_and(|n| self.contents.kind(n) == Some(TABLE));
+        let boxy = s.form == 202 || is_table;
+        let gaps = [0x384, 0x385, 0x386, 0x387].map(|id| length(p, id, 2.88));
+        let mut props = ObjectProps {
+            flip_h: spot.flip[0],
+            flip_v: spot.flip[1],
+            wrap: match (about.num(4), about.num(5)) {
+                (Some(0), _) => WrapMode::None,
+                (None, Some(4)) => WrapMode::TopAndBottom,
+                (None | Some(1), _) => WrapMode::Square,
+                // Text goes around what there is to see of the object, which for a bare box is nothing.
+                (Some(3), _) if s.form == 202 && self.fill(p) == ([0; 4], None) && self.line(p).is_none() => WrapMode::None,
+                _ if boxy => WrapMode::Square,
+                _ => WrapMode::Tight,
+            },
+            wrap_gap: gaps.iter().sum::<f32>() / 4.0,
+            shadow: self.shadow(p),
+            alt_text: p.text(0x381).unwrap_or_default(),
+            ..ObjectProps::default()
+        };
+        let mut together = group;
+        let kinds = if is_table {
+            self.table(s.object.unwrap_or(0), &about).map(PubObjectKind::Table).into_iter().collect()
+        } else if let Some(warp) = forms::warp(s.form) {
+            vec![PubObjectKind::WordArt(self.word_art(p, warp))]
+        } else if let Some(pic) = self.picture(p, &mut props) {
+            vec![PubObjectKind::Picture(pic)]
+        } else if boxy {
+            let mut tb = self.frame(p, &about);
+            (tb.fill, props.fill) = self.fill(p);
+            tb.rich.columns = p.num(0x8c).unwrap_or(0).min(60) as u8;
+            tb.rich.column_gap = if tb.rich.columns > 1 { length(p, 0x8d, 5.76) } else { 0.0 };
+            if let Some(line) = self.line(p) {
+                (tb.stroke, tb.stroke_width, props.dash) = line;
+            }
+            vec![PubObjectKind::TextBox(tb)]
+        } else {
+            let shapes = self.shape(s, &about, spot.size);
+            // An outline of several figures becomes several shapes that belong together.
+            if shapes.len() > 1 && group.is_none() {
+                together = Some(self.id());
+            }
+            shapes.into_iter().map(PubObjectKind::Shape).collect()
+        };
+        for kind in kinds {
+            let id = self.id();
+            if let (PubObjectKind::TextBox(_), Some(story)) = (&kind, about.num(0x27)) {
+                self.boxes.entry(story).or_default().push((about.num(0x28).unwrap_or(0), id));
+            }
+            out.push(PubObject {
+                id,
+                name: p.text(0x380).unwrap_or_else(|| format!("{} {id}", kind.type_name())),
+                rect_pt: spot.rect(),
+                rotation_deg: spot.turn as f32,
+                opacity: 1.0,
+                shadow: false,
+                locked: false,
+                visible: true,
+                group_id: together,
+                kind,
+                props: props.clone(),
+            });
+        }
+    }
+
+    /// An empty text box with the margins and direction a shape gives its words.
+    fn frame(&self, p: &Props<'_>, about: &Fields<'_>) -> TextBoxData {
+        // Margins count from the inside of the border.
+        let border = self.line(p).map_or(0.0, |l| l.1 / 2.0);
+        let insets = [(0x81, 7.2), (0x82, 3.6), (0x83, 7.2), (0x84, 3.6)].map(|(id, usual)| length(p, id, usual) + border);
+        let mut tb = TextBoxData {
+            text: String::new(),
+            font_family: self.quill.default_font(),
+            font_size: 10.0,
+            color: self.colors.0[0],
+            margin_pt: insets[0],
+            fill: [0; 4],
+            stroke: [0; 4],
+            // Publisher does unless told not to. Where it keeps that is not known.
+            hyphenate: true,
+            ..TextBoxData::default()
+        };
+        tb.rich.gap_above = true;
+        tb.rich.insets = insets.iter().any(|i| *i != insets[0]).then_some(insets);
+        tb.rich.valign = valign(about.num(0x35));
+        tb.rich.direction = match p.num(0x88) {
+            Some(1 | 3 | 5) => TextFlowDirection::Rotate90,
+            Some(2) => TextFlowDirection::Rotate270,
+            _ => TextFlowDirection::Horizontal,
+        };
+        tb
+    }
+
+    fn shape(&self, s: &Shape<'_>, about: &Fields<'_>, [w, h]: [f64; 2]) -> Vec<ShapeData> {
+        let p = &s.props;
+        let preset = forms::name(s.form);
+        let name = preset.unwrap_or("rect");
+        let (fill, style) = self.fill(p);
+        let (stroke, stroke_width, dash) = self.line(p).unwrap_or(([0; 4], 0.0, DashKind::Solid));
+        let story = about.num(0x27).and_then(|n| self.quill.story(n)).filter(|s| !s.is_empty());
+        let text = story.map(|s| {
+            let mut tb = self.frame(p, about);
+            words::pour(&s.paras, &mut tb);
+            Box::new(tb)
+        });
+        let data = ShapeData {
+            shape_kind: ShapeKind::Rectangle,
+            fill,
+            fill_end: None,
+            stroke,
+            stroke_width,
+            dashed: false,
+            corner_radius: 0.0,
+            style: ShapeStyle {
+                preset: Some(name.to_owned()),
+                adjust: forms::adjust(name, &std::array::from_fn(|i| p.int(0x147 + i as u16)), w, h),
+                fill: style,
+                dash,
+                arrow_start: looks::arrow(p.num(0x1d0)),
+                arrow_end: looks::arrow(p.num(0x1d1)),
+                text,
+                ..ShapeStyle::default()
+            },
+        };
+        if name == "arc" {
+            // Its line, and what it fills on its own: a slice.
+            let (line, slice) = looks::arc(p);
+            let with =
+                |path, data: ShapeData| ShapeData { style: ShapeStyle { path: Some(path), preset: None, adjust: Vec::new(), ..data.style }, ..data };
+            let filled = data.fill[3] > 0 || data.style.fill.is_some();
+            let slice = filled.then(|| with(slice, ShapeData { stroke: [0; 4], stroke_width: 0.0, ..data.clone() }));
+            return slice
+                .into_iter()
+                .chain([with(line, ShapeData { fill: [0; 4], style: ShapeStyle { fill: None, ..data.style.clone() }, ..data })])
+                .collect();
+        }
+        let paths = if preset.is_none() { looks::paths(p) } else { Vec::new() };
+        if paths.is_empty() {
+            return vec![data];
+        }
+        let mut data = data;
+        (data.style.preset, data.style.adjust) = (None, Vec::new());
+        let with = |path| ShapeData { style: ShapeStyle { path: Some(path), ..data.style.clone() }, ..data.clone() };
+        paths.into_iter().map(with).collect()
+    }
+
+    fn table(&mut self, n: u32, about: &Fields<'_>) -> Option<TableData> {
+        let side = |id| about.num(id).map(index).filter(|n| (1..=MAX_SIDE).contains(n));
+        let (rows, cols) = (side(0x66)?, side(0x67)?);
+        self.cells += rows * cols;
+        if self.cells > MAX_CELLS {
+            return None;
+        }
+        let points = |v: u32| (f64::from(v) / EMU) as f32;
+        // Columns first, then rows.
+        let sizes: Vec<f32> = about.blocks(0x6d).iter().map(|s| points(s.num(2).unwrap_or(0))).collect();
+        let look = about.num(0x6b).map(|n| self.contents.fields(n)).unwrap_or_default();
+        let cells = look.blocks(2);
+        let story = about.num(0x27).and_then(|s| self.quill.story(s)).unwrap_or_default();
+        let usual = words::usual(&story.paras);
+
+        let mut t =
+            TableData { rows, cols, cells: vec![vec![String::new(); cols]; rows], border_width: 0.0, stripe_fill: [0; 4], ..TableData::empty() };
+        t.layout.col_widths = sizes.iter().take(cols).copied().collect();
+        t.layout.row_heights = sizes.iter().skip(cols).take(rows).copied().collect();
+        if let Some(l) = &usual {
+            (t.font_size, t.layout.font, t.layout.text_color) = (l.size, Some(l.font.clone()), Some(l.color));
+        }
+        t.layout.gap_above = true;
+
+        let none = Vec::new();
+        let mut fills: HashMap<u32, Rgba> = HashMap::new();
+        // The line that starts at a point of the grid and goes right, or down.
+        let mut lines: [HashMap<(u32, u32), (Rgba, f32)>; 2] = Default::default();
+        for s in self.parts.get(&n).unwrap_or(&none) {
+            let Part { kind, cell, from, to, .. } = s.part;
+            let width = length(&s.props, 0x1cb, 0.75);
+            match (kind, self.color(&s.props, 0x181, 0x182)) {
+                (0, _) => {
+                    fills.insert(cell, self.fill(&s.props).0);
+                }
+                // A line is kept as a fill as wide as it is.
+                (1, Some(c)) if width > 0.0 => lines[0].extend((from[1]..to[1]).take(MAX_SIDE).map(|i| ((from[0], i), (c, width)))),
+                (2, Some(c)) if width > 0.0 => lines[1].extend((from[0]..to[0]).take(MAX_SIDE).map(|i| ((i, from[1]), (c, width)))),
+                _ => {}
+            }
+        }
+
+        let mut paras = story.paras.as_slice();
+        let mut done = HashSet::new();
+        for (i, c) in cells.iter().enumerate() {
+            let mut own: &[Para] = &[];
+            if let Some(n) = story.cells.get(i) {
+                (own, paras) = paras.split_at((*n).min(paras.len()));
+            }
+            let at = |id| index(c.num(id).unwrap_or(0));
+            let (r0, r1, c0, c1) = (at(1), at(2).max(at(1)).min(rows - 1), at(3), at(4).max(at(3)).min(cols - 1));
+            if r0 >= rows || c0 >= cols || !done.insert((r0, c0)) {
+                continue;
+            }
+            if r1 > r0 || c1 > c0 {
+                t.layout.merges.push(CellMerge { row: r0, col: c0, rows: r1 - r0 + 1, cols: c1 - c0 + 1 });
+            }
+            t.cells[r0][c0] = words::plain(own);
+            let line = |way: usize, r: usize, c: usize| lines[way].get(&(r as u32, c as u32)).copied();
+            let borders = [line(1, r0, c0), line(0, r0, c0), line(1, r0, c1 + 1), line(0, r1 + 1, c0)];
+            let style = CellStyle {
+                fill: Some(fills.get(&(i as u32)).copied().unwrap_or([0; 4])),
+                align: own.first().map(|p| p.look.align).filter(|a| *a != TextAlign::Left),
+                valign: Some(valign(c.num(7).map(|v| v & 3))),
+                text: match (words::usual(own), &usual) {
+                    (Some(l), Some(u)) => words::difference(&l, u),
+                    _ => CharPatch::default(),
+                },
+                para: words::cell_paragraph(own),
+                insets: Some(std::array::from_fn(|i| {
+                    // Kept as left, right, top, bottom, and counted from the inside of a border.
+                    let margin = c.num([0x0a, 0x0c, 0x0b, 0x0d][i]).map_or(0.0, points);
+                    (margin + borders[i].map_or(0.0, |b| b.1 / 2.0)).clamp(0.0, 500.0)
+                })),
+                borders: Some(borders),
+                diagonals: [false; 2],
+            };
+            t.layout.cells.push((r0, c0, style));
+        }
+        Some(t)
+    }
+
+    /// Put each story in the first of its boxes, and join them in order.
+    fn fill_boxes(&mut self, doc: &mut Publication) {
+        struct Link {
+            story: Option<Story>,
+            ends: [Option<u64>; 2],
+        }
+        let mut links: HashMap<u64, Link> = HashMap::new();
+        for (story, mut boxes) in std::mem::take(&mut self.boxes) {
+            boxes.sort_unstable();
+            for (i, (_, id)) in boxes.iter().enumerate() {
+                let other = |i: Option<usize>| i.and_then(|i| boxes.get(i)).map(|b| b.1);
+                let story = if i == 0 { self.quill.story(story) } else { None };
+                links.insert(*id, Link { story, ends: [other(i.checked_sub(1)), other(Some(i + 1))] });
+            }
+        }
+        let objects = doc.pages.iter_mut().flat_map(|p| &mut p.objects).chain(doc.masters.iter_mut().flat_map(|m| &mut m.objects));
+        for o in objects {
+            if let (PubObjectKind::TextBox(tb), Some(link)) = (&mut o.kind, links.remove(&o.id)) {
+                [tb.linked_prev, tb.linked_next] = link.ends;
+                if let Some(s) = link.story {
+                    words::pour(&s.paras, tb);
+                }
+            }
+        }
+    }
+}
+
+fn valign(v: Option<u32>) -> VAlign {
+    match v {
+        Some(1) => VAlign::Middle,
+        Some(2) => VAlign::Bottom,
+        _ => VAlign::Top,
+    }
+}

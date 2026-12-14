@@ -518,8 +518,10 @@ pub fn cell_text(t: &TableData, text: &str, st: Option<&CellStyle>, header: bool
         margin_pt: m,
         rich: RichText {
             base: st.map(|s| s.text.clone()).unwrap_or_default(),
+            base_para: st.map(|s| s.para.clone()).unwrap_or_default(),
+            gap_above: t.layout.gap_above,
             valign: st.and_then(|s| s.valign).unwrap_or(VAlign::Middle),
-            insets: Some([m, m * 0.5, m, m * 0.5]),
+            insets: Some(st.and_then(|s| s.insets).unwrap_or([m, m * 0.5, m, m * 0.5])),
             ..Default::default()
         },
         ..Default::default()

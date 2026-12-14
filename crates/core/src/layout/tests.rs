@@ -310,3 +310,31 @@ fn lines_stand_on_the_baseline_guides() {
     b.rich.base_para.on_baselines = None;
     assert!(!on(&flow(&Story::of_box(&b), &[frame], None)));
 }
+
+/// Publisher keeps what a paragraph asks for above its first line, and leaves what its last line
+/// asks for below the letters out of the reckoning.
+#[test]
+fn text_from_publisher_stands_where_publisher_puts_it() {
+    let mut b = tb("one\ntwo");
+    b.font_size = 20.0;
+    b.line_spacing = 2.0;
+    b.rich.base_para.space_before = Some(12.0);
+    let usual = lay(&b, 200.0, 300.0);
+    b.rich.gap_above = true;
+    let l = lay(&b, 200.0, 300.0);
+    let (up, down) = resolve_face(&b.font_family, false, false).typographic_line();
+    let (up, down) = (up as f32 * 20.0, down as f32 * 20.0);
+    let close = |a: f32, b: f32| assert!((a - b).abs() < 0.01, "{a} is not {b}");
+    close(l.lines[0].baseline, 12.0 + up);
+    close(l.lines[1].baseline - l.lines[0].baseline, 2.0 * 20.0 + 12.0);
+    close(l.used[0], l.lines[1].baseline + down);
+    assert!(usual.lines[0].baseline < l.lines[0].baseline, "other text has no room above its first line");
+}
+
+#[test]
+fn a_line_break_shows_nothing() {
+    let l = lay(&tb("the\u{2028}book"), 200.0, 100.0);
+    assert_eq!(shown(&l, "the\u{2028}book"), ["the", "book"]);
+    let plain = lay(&tb("the "), 200.0, 100.0);
+    assert_eq!(l.lines[0].runs[0].glyphs.last().map(|g| g.gid), plain.lines[0].runs[0].glyphs.last().map(|g| g.gid), "it is drawn as a space");
+}

@@ -527,6 +527,7 @@ struct Shaped {
     /// Paragraph-relative byte of each break and whether it is forced.
     breaks: Vec<(usize, bool)>,
     marker: Option<String>,
+    gap_above: bool,
 }
 
 fn upper(c: char) -> char {
@@ -587,10 +588,12 @@ impl Shaped {
                 let i = r.start + i;
                 let rtl = bidi.level_at(i) % 2 == 1;
                 let small = st.caps == Caps::SmallCaps && upper(c) != c;
-                let stays = pubcraft_fonts::script::joins_preceding(c) || c == ' ' || c.is_control();
+                // A line break has no glyph, so it needs no other font.
+                let blank = c == ' ' || c == '\u{2028}' || c.is_control();
+                let stays = pubcraft_fonts::script::joins_preceding(c) || blank;
                 let f = match &last {
                     Some((f, ..)) if stays || f.covers(c) && (f.id() == face.id() || !face.covers(c)) => f.clone(),
-                    _ if face.covers(c) || c.is_control() || c == ' ' => face.clone(),
+                    _ if face.covers(c) || blank => face.clone(),
                     _ => FontDb::global().fallback_for(c, face.id()).unwrap_or_else(|| face.clone()),
                 };
                 let small = match &last {
@@ -631,7 +634,7 @@ impl Shaped {
             let st = &styles[it.style];
             let raise = st.caps != Caps::None;
             it.glyphs = shape_range(&it.face, text, it.range.clone(), &ShapeParams { rtl: it.rtl, ..Default::default() }, |c| {
-                let c = if c == '\t' || c == '\r' { ' ' } else { c };
+                let c = if matches!(c, '\t' | '\r' | '\u{2028}') { ' ' } else { c };
                 if raise { upper(c) } else { c }
             });
             let unit = it.size / it.face.upem as f32 * st.scale;
@@ -654,13 +657,13 @@ impl Shaped {
                     width: width + st.tracking,
                     item: n,
                     glyphs: glyphs.clone(),
-                    space: piece == " " || piece == "\u{a0}",
+                    space: matches!(piece, " " | "\u{a0}" | "\u{2028}"),
                     tab: piece.starts_with('\t'),
                 });
             }
         }
         let breaks = line_breaks(text, &BreakOptions::default()).into_iter().map(|b| (b.offset, b.mandatory && b.offset < text.len())).collect();
-        Self { range, index, style, styles, items, cells, breaks, marker }
+        Self { range, index, style, styles, items, cells, breaks, marker, gap_above: story.rich.gap_above }
     }
 
     /// Ascent and descent wanted around the baseline by the characters of `cells`.
@@ -676,18 +679,36 @@ impl Shaped {
             let st = &self.styles[it.style];
             if st.size >= size {
                 size = st.size;
-                let u = st.size / it.face.upem as f32;
-                asc = asc.max(it.face.ascent as f32 * u);
-                desc = desc.max(-it.face.descent as f32 * u);
+                let (a, d) = self.extent(&it.face, st.size);
+                (asc, desc) = (asc.max(a), desc.max(d));
             }
         }
         if size == 0.0 {
             let st = &self.styles[0];
             let f = resolve_face(&st.font, st.bold, st.italic);
-            let u = st.size / f.upem as f32;
-            return (st.size, f.ascent as f32 * u, -f.descent as f32 * u);
+            let (a, d) = self.extent(&f, st.size);
+            return (st.size, a, d);
         }
         (size, asc, desc)
+    }
+
+    /// What a line of `face` takes above and below its baseline.
+    fn extent(&self, face: &FontFace, size: f32) -> (f32, f32) {
+        if self.gap_above {
+            let (a, d) = face.typographic_line();
+            return (a as f32 * size, d as f32 * size);
+        }
+        let u = size / face.upem as f32;
+        (face.ascent as f32 * u, -face.descent as f32 * u)
+    }
+
+    /// How far down a line `height` high its baseline is.
+    fn baseline(&self, height: f32, asc: f32, desc: f32) -> f32 {
+        match self.gap_above {
+            // A line too low for its letters is pressed together.
+            true => asc * (height / (asc + desc).max(0.01)).min(1.0),
+            false => (height - asc - desc) / 2.0 + asc,
+        }
     }
 }
 
@@ -1015,7 +1036,7 @@ fn build_line(
         }
         if let Some(run) = runs.last_mut() {
             let from = run.text.len();
-            run.text.push_str(&text[c.at..c.end].replace(['\t', '\r', '\n'], " "));
+            run.text.push_str(&text[c.at..c.end].replace(['\t', '\r', '\n', '\u{2028}'], " "));
             let cluster = from..run.text.len();
             if !c.tab {
                 let mut gx = pen;
@@ -1148,7 +1169,7 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
         out.on_baselines |= p.style.on_baselines;
         let text = &story.text[range.clone()];
         let bidi = Paragraph::new(text, Direction::Auto);
-        if pi > 0 && at.y > at.top() + 0.01 {
+        if pi > 0 && at.y > at.top() + 0.01 || pi == 0 && p.gap_above {
             at.y += p.style.space_before * story.zoom;
         }
         let mut cell = 0;
@@ -1212,7 +1233,7 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
             let lh = size * p.style.line_spacing;
             let bottom = frame.height - frame.insets[3];
             if p.style.on_baselines {
-                let down = frame.to_baseline(at.y + (lh - asc - desc) / 2.0 + asc);
+                let down = frame.to_baseline(at.y + p.baseline(lh, asc, desc));
                 if down > 0.0 {
                     // The line moves down, where there may be more or less room beside an obstacle.
                     at.y += down;
@@ -1223,7 +1244,11 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
             // A line may hang over by a little: the space below its descenders is empty.
             if !frame.unbounded && at.y + lh.min(asc + desc) > bottom + 0.5 {
                 let top = at.top() + if snapped { frame.baselines.map_or(0.0, |b| b.0) } else { 0.01 };
-                if at.y <= top && at.frame + 1 == frames.len() && at.column + 1 == at.columns.len() && out.lines.is_empty() {
+                if (at.y <= top || pi == 0 && p.gap_above)
+                    && at.frame + 1 == frames.len()
+                    && at.column + 1 == at.columns.len()
+                    && out.lines.is_empty()
+                {
                     // A box shorter than one line still shows its first line.
                 } else {
                     at.next_column(frames);
@@ -1240,7 +1265,7 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
                 }
                 continue;
             }
-            let baseline = at.y + (lh - asc - desc) / 2.0 + asc;
+            let baseline = at.y + p.baseline(lh, asc, desc);
             if p.cells.is_empty() {
                 let seg = segments.first().copied().unwrap_or((l, r));
                 let x = match p.style.align {
@@ -1312,8 +1337,11 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
                     para: pi,
                 });
             }
+            // What spacing adds below the story's last line takes no part in standing text at the bottom.
+            let ends = p.gap_above && placed >= p.cells.len() && pi + 1 == paras.len();
+            let used = if ends { at.y + lh.min(asc + desc) } else { at.y + lh };
             at.y += lh;
-            out.used[at.frame] = out.used[at.frame].max(at.y);
+            out.used[at.frame] = out.used[at.frame].max(used);
             cell = placed;
             first = false;
             if done {
@@ -1387,7 +1415,7 @@ fn place_drop_cap(p: &Shaped, text: &str, dc: DropCap, at: &mut Cursor, out: &mu
     // Its top meets the first line's capitals and its foot the last line's baseline.
     st.size = (lh * (lines - 1.0) + cap * size) / cap;
     st.underline = false;
-    let baseline = at.y + (lh - asc - desc) / 2.0 + asc + lh * (lines - 1.0);
+    let baseline = at.y + p.baseline(lh, asc, desc) + lh * (lines - 1.0);
     let end = p.cells[letters].at;
     let (x0, _) = at.columns[at.column];
     let x0 = x0 + p.style.indent_left;

@@ -2,7 +2,7 @@
 
 A pure-Rust desktop publishing application built on top of the [`storytold/craft-libs`](https://github.com/storytold/craft-libs) suite (`craft-ui`, `craft-window`, `craft-menu`, `craft-keymap`, `craft-text`, `craft-pdf`, `craft-print`, `craft-settings`, `craft-quit`, and `craft-atomic`) with `eframe` / `egui`.
 
-It aims to do what Microsoft Publisher does. [Feature parity](docs/feature-parity.md) says, feature by feature, what works, what works in part and what is missing. The largest gap: it cannot open Publisher's own `.pub` files.
+It aims to do what Microsoft Publisher does. [Feature parity](docs/feature-parity.md) says, feature by feature, what works, what works in part and what is missing. It opens Publisher's own `.pub` files, though [not everything in them](docs/pub-format.md#what-is-not-read), and saves them as `.pubx`.
 
 ## What it does
 

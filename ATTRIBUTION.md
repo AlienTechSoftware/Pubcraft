@@ -44,3 +44,4 @@ The files are those in DeckCraft, which took them from
 | `crates/fonts/tests/fixtures/` | Two one-glyph fonts made by `make_legacy_font.py` beside them; from DeckCraft, CC0-1.0 |
 | `crates/proofing/tests/fixtures/dicts/` | A few lines of dictionary written for the tests; from NoteCraft |
 | `crates/core/tests/fixtures/v0.1/` | Publications written by Pubcraft at commit `93086d2` |
+| `crates/core/tests/fixtures/pub/` | Publications made in Microsoft Publisher for these tests, with words, shapes and a picture of our own; `strip.py` beside them takes out what Pubcraft does not read |

@@ -4,8 +4,8 @@
 
 ## Missing
 
-1. **Opening `.pub` files.** Microsoft never published the format. Writing a reader needs real files of
-   several Publisher versions to test against, with what they should look like.
+1. **The rest of `.pub` files.** Most of what is on a page is read, but [not everything](pub-format.md#what-is-not-read),
+   and Pubcraft cannot write them.
 2. **Languages of the interface.** English only, and hyphenation too.
 3. **What is on the page, told to screen readers.**
 4. **Hundreds of templates.** There are 12, and those you save yourself.
@@ -18,6 +18,8 @@
   with it there.
 - **The packages.** The workflow that makes and tries them is new. [Releasing](releasing.md) says which it
   makes.
+- **Publisher files of other versions.** Files saved by Publisher 2019 were compared with what it shows.
+  None that another version saved was at hand.
 - **Real printers.** Pages are handed to the system's printing; what came out of a printer was not
   checked.
 - **A print shop's press.** Process colours, spot inks and separations look right in three PDF readers.

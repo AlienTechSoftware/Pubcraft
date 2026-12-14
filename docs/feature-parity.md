@@ -10,7 +10,7 @@ what is missing. **No** means no.
 |---|---|---|
 | Open and save publications, recover after a crash | Yes, in Pubcraft's own `.pubx` | `saving_and_opening_brings_everything_back`, `damaged_files_are_put_right` |
 | Files of earlier versions | Yes | `version_0_1_files_open_with_everything_in_them` |
-| **Open Publisher's `.pub` files** | **No.** The format is undocumented, and a reader needs real files to test against | |
+| **Open Publisher's `.pub` files** | Partly: pages, masters, text, shapes, pictures, tables, groups and WordArt. [What is not read](pub-format.md#what-is-not-read). Files of Publisher 98 and 2000 are turned down | `words_come_with_their_looks`, `shapes_have_their_form_colour_and_line`, `tables_keep_cells_sizes_and_merges`, `pages_pictures_and_masters_are_there`, `damaged_files_do_no_harm` |
 | Save as `.pub` | No | |
 | Templates | Partly: 12, and any you save yourself. Publisher has hundreds, most of them online | `every_template_renders_with_ink_on_it`, `templates_are_clean` |
 | Change template | Yes | `changing_the_template_loses_nothing` |

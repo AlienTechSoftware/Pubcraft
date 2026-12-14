@@ -17,7 +17,7 @@ Start a publication from a template (opens another publication)
 
 ### `publication.open`
 
-Open a .pubx file (opens another publication)
+Open a .pubx file, or a .pub file of Microsoft Publisher (opens another publication)
 
 | Parameter | Holds | Meaning |
 |---|---|---|

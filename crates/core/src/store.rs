@@ -1,4 +1,4 @@
-//! Reading and writing `.pubx` files.
+//! Reading and writing `.pubx` files, and reading Publisher's `.pub` files.
 
 use std::path::Path;
 
@@ -14,11 +14,17 @@ pub fn to_bytes(doc: &Publication) -> Result<Vec<u8>, String> {
     serde_json::to_vec(&doc).map_err(|e| format!("The publication could not be written: {e}"))
 }
 
+/// Whether `bytes` start as Publisher's files do (and those of other old Office programs).
+fn is_publisher(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0])
+}
+
 pub fn from_bytes(bytes: &[u8]) -> Result<Publication, String> {
-    if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) {
-        return Err("This is a Microsoft Publisher file. Pubcraft cannot open .pub files yet; export it from Publisher as PDF or Word.".to_owned());
-    }
-    let mut doc: Publication = serde_json::from_slice(bytes).map_err(|e| format!("This is not a Pubcraft publication, or it is damaged ({e})."))?;
+    let mut doc: Publication = if is_publisher(bytes) {
+        crate::publisher::read(bytes)?
+    } else {
+        serde_json::from_slice(bytes).map_err(|e| format!("This is not a Pubcraft publication, or it is damaged ({e})."))?
+    };
     repair(&mut doc);
     Ok(doc)
 }
@@ -118,8 +124,11 @@ pub fn open(path: &Path) -> Result<Publication, String> {
     }
     let bytes = std::fs::read(path).map_err(|e| format!("The file could not be read: {e}"))?;
     let mut doc = from_bytes(&bytes)?;
-    doc.file_path = Some(path.display().to_string());
-    if let Some(n) = path.file_name() {
+    // Publisher's files are only read, so one becomes a new publication that has no file yet.
+    // Saving it must never write over the original.
+    let (file, name) = if is_publisher(&bytes) { (None, path.file_stem()) } else { (Some(path.display().to_string()), path.file_name()) };
+    doc.file_path = file;
+    if let Some(n) = name {
         doc.title = n.to_string_lossy().into_owned();
     }
     doc.dirty = false;
@@ -128,6 +137,9 @@ pub fn open(path: &Path) -> Result<Publication, String> {
 
 /// Write `doc` to `path` so that a crash midway leaves the old file whole.
 pub fn save(doc: &mut Publication, path: &Path) -> Result<(), String> {
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pub")) {
+        return Err("Publisher's own .pub files cannot be written. Save it as a .pubx file instead.".to_owned());
+    }
     if let Some(n) = path.file_name() {
         doc.title = n.to_string_lossy().into_owned();
     }

@@ -41,7 +41,7 @@ const TOOLS: &[Tool] = &[
         "Run the Design Checker: text that does not fit, objects off the page, coarse pictures, missing descriptions.",
     ),
     command("new_publication", "publication.new", "Start a publication from a template or a blank page."),
-    command("open_publication", "publication.open", "Open a .pubx publication from the disk."),
+    command("open_publication", "publication.open", "Open a .pubx publication, or a .pub file of Microsoft Publisher, from the disk."),
     command("save", "publication.save", "Save the publication to its file, or to the file named."),
     command("export", "publication.export", "Write the publication as a PDF, pictures, a web page, a Word document and more."),
     Tool {
