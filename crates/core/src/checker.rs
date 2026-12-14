@@ -92,7 +92,7 @@ pub fn run_design_checker(doc: &Publication) -> Vec<DesignIssue> {
                         let (sw, sh) = (iw as f32 * (1.0 - c[0] - c[2]), ih as f32 * (1.0 - c[1] - c[3]));
                         let [_, _, w, h] = o.rect_pt;
                         let dpi = (sw / w.max(1.0)).min(sh / h.max(1.0)) * 72.0;
-                        if dpi < LOW_DPI {
+                        if dpi < LOW_DPI && !crate::drawing::is_drawing(bytes) {
                             let detail = format!("It prints at {dpi:.0} dots per inch; {LOW_DPI:.0} or more look sharp.");
                             add(Some(o), Warning, format!("{name} is low resolution"), &detail, None);
                         }

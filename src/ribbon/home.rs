@@ -7,7 +7,7 @@ use pubcraft_core::model::*;
 use pubcraft_core::ops::{self, AlignOp, AlignTo, CaseOp, TableFormat, built_in_styles};
 
 use crate::app::App;
-use crate::canvas::Tool;
+use crate::canvas::{Pen, Tool};
 use crate::commands as cmd;
 use crate::widgets::{self as w, State};
 
@@ -67,9 +67,9 @@ impl App {
                 self.small_cmd(ui, "Pictures", "picture", cmd::PICTURE);
                 let b = w::small(ui, &t, "Table", "table", State::default(), true);
                 w::menu(&b, true, |ui| self.table_menu(ui));
-                let b = w::small(ui, &t, "Shapes", "shapes", State::on(matches!(self.tool, Tool::Shape(_))), true);
-                if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui)) {
-                    self.tool = Tool::Shape(name);
+                let b = w::small(ui, &t, "Shapes", "shapes", State::on(matches!(self.tool, Tool::Shape(_) | Tool::Pen(_))), true);
+                if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui, true)) {
+                    self.shape_tool(name);
                 }
             });
         });
@@ -404,7 +404,8 @@ impl App {
     }
 
     /// All shapes by kind; the one clicked.
-    pub fn shape_gallery(&mut self, ui: &mut Ui) -> Option<&'static str> {
+    /// The shapes to pick from; with `pens`, the ones drawn by hand as well.
+    pub fn shape_gallery(&mut self, ui: &mut Ui, pens: bool) -> Option<&'static str> {
         use pubcraft_core::gallery::{SHAPES, ShapeCategory};
         let t = self.theme;
         let mut out = None;
@@ -417,6 +418,11 @@ impl App {
                         let r = w::tile(ui, &t, vec2(27.0, 25.0), "", s.label, false, |ui, r| self.shape_picture(ui, r, s.name));
                         if r.clicked() {
                             out = Some(s.name);
+                        }
+                    }
+                    for (_, name, label) in Pen::ALL.into_iter().filter(|_| pens && cat == ShapeCategory::Lines) {
+                        if w::tile(ui, &t, vec2(27.0, 25.0), "", label, false, |ui, r| self.shape_picture(ui, r, name)).clicked() {
+                            out = Some(name);
                         }
                     }
                 });
@@ -433,7 +439,14 @@ impl App {
         self.pics.objects(ui, r, &format!("shape {name} {dark}"), 0, || {
             let ink = if dark { [230, 230, 230, 255] } else { [60, 64, 70, 255] };
             let line = pubcraft_core::gallery::is_line_like(name);
-            let s = pubcraft_core::blocks::shape(name, if line { [0; 4] } else { [255, 255, 255, 60] }, ink, 1.0);
+            let pen = Pen::ALL.iter().find(|p| p.1 == name).map(|p| p.0.sample());
+            let mut s = pubcraft_core::blocks::shape(name, if line { [0; 4] } else { [255, 255, 255, 60] }, ink, 1.0);
+            if let Some((nodes, closed)) = pen {
+                s.style.path = Some(pubcraft_core::outline::FreePath { nodes, closed });
+            }
+            if name == "straightConnector1" {
+                s.style.arrow_end = ArrowHead::Open;
+            }
             vec![pubcraft_core::gallery::object([0.0, 0.0, 17.0, if line { 12.0 } else { 14.0 }], name, PubObjectKind::Shape(s))]
         });
     }
@@ -451,6 +464,7 @@ impl App {
                         ui.close();
                     }
                 }
+                self.menu_cmd(ui, cmd::EDIT_WRAP);
                 if let Some((_, mut gap)) = now {
                     ui.horizontal(|ui| {
                         ui.label("Distance");

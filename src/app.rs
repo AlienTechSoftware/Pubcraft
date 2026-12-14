@@ -13,6 +13,7 @@ use egui::{Frame, Id, Margin, Ui};
 use pubcraft_core::checker::{DesignIssue, run_design_checker};
 use pubcraft_core::model::*;
 use pubcraft_core::ops::{AlignTo, Brush, Order};
+use pubcraft_core::outline::{Points, has_points};
 use pubcraft_core::session::Session;
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +43,8 @@ pub struct UserPrefs {
     pub recent: Vec<String>,
     pub last_folder: Option<String>,
     pub recent_fonts: Vec<String>,
+    /// Sets of business information, by name. New publications start with the first.
+    pub business: Vec<(String, BusinessInfo)>,
     /// The commands on the quick access bar.
     pub quick: Vec<String>,
     /// The user's own shortcuts.
@@ -65,6 +68,7 @@ impl Default for UserPrefs {
             recent: Vec::new(),
             last_folder: None,
             recent_fonts: Vec::new(),
+            business: Vec::new(),
             quick: [cmd::SAVE, cmd::UNDO, cmd::REDO].map(str::to_owned).to_vec(),
             shortcuts: craft_keymap::Overrides::default(),
             versions: 10,
@@ -95,6 +99,9 @@ pub struct App {
     pub view: View,
     pub tool: Tool,
     pub brush: Option<Brush>,
+    pub own_blocks: Vec<crate::blocks::OwnBlock>,
+    /// Sections folded together in the page pane, by their first page.
+    pub folded: std::collections::HashSet<u64>,
     pub tab: Tab,
     pub backstage: Option<BackstageTab>,
     pub back: Backstage,
@@ -147,6 +154,8 @@ impl App {
             view: View::default(),
             tool: Tool::Select,
             brush: None,
+            own_blocks: crate::blocks::blocks_dir().filter(|_| !snapshot).map(|d| crate::blocks::read_all(&d)).unwrap_or_default(),
+            folded: Default::default(),
             tab: Tab::Home,
             backstage: None,
             back: Backstage::default(),
@@ -267,12 +276,20 @@ impl App {
             cmd::UNDO => (self.s.undo_label().is_some(), None),
             cmd::REDO => (self.s.redo_label().is_some(), None),
             cmd::CUT | cmd::COPY => (self.s.can_copy(), None),
-            cmd::DELETE => (picked, None),
+            cmd::DELETE | cmd::KEEP_BLOCK => (picked, None),
+            cmd::SECTION => {
+                let d = &self.s.doc;
+                (!d.editing_master && d.active_page > 0, Some(d.pages.get(d.active_page).is_some_and(|p| p.section.is_some())))
+            }
             cmd::DUPLICATE | cmd::COPY_FORMAT | cmd::OBJECT | cmd::HYPERLINK | cmd::LOCK | cmd::BRING_FRONT | cmd::SEND_BACK | cmd::BRING_FORWARD => {
                 (picked, None)
             }
             cmd::SEND_BACKWARD | cmd::ROTATE_LEFT | cmd::ROTATE_RIGHT | cmd::FLIP_H | cmd::FLIP_V | cmd::UNGROUP | cmd::ZOOM_SELECTION => {
                 (picked, None)
+            }
+            cmd::EDIT_POINTS | cmd::EDIT_WRAP => {
+                let which = if id == cmd::EDIT_WRAP { Points::Wrap } else { Points::Outline };
+                (self.s.selected().is_some_and(|o| !o.locked && has_points(o, which)), Some(self.view.points.is_some_and(|p| p.which == which)))
             }
             cmd::PASTE_FORMAT => (picked && self.brush.is_some(), None),
             cmd::GROUP => (self.s.selection.len() > 1, None),
@@ -339,6 +356,7 @@ impl App {
             cmd::COPY_FORMAT => self.pick_up_format(),
             cmd::PASTE_FORMAT => self.paint_format(),
             cmd::DUPLICATE => self.s.duplicate(),
+            cmd::DELETE if self.pen_key(egui::Key::Delete) => {}
             cmd::DELETE => self.s.erase(true, false),
             cmd::SELECT_ALL => self.s.select_all(),
             cmd::FIND => self.open_find(false),
@@ -378,7 +396,23 @@ impl App {
             cmd::DATE_TIME => self.dialogs.push(Dialog::DateTime { update: false }),
             cmd::HYPERLINK => self.open_hyperlink(),
             cmd::BOOKMARK => self.open_bookmark(),
-            cmd::BUSINESS_INFO => self.dialogs.push(Dialog::Business(Box::new(self.s.doc.business_info.clone()))),
+            cmd::BUSINESS_INFO => {
+                let now = self.s.doc.business_info.clone();
+                let name = self.prefs.business.iter().find(|b| b.1 == now).map(|b| b.0.clone()).unwrap_or_default();
+                self.dialogs.push(Dialog::Business(Box::new((now, name))));
+            }
+            cmd::KEEP_BLOCK => {
+                let category = pubcraft_core::gallery::PartCategory::Headings;
+                self.dialogs.push(Dialog::KeepBlock { name: String::new(), category });
+            }
+            cmd::SECTION => {
+                let at = self.s.doc.active_page;
+                self.s.change("Section", |m| {
+                    if let Some(p) = m.doc.pages.get_mut(at) {
+                        p.section = if p.section.is_some() { None } else { Some(PageSection::default()) };
+                    }
+                });
+            }
 
             cmd::FONT => self.open_font(),
             cmd::PARAGRAPH => self.open_paragraph(),
@@ -421,6 +455,8 @@ impl App {
             cmd::ROTATE_LEFT => self.s.rotate(-90.0),
             cmd::FLIP_H => self.s.flip(true),
             cmd::FLIP_V => self.s.flip(false),
+            cmd::EDIT_POINTS => self.edit_points(Points::Outline),
+            cmd::EDIT_WRAP => self.edit_points(Points::Wrap),
             cmd::LOCK => {
                 let ids = self.s.selection.clone();
                 let lock = !self.s.selected_objects().all(|o| o.locked);
@@ -482,6 +518,7 @@ impl App {
 
             cmd::MERGE_RECIPIENTS => self.dialogs.push(Dialog::recipients()),
             cmd::MERGE_PREVIEW => self.set_view(|d| d.mail_merge.preview = !d.mail_merge.preview),
+            cmd::SEND_MAIL => self.dialogs.push(Dialog::mail(&self.s.doc, false)),
             cmd::MERGE_FINISH => self.dialogs.push(Dialog::FinishMerge),
 
             cmd::SPELLING => self.open_spelling(),

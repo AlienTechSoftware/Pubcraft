@@ -1,25 +1,64 @@
 # Releasing
 
-Only the owner releases.
+There are two ways. Both build the same packages with `.github/workflows/packaging.yml`.
 
-1. Set `version` under `[workspace.package]` in `Cargo.toml`, run `cargo check` so that `Cargo.lock`
-   follows, and merge that with CI green.
+## Every night, by itself
+
+`nightly-release.yml` runs at 07:00 UTC. When something was merged to `main` since the last release and
+`main`'s CI is green, it takes the next version, tests and packages it, and **publishes** the release. No
+one has to do anything, and no one looks it over first.
+
+The commit it tags is `main` with the new version in `Cargo.toml`. That commit is not on `main`; nothing
+is ever pushed there. If a step fails, nothing is published and the next night tries again.
+
+- Now: **Actions > Nightly release > Run workflow**. *force* releases though nothing changed.
+- Never: **Actions > Nightly release > ... > Disable workflow**.
+
+The last part of the version goes up by one each time. To start a new one, such as 0.3.0, merge
+`cargo xtask version 0.3.0`.
+
+## When the owner asks for one
+
+1. Set the version, and merge that with CI green:
+
+   ```bash
+   cargo xtask version 0.3.0
+   ```
+
 2. Tag the commit and push the tag:
 
    ```bash
-   git tag v0.2.0
+   git tag v0.3.0
    ```
 
    ```bash
-   git push origin v0.2.0
+   git push origin v0.3.0
    ```
 
-3. The Release workflow builds for Linux, Windows and macOS (ARM), runs each program once, signs where
-   the files came from, and makes a **draft** release with checksums.
-4. Download each archive, start it, open a publication and print or export it. Then publish the draft.
+3. `release.yml` builds everything and makes a **draft**. Download, start, open and print. Then publish it.
 
-The workflow stops when the tag and the version differ. Started by hand it makes a draft called
-`v0.2.0-dev.<commit>`, which is a way to try it.
+It stops when the tag and the version differ.
 
-The archives hold `pubcraft`, `pubcraft-cli`, the README, the attributions and the licences. They are not
-signed or notarised, so Windows and macOS warn about them, and there are no installers yet.
+## What is made
+
+| System | Files |
+|---|---|
+| Linux, x86-64 and ARM | `.deb`, `.rpm`, Arch package, AppImage, Flatpak, `.tar.gz` |
+| Windows, x86-64 | `.msi`, portable `.zip` |
+| macOS, Apple silicon and Intel | `.dmg`, and a `.zip` with the command line |
+
+Each is installed or unpacked and started once before it counts. With them come `SHA256SUMS.txt` and an
+attestation that says which commit and workflow made them.
+
+To try the packages without releasing: **Actions > Packaging > Run workflow**.
+
+## Signing
+
+Without these secrets everything is built, unsigned, and Windows and macOS warn about it.
+
+| Secret | For |
+|---|---|
+| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | Signing the Windows program and installer: a `.pfx` in base64 |
+| `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_SIGNING_IDENTITY` | Signing the Mac program: a `.p12` in base64 |
+| `APPLE_TEAM_ID`, `APPLE_ID`, `APPLE_APP_PASSWORD` | Having Apple notarise it |
+| `LINUX_GPG_PRIVATE_KEY`, `LINUX_GPG_PASSPHRASE` | Signing the checksums |

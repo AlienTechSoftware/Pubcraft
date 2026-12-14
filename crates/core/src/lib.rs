@@ -1,6 +1,7 @@
 //! Pubcraft core: everything about a publication that is not the window around it.
 pub mod blocks;
 pub mod checker;
+pub mod drawing;
 pub mod editor;
 pub mod export;
 pub mod fields;
@@ -8,11 +9,14 @@ pub mod gallery;
 pub mod hit;
 pub mod import;
 pub mod layout;
+pub mod mail;
 pub mod merge;
 pub mod model;
 pub mod ops;
+pub mod outline;
 pub mod pdf;
 pub mod picture;
+pub mod press;
 pub mod props;
 pub mod raster;
 pub mod render;

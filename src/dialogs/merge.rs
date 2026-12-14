@@ -2,17 +2,27 @@
 
 use egui::Ui;
 use egui_extras::{Column, TableBuilder};
+use pubcraft_core::mail::MailOptions;
 use pubcraft_core::merge::MergeRow;
+use pubcraft_core::model::Publication;
 
-use super::{Act, Dialog, RULES, done};
+use super::insert::close;
+use super::{Act, Dialog, RULES, answer, done, field, form, row};
 use crate::app::App;
 use crate::backstage::BackstageTab;
-use crate::files::{After, Purpose};
+use crate::files::{After, ExportAs, Purpose};
 use crate::widgets as w;
 
 impl Dialog {
     pub fn recipients() -> Self {
         Self::Recipients { column: 0, rule: 0, value: String::new(), name: String::new() }
+    }
+
+    pub fn mail(doc: &Publication, merge: bool) -> Self {
+        let mail = |c: &&String| c.to_lowercase().replace('-', "").contains("email");
+        let to = doc.mail_merge.columns.iter().find(mail).filter(|_| merge).map(|c| format!("<<{c}>>")).unwrap_or_default();
+        let subject = pubcraft_core::export::file_stem(&doc.title);
+        Self::Mail { options: Box::new(MailOptions { to, subject, ..Default::default() }), merge }
     }
 }
 
@@ -101,7 +111,49 @@ impl App {
                         act = Act::Close;
                     }
                 }
+                if ui.button("E-mail Messages").clicked() {
+                    self.dialogs.push(Dialog::mail(&self.s.doc, true));
+                    act = Act::Close;
+                }
                 if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) { Act::Close } else { act }
+            }
+            Dialog::Mail { options: o, merge } => {
+                form(ui, "mail", |ui| {
+                    if *merge {
+                        row(ui, "To", |ui| {
+                            let now = o.to.trim_matches(['<', '>']).to_owned();
+                            egui::ComboBox::from_id_salt("mail to").selected_text(&now).width(200.0).show_ui(ui, |ui| {
+                                for c in &self.s.doc.mail_merge.columns {
+                                    if ui.selectable_label(*c == now, c).clicked() {
+                                        o.to = format!("<<{c}>>");
+                                    }
+                                }
+                            });
+                        });
+                    } else {
+                        row(ui, "To", |ui| field(ui, &mut o.to, "name@example.org", 320.0));
+                    }
+                    row(ui, "Subject", |ui| ui.add(egui::TextEdit::singleline(&mut o.subject).desired_width(320.0)));
+                    row(ui, "Publication", |ui| {
+                        ui.checkbox(&mut o.pages, "In the message");
+                        ui.checkbox(&mut o.pdf, "As a PDF attached to it");
+                    });
+                });
+                ui.add_space(6.0);
+                ui.add(egui::TextEdit::multiline(&mut o.text).hint_text("Words before the publication").desired_width(420.0).desired_rows(4));
+                ui.add_space(4.0);
+                if *merge {
+                    ui.small("Fields such as <<First Name>> can be used in the subject and the text.");
+                    ui.small(format!("One message file is made for each of the {} ticked recipients.", self.s.doc.mail_merge.included().len()));
+                }
+                ui.small("Pubcraft sends nothing itself: your mail program opens the file, and you send it there.");
+                let ready = !o.subject.trim().is_empty() && (!*merge || !o.to.is_empty());
+                let a = answer(ui, if *merge { "Choose a Folder..." } else { "Save Message..." }, ready);
+                if a == Some(true) {
+                    let o = o.clone();
+                    self.ask_file(if *merge { Purpose::MailFolder(o) } else { Purpose::Export(ExportAs::Mail(o)) });
+                }
+                close(a)
             }
             _ => Act::Close,
         }

@@ -185,6 +185,8 @@ impl Walk<'_> {
         {
             patch.line_spacing = Some(m * 1.2);
         }
+        let tabs: Vec<TabStop> = st.tabs.iter().map(tab_stop).collect();
+        patch.tabs = (!tabs.is_empty()).then(|| TabStop::tidy(&tabs));
         if let Some(n) = st.numbering
             && let Some(level) = self.doc.numbering.level(n.num, n.level)
         {
@@ -391,6 +393,25 @@ fn show(v: &craft_xlsx::Value, code: &str, date_1904: bool) -> String {
                 _ => format!("{n}"),
             }
         }
+    }
+}
+
+fn tab_stop(t: &word::props::TabStop) -> TabStop {
+    use word::props::{TabAlign as A, TabLeader as L};
+    TabStop {
+        at: t.pos,
+        align: match t.align {
+            A::Center => TabAlign::Center,
+            A::Right => TabAlign::Right,
+            A::Decimal => TabAlign::Decimal,
+            _ => TabAlign::Left,
+        },
+        leader: match t.leader {
+            L::None => TabLeader::None,
+            L::Hyphen => TabLeader::Dashes,
+            L::Underscore => TabLeader::Line,
+            L::Dot | L::MiddleDot => TabLeader::Dots,
+        },
     }
 }
 

@@ -1,0 +1,12 @@
+Pubcraft for macOS
+
+1. Drag Pubcraft to Applications.
+2. Open it from there.
+
+This build may not be signed by a developer Apple knows. If macOS refuses to open it, go to System
+Settings > Privacy & Security and choose Open Anyway.
+
+Pubcraft opens publications with File > Open or when you drop them on its window. Double-clicking a .pubx
+file does not open it yet.
+
+The command line is inside the app: Pubcraft.app/Contents/MacOS/pubcraft-cli

@@ -56,11 +56,22 @@ pub struct Backstage {
     all_pages: bool,
     transparent: bool,
     press: bool,
+    archive: bool,
 }
 
 impl Default for Backstage {
     fn default() -> Self {
-        Self { search: String::new(), range: String::new(), merge: false, sheet: 0, dpi: 300.0, all_pages: false, transparent: false, press: false }
+        Self {
+            search: String::new(),
+            range: String::new(),
+            merge: false,
+            sheet: 0,
+            dpi: 300.0,
+            all_pages: false,
+            transparent: false,
+            press: false,
+            archive: false,
+        }
     }
 }
 
@@ -286,7 +297,13 @@ impl App {
             }
         });
         match chosen {
-            Some(Ok(k)) => self.leave(After::Replace(Box::new(Publication::from_template(k)))),
+            Some(Ok(k)) => {
+                let mut d = Publication::from_template(k);
+                if let Some((_, b)) = self.prefs.business.first() {
+                    d.business_info = b.clone();
+                }
+                self.leave(After::Replace(Box::new(d)));
+            }
             Some(Err(p)) => match pubcraft_core::store::open(&p) {
                 Ok(mut d) => {
                     d.file_path = None;
@@ -383,6 +400,23 @@ impl App {
             row(ui, "For the press", |ui| ui.checkbox(&mut s.crop_marks, "Crop marks"));
             row(ui, "Bleed", |ui| self.length(ui, &mut s.bleed, 0.0..=72.0));
             row(ui, "Colour", |ui| ui.checkbox(&mut s.grayscale, "Shades of grey"));
+            row(ui, "Inks", |ui| {
+                egui::ComboBox::from_id_salt("inks").selected_text(s.inks.label()).width(190.0).show_ui(ui, |ui| {
+                    for m in InkMode::ALL {
+                        ui.selectable_value(&mut s.inks, m, m.label());
+                    }
+                });
+            });
+            if s.inks.has_spots() {
+                self.spot_inks(ui, &mut s.spots);
+            }
+            if s.inks != InkMode::Rgb {
+                row(ui, "", |ui| {
+                    ui.checkbox(&mut s.separations, "Separations").on_hover_text("A sheet in shades of grey for every ink, to make the plates from")
+                });
+            } else {
+                s.separations = false;
+            }
             if !self.s.doc.mail_merge.rows.is_empty() {
                 row(ui, "Merge", |ui| ui.checkbox(&mut self.back.merge, "One copy for every recipient"));
             } else {
@@ -392,6 +426,37 @@ impl App {
         if s != was {
             self.s.change("Print Settings", |m| m.doc.settings.print = s);
         }
+    }
+
+    fn spot_inks(&mut self, ui: &mut Ui, inks: &mut Vec<SpotInk>) {
+        let (t, p) = (self.theme, self.s.doc.palette());
+        let mut gone = None;
+        for (i, ink) in inks.iter_mut().enumerate() {
+            row(ui, if i == 0 { "Spot inks" } else { "" }, |ui| {
+                ui.push_id(i, |ui| {
+                    if let Some(c) = w::color_menu(ui, &t, &p, ("How the ink looks", "fill"), Some(ink.color), None) {
+                        ink.color = [c[0], c[1], c[2], 255];
+                    }
+                    ui.add(egui::TextEdit::singleline(&mut ink.name).desired_width(110.0).char_limit(60))
+                        .on_hover_text("The ink's name at the printer's");
+                    if w::tool(ui, &t.icon_button_style(), "Remove this ink", "delete", w::State::default()).clicked() {
+                        gone = Some(i);
+                    }
+                });
+            });
+        }
+        if let Some(i) = gone {
+            inks.remove(i);
+        }
+        let room = inks.len() < pubcraft_core::press::MAX_SPOTS;
+        let add = egui::Button::new("Add an ink");
+        row(ui, "", |ui| {
+            if ui.add_enabled(room, add).on_hover_text("Colours that are a tint of an ink are printed with it").clicked() {
+                let used = |c: &Rgba| inks.iter().any(|i| i.color[..3] == c[..3]);
+                let color = [p.primary, p.secondary].into_iter().find(|c| !used(c)).unwrap_or([200, 60, 40, 255]);
+                inks.push(SpotInk { name: format!("Spot {}", inks.len() + 1), color });
+            }
+        });
     }
 
     fn print_page(&mut self, ui: &mut Ui) {
@@ -520,9 +585,16 @@ impl App {
                         && let Ok(p) = &pages
                     {
                         let settings = if self.back.press { self.s.doc.settings.print.clone() } else { PrintSettings::default() };
-                        go = Some(ExportAs::Pdf(Box::new(PdfOptionsChoice { pages: p.clone(), merge: self.back.merge, settings })));
+                        go = Some(ExportAs::Pdf(Box::new(PdfOptionsChoice {
+                            pages: p.clone(),
+                            merge: self.back.merge,
+                            archive: self.back.archive,
+                            settings,
+                        })));
                     }
-                    ui.checkbox(&mut self.back.press, "Use these sheet settings");
+                    ui.checkbox(&mut self.back.archive, "For keeping (PDF/A)")
+                        .on_hover_text("PDF/A-2b holds everything it needs to look the same in many years");
+                    ui.checkbox(&mut self.back.press, "Use these sheet and ink settings");
                     if self.back.press || !self.s.doc.mail_merge.rows.is_empty() {
                         self.sheet_settings(ui);
                     } else {
@@ -565,6 +637,10 @@ impl App {
                         }
                     });
                     ui.add_space(16.0);
+                    if card(ui, &t, "envelope", "E-mail", "A message with the pages in it or a PDF attached, for your mail program to send.") {
+                        self.backstage = None;
+                        self.run(cmd::SEND_MAIL);
+                    }
                     for (icon, title, text, how) in [
                         ("web", "Web Page", "One file any browser can open.", ExportAs::Html),
                         ("file_text", "Word\nDocument", "The text and tables, to go on with in a word processor.", ExportAs::Word),

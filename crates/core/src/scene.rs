@@ -76,12 +76,14 @@ pub struct Group {
     pub blur: f32,
     /// Draw everything in this one colour, keeping only its shape.
     pub tint: Option<Rgba>,
+    /// Marks for the printer, on the plate of every ink.
+    pub registration: bool,
     pub nodes: Vec<Node>,
 }
 
 impl Default for Group {
     fn default() -> Self {
-        Self { transform: Affine::IDENTITY, opacity: 1.0, clip: None, blur: 0.0, tint: None, nodes: Vec::new() }
+        Self { transform: Affine::IDENTITY, opacity: 1.0, clip: None, blur: 0.0, tint: None, registration: false, nodes: Vec::new() }
     }
 }
 

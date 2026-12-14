@@ -731,6 +731,9 @@ pub struct PictureData {
     pub border_width: f32,
     pub show_caption: bool,
     pub image_png: Option<ImageBytes>,
+    /// The field of the recipient list that names the picture shown here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
     #[serde(default)]
     pub edit: PictureEdit,
 }
@@ -747,6 +750,7 @@ impl PictureData {
             border_width: 0.0,
             show_caption: false,
             image_png: None,
+            field: None,
             edit: PictureEdit::default(),
         }
     }
@@ -1020,6 +1024,15 @@ impl Default for PageBackground {
 pub struct PageSection {
     pub start: u32,
     pub style: NumberStyle,
+    /// Count on from the section before instead of from `start`.
+    #[serde(default)]
+    pub goes_on: bool,
+}
+
+impl Default for PageSection {
+    fn default() -> Self {
+        Self { start: 1, style: NumberStyle::Decimal, goes_on: false }
+    }
 }
 
 /// A colour scheme made in this publication.
@@ -1090,11 +1103,64 @@ pub struct PrintSettings {
     /// How far objects may run past the trimmed edge.
     pub bleed: f32,
     pub grayscale: bool,
+    pub inks: InkMode,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spots: Vec<SpotInk>,
+    /// A sheet for every ink instead of one with all of them.
+    pub separations: bool,
+}
+
+/// What a PDF's colours are made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default, Hash)]
+pub enum InkMode {
+    /// Any colour, for screens and for printers that mix their own.
+    #[default]
+    Rgb,
+    /// Cyan, magenta, yellow and black.
+    Process,
+    /// Black and the spot inks only.
+    Spot,
+    ProcessAndSpot,
+}
+
+impl InkMode {
+    pub const ALL: [Self; 4] = [Self::Rgb, Self::Process, Self::Spot, Self::ProcessAndSpot];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Rgb => "Any colour (RGB)",
+            Self::Process => "Process colours (CMYK)",
+            Self::Spot => "Black and spot colours",
+            Self::ProcessAndSpot => "Process and spot colours",
+        }
+    }
+
+    pub fn has_spots(self) -> bool {
+        matches!(self, Self::Spot | Self::ProcessAndSpot)
+    }
+}
+
+/// An ink mixed beforehand, and how it looks.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SpotInk {
+    pub name: String,
+    pub color: Rgba,
 }
 
 impl Default for PrintSettings {
     fn default() -> Self {
-        Self { layout: SheetLayout::OnePage, paper: None, gap: 0.0, margin: 18.0, crop_marks: false, bleed: 0.0, grayscale: false }
+        Self {
+            layout: SheetLayout::OnePage,
+            paper: None,
+            gap: 0.0,
+            margin: 18.0,
+            crop_marks: false,
+            bleed: 0.0,
+            grayscale: false,
+            inks: InkMode::default(),
+            spots: Vec::new(),
+            separations: false,
+        }
     }
 }
 
@@ -1306,7 +1372,13 @@ impl Publication {
         let mut style = NumberStyle::Decimal;
         for (i, p) in self.pages.iter().enumerate().take(index + 1) {
             if let Some(s) = p.section {
-                n = i64::from(s.start);
+                n = if !s.goes_on {
+                    i64::from(s.start)
+                } else if i > 0 {
+                    n + 1
+                } else {
+                    1
+                };
                 style = s.style;
             } else if i > 0 {
                 n += 1;
@@ -1314,6 +1386,20 @@ impl Publication {
         }
         let label = style.format(n.clamp(0, i64::from(u32::MAX)) as u32);
         label.trim_end_matches(['.', ')']).to_owned()
+    }
+
+    /// The pages each section has: the first one, and how many. One section when there are none.
+    pub fn sections(&self) -> Vec<(usize, usize)> {
+        let mut out = vec![(0, 0)];
+        for (i, p) in self.pages.iter().enumerate() {
+            if p.section.is_some() && i > 0 {
+                out.push((i, 0));
+            }
+            if let Some(last) = out.last_mut() {
+                last.1 += 1;
+            }
+        }
+        out
     }
 
     /// The colours in force: the publication's own scheme, or the named one.
@@ -1575,6 +1661,7 @@ fn build_newsletter_template() -> Publication {
                 border_width: 1.0,
                 show_caption: true,
                 image_png: None,
+                field: None,
                 edit: PictureEdit::default(),
             }),
         },
@@ -1821,6 +1908,7 @@ fn build_newsletter_template() -> Publication {
                 border_width: 1.0,
                 show_caption: true,
                 image_png: None,
+                field: None,
                 edit: PictureEdit::default(),
             }),
         },
@@ -2023,6 +2111,7 @@ fn build_flyer_template() -> Publication {
                 border_width: 1.5,
                 show_caption: true,
                 image_png: None,
+                field: None,
                 edit: PictureEdit::default(),
             }),
         },
@@ -2190,6 +2279,7 @@ fn build_brochure_template() -> Publication {
                     border_width: 1.0,
                     show_caption: true,
                     image_png: None,
+                    field: None,
                 edit: PictureEdit::default(),
                 }),
             },

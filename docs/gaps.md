@@ -6,22 +6,36 @@
 
 1. **Opening `.pub` files.** Microsoft never published the format. Writing a reader needs real files of
    several Publisher versions to test against, with what they should look like.
-2. **CMYK and spot colours.** Everything is RGB. Most print shops convert it; some do not take it.
-3. **Connectors, curves and freeforms drawn by hand**, and editing wrap points.
-4. **Own tab stops, and text that aligns to the baseline guides.**
-5. **Email**: sending a publication, and email merge. Picture fields in a merge.
-6. **Sections, several business information sets, own building blocks in the gallery.**
-7. **Languages of the interface.** English only, and hyphenation too.
-8. **EMF, WMF and EPS pictures**, 3-D effects, objects of other programs, macros.
+2. **Languages of the interface.** English only, and hyphenation too.
+3. **What is on the page, told to screen readers.**
+4. **Hundreds of templates.** There are 12, and those you save yourself.
+5. **Stylistic sets and number styles of fonts**, textures, bevel and 3-D effects, your own BorderArt.
+6. **Objects of other programs, macros, scanning and online pictures.**
 
 ## Not proven
 
 - **Windows and macOS.** The program is built and its tests run there by CI. Nobody has recorded working
   with it there.
+- **The packages.** The workflow that makes and tries them is new. [Releasing](releasing.md) says which it
+  makes.
 - **Real printers.** Pages are handed to the system's printing; what came out of a printer was not
   checked.
-- **Screen readers.** Buttons, tabs and fields are announced. What is on the page is not.
+- **A print shop's press.** Process colours, spot inks and separations look right in three PDF readers.
+  No plates were made from them.
+- **PDF/A.** The files pass the checks of the library that writes them. No outside validator was run.
+- **Mail programs.** Messages follow the standards and are read back by other software. How each mail
+  program shows them was not checked.
+- **Screen readers.** Buttons, tabs and fields are announced.
 - **Very large publications.** There is no measured limit.
+
+## Partly there
+
+- EPS pictures show the preview inside the file. One without a preview is refused, and prints are only as
+  sharp as the preview.
+- Colour emoji stay RGB in a PDF made of process inks.
+- RTF files lose their own tab stops when they are exported. Word files keep them.
+- Double-clicking a `.pubx` in the macOS Finder starts Pubcraft without opening the file.
+- Pubcraft writes messages for a mail program to send. It sends none itself.
 
 ## Behaves differently from Publisher
 

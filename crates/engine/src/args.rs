@@ -151,7 +151,7 @@ fn number(name: &str, v: &str) -> Result<f32, String> {
     }
 }
 
-fn length(name: &str, v: &str) -> Result<f32, String> {
+pub(crate) fn length(name: &str, v: &str) -> Result<f32, String> {
     let v = v.trim();
     let (digits, per) = [("in", 72.0), ("cm", 72.0 / 2.54), ("mm", 72.0 / 25.4), ("pt", 1.0), ("\"", 72.0)]
         .iter()

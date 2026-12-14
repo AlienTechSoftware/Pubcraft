@@ -236,3 +236,77 @@ fn hostile_numbers_do_not_hang_or_panic() {
     let _ = lay(&b, f32::NAN, f32::INFINITY);
     let _ = needed_height(&Story::of_box(&b), Frame::of_box(&b, 1.0, 1.0), None);
 }
+
+fn glyph_x(l: &Layout, line: usize, text: &str, word: &str) -> (f32, f32) {
+    let at = text.find(word).unwrap();
+    let stop = |p: usize| *l.lines[line].stops.iter().find(|s| s.at == p).unwrap();
+    let (a, b) = (stop(at), stop(at + word.len() - 1));
+    (a.x, b.x + b.width)
+}
+
+#[test]
+fn tabs_go_to_their_own_stops() {
+    let text = "a\there\tmid\tend\t12.5";
+    let mut b = tb(text);
+    let stop = |at, align| TabStop { at, align, ..TabStop::default() };
+    b.rich.base_para.tabs =
+        Some(vec![stop(300.0, TabAlign::Right), stop(60.0, TabAlign::Left), stop(150.0, TabAlign::Center), stop(400.0, TabAlign::Decimal)]);
+    let l = lay(&b, 500.0, 50.0);
+    assert_eq!(l.lines.len(), 1);
+    assert!((glyph_x(&l, 0, text, "here").0 - 60.0).abs() < 0.1);
+    let (lo, hi) = glyph_x(&l, 0, text, "mid");
+    assert!(((lo + hi) / 2.0 - 150.0).abs() < 0.1, "{lo} {hi}");
+    assert!((glyph_x(&l, 0, text, "end").1 - 300.0).abs() < 0.1);
+    assert!((glyph_x(&l, 0, text, ".").0 - 400.0).abs() < 0.1, "the point stands at the stop");
+}
+
+#[test]
+fn stops_are_measured_from_the_column_not_the_indent() {
+    let text = "one\ttwo";
+    let mut b = tb(text);
+    b.rich.base_para.indent_left = Some(50.0);
+    b.rich.base_para.tabs = Some(vec![TabStop { at: 120.0, ..TabStop::default() }]);
+    assert!((glyph_x(&lay(&b, 300.0, 50.0), 0, text, "two").0 - 120.0).abs() < 0.1);
+}
+
+#[test]
+fn a_leader_fills_the_gap() {
+    let text = "Soup\t4.50\nSalad\t3.00";
+    let mut b = tb(text);
+    b.rich.base_para.tabs = Some(vec![TabStop { at: 200.0, align: TabAlign::Right, leader: TabLeader::Dots }]);
+    let l = lay(&b, 220.0, 80.0);
+    assert_eq!(l.lines.len(), 2, "a right tab does not break the line");
+    let dots = |i: usize| l.lines[i].runs.iter().find(|r| r.text.starts_with("...")).expect("dots").clone();
+    let (first, second) = (dots(0), dots(1));
+    let word = glyph_x(&l, 0, text, "Soup").1;
+    let price = glyph_x(&l, 0, text, "4.50").0;
+    assert!(first.glyphs.iter().all(|g| g.x >= word - 0.1 && g.x + g.advance <= price + 0.1));
+    let step = |x: f32| (x / first.glyphs[0].advance).fract();
+    assert!((step(first.glyphs[3].x) - step(second.glyphs[3].x)).abs() < 0.01, "dots line up from line to line");
+}
+
+#[test]
+fn hostile_tab_stops_do_no_harm() {
+    let mut b = tb("\t\t\ta\t\tb\t");
+    let stop = |at| TabStop { at, align: TabAlign::Right, leader: TabLeader::Line };
+    b.rich.base_para.tabs = Some([f32::NAN, f32::INFINITY, -5.0, 0.0, 1e9, 40.0, 40.1].map(stop).to_vec());
+    let l = lay(&b, 100.0, 200.0);
+    assert_eq!(l.lines.iter().map(|l| l.range.len()).sum::<usize>(), b.text.len());
+    assert_eq!(Story::of_box(&b).para_style(0).finite().tabs.len(), 1);
+}
+
+#[test]
+fn lines_stand_on_the_baseline_guides() {
+    let mut b = tb(LOREM);
+    b.font_size = 11.0;
+    b.rich.base_para.on_baselines = Some(true);
+    let frame = Frame { baselines: Some((16.0, 5.0)), ..Frame::of_box(&b, 150.0, 400.0) };
+    let on = |l: &Layout| l.lines.iter().all(|l| ((l.baseline - 5.0) / 16.0).round().mul_add(-16.0, l.baseline - 5.0).abs() < 0.05);
+    let l = flow(&Story::of_box(&b), std::slice::from_ref(&frame), None);
+    assert!(l.lines.len() > 3 && on(&l));
+    assert!(l.lines.windows(2).all(|w| (w[1].baseline - w[0].baseline - 16.0).abs() < 0.05), "no guide is skipped");
+    let low = flow(&Story::of_box(&b), &[Frame { valign: VAlign::Middle, ..frame.clone() }], None);
+    assert!(low.lines[0].baseline > l.lines[0].baseline && on(&low), "centred text keeps to them");
+    b.rich.base_para.on_baselines = None;
+    assert!(!on(&flow(&Story::of_box(&b), &[frame], None)));
+}

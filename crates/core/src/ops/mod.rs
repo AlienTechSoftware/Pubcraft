@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 use crate::blocks;
 use crate::layout::{Frame, Story, needed_height};
 use crate::model::*;
+use crate::outline::Glue;
 use crate::render::{RenderOptions, Renderer, object_bounds};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,6 +176,13 @@ impl Publication {
             if let Some(t) = boxed(o) {
                 t.linked_next = t.linked_next.and_then(|n| ids.get(&n).copied());
                 t.linked_prev = t.linked_prev.and_then(|n| ids.get(&n).copied());
+            }
+            if let PubObjectKind::Shape(s) = &mut o.kind
+                && let Some(c) = &mut s.style.connector
+            {
+                for end in [&mut c.start, &mut c.end] {
+                    *end = end.and_then(|g| ids.get(&g.object).map(|n| Glue { object: *n, ..g }));
+                }
             }
         }
     }
@@ -363,6 +371,7 @@ impl Publication {
 
     pub fn move_by(&mut self, ids: &[u64], dx: f32, dy: f32) {
         let ids = self.with_groups(ids);
+        self.let_go(&ids);
         self.each(&ids, |o| {
             o.rect_pt[0] += dx;
             o.rect_pt[1] += dy;
@@ -488,11 +497,11 @@ impl Publication {
         if t.rich.fit != TextFit::GrowBox || t.linked_next.is_some() || t.linked_prev.is_some() {
             return;
         }
-        let Some(w) = self.find_object(id).map(|o| o.rect_pt[2]) else { return };
         if t.rich.direction != TextFlowDirection::Horizontal {
             return;
         }
-        let need = needed_height(&Story::of_box(t), Frame::of_box(t, w, 10.0), t.rich.drop_cap);
+        let Some(frame) = self.find_object(id).map(|o| Frame::of_object(self, o, t)) else { return };
+        let need = needed_height(&Story::of_box(t), frame, t.rich.drop_cap);
         if let Some(o) = self.find_object_mut(id) {
             o.rect_pt[3] = need.max(12.0);
         }
@@ -682,6 +691,18 @@ impl Publication {
         self.dirty = true;
     }
 
+    /// A publication with only `ids` in it, from the corner of its page, to keep as a building block.
+    pub fn only(&self, ids: &[u64], name: &str) -> Publication {
+        let mut new = Self::from_template(TemplateKind::BlankLetter);
+        name.clone_into(&mut new.title);
+        new.mail_merge.rows.clear();
+        new.next_id = new.next_id.max(self.next_id);
+        let objects: Vec<PubObject> = self.objects().iter().filter(|o| ids.contains(&o.id)).cloned().collect();
+        let [x, y, ..] = union(objects.iter().map(object_bounds)).unwrap_or_default();
+        new.paste(&objects, [-x, -y]);
+        new
+    }
+
     /// Move the content into another template: its stories fill the template's text boxes in
     /// order, its pictures the picture frames, and what is left over waits beside the first page.
     pub fn change_template(&mut self, kind: TemplateKind) {
@@ -767,8 +788,40 @@ impl Publication {
         out
     }
 
+    /// Read in the pictures that this publication's picture fields name.
+    pub fn gather_merge_pictures(&mut self) -> (usize, Vec<String>) {
+        let lists = self.pages.iter().map(|p| &p.objects).chain(self.masters.iter().map(|m| &m.objects));
+        let fields: HashSet<String> = lists
+            .flatten()
+            .filter_map(|o| match &o.kind {
+                PubObjectKind::Picture(p) => p.field.clone(),
+                _ => None,
+            })
+            .collect();
+        let beside = self.file_path.as_ref().and_then(|p| std::path::Path::new(p).parent()).map(std::path::Path::to_path_buf);
+        let (mut found, mut missing) = (0, Vec::new());
+        for f in fields {
+            let (n, m) = self.mail_merge.gather_pictures(&f, beside.as_deref());
+            found += n;
+            missing.extend(m);
+        }
+        (found, missing)
+    }
+
     /// Put one record's values into an object for good.
     fn fill_in(&self, o: &mut PubObject, page: usize, record: usize) {
+        if let PubObjectKind::Picture(p) = &mut o.kind
+            && let Some(name) = p.field.take()
+        {
+            p.image_png = self.mail_merge.picture(record, &name).cloned();
+            if let Some([iw, ih]) = p.image_png.as_ref().and_then(|b| crate::picture::load(b, &p.edit)).map(|p| [p.pixels.width(), p.pixels.height()])
+            {
+                let [x, y, w, h] = o.rect_pt;
+                let k = (w / iw.max(1) as f32).min(h / ih.max(1) as f32);
+                let (nw, nh) = (iw as f32 * k, ih as f32 * k);
+                o.rect_pt = [x + (w - nw) / 2.0, y + (h - nh) / 2.0, nw, nh];
+            }
+        }
         let cx = crate::fields::FieldContext { publication: self, page, record: Some(record), now: chrono::Local::now() };
         // Only merge codes: page numbers and dates stay alive.
         let merge_only = |t: &str, r: &RichText| -> Option<(String, RichText)> {

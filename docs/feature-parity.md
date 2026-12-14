@@ -16,9 +16,9 @@ what is missing. **No** means no.
 | Change template | Yes | `changing_the_template_loses_nothing` |
 | Page sizes: paper, envelopes, labels, cards, posters, your own | Yes | `every_page_size_can_be_used` |
 | Pages: insert, duplicate, move, rename, delete, two-page spreads | Yes | `page_operations_and_table_mutations`, `spreads_pair_pages_as_a_bound_book_does` |
-| Sections | No | |
+| Sections, with page numbers of their own | Yes | `sections_number_their_pages`, `sections_fold_and_the_selection_is_kept_as_a_block` |
 | Master pages, headers and footers, page numbers, date and time | Yes | `page_numbers_come_out_on_every_page`, `master_objects_are_the_active_ones_in_master_view` |
-| Business information sets | Partly: one set per publication | `codes_resolve_and_keep_their_formatting` |
+| Business information sets | Yes: new publications start with the first | `codes_resolve_and_keep_their_formatting` |
 | Earlier versions of a saved file | Yes (Publisher leaves it to OneDrive) | `what_a_save_replaces_is_kept_up_to_a_number` |
 | Undo and redo of everything | Yes | `every_command_runs_and_can_be_undone`, `undo_survives_whatever_is_selected` |
 
@@ -32,14 +32,14 @@ what is missing. **No** means no.
 | Ligatures, stylistic sets, number styles | No: fonts' usual ligatures only | |
 | Alignment, indents, spacing, line spacing | Yes | `alignment_places_lines`, `justified_lines_reach_both_edges_except_the_last` |
 | Bullets and numbering | Yes | `numbered_lists_count_and_bullets_hang`, `lists_end_with_an_empty_item` |
-| Tab stops | Partly: fixed stops, none of your own | |
-| Baseline guides | Partly: shown, but text does not align to them | |
+| Tab stops: left, centred, right and decimal, with leaders | Yes | `tabs_go_to_their_own_stops`, `tab_stops_are_written_in_words` |
+| Baseline guides, and text aligned to them | Yes | `lines_stand_on_the_baseline_guides` |
 | Linked boxes | Yes | `linked_boxes_share_one_story`, `linking_and_unlinking_stories` |
 | Columns, margins, vertical alignment, direction | Yes | `columns_fill_one_after_the_other`, `vertical_alignment_moves_text_down` |
 | Text fit: shrink, best fit, grow the box | Yes | `shrink_on_overflow_and_best_fit_fill_the_box` |
 | Drop caps | Yes | `drop_capital_pushes_the_first_lines_aside` |
 | Hyphenation | Partly: English | `hyphenation_breaks_long_words_with_a_hyphen` |
-| Text around objects | Yes: square, tight, top and bottom. No editing of wrap points | `text_runs_around_an_obstacle`, `text_wraps_only_around_objects_in_front` |
+| Text around objects | Yes: square, tight, top and bottom, and wrap points you can move | `text_runs_around_an_obstacle`, `text_keeps_to_the_wrap_points`, `text_wraps_only_around_objects_in_front` |
 | Styles | Yes | `styles_use_the_publications_fonts_and_colours` |
 | Format painter | Yes | `the_brush_keeps_the_shape_and_its_words` |
 | Find and replace | Yes | `find_and_replace_everywhere` |
@@ -55,18 +55,19 @@ what is missing. **No** means no.
 | Feature | Pubcraft | Tests |
 |---|---|---|
 | AutoShapes with yellow handles, and text in them | Yes | `every_autoshape_draws_something`, `yellow_handles_follow_the_pointer`, `shapes_take_text_and_lose_it_when_left_empty` |
-| Connectors, curves and freeforms drawn by hand | No | |
+| Curves, freeforms and scribbles, and editing their points | Yes | `pens_draw_and_points_move`, `a_curve_goes_through_the_points_it_was_drawn_with` |
+| Connectors that follow what they join | Yes: straight, elbow and curved | `connectors_join_objects_and_follow_them`, `elbows_turn_at_right_angles_and_leave_the_right_way` |
 | Gradient, pattern and picture fills | Yes. No textures | `shapes_fills_and_effects_print_as_they_look`, `every_pattern_draws_both_colours` |
 | Outlines, dashes, arrows | Yes | `shapes_fills_and_effects_print_as_they_look` |
 | Shadow, glow, reflection | Yes | `shadows_are_soft_and_one_colour` |
 | Bevel and 3-D | No | |
-| Pictures: insert, paste, drop, change, swap, placeholders | Yes: PNG, JPEG, GIF, BMP, TIFF, WebP. No EMF, WMF or EPS | `large_pictures_fit_the_page`, `empty_picture_frames_show_on_screen_only` |
+| Pictures: insert, paste, drop, change, swap, placeholders | Yes: PNG, JPEG, GIF, BMP, TIFF, WebP, EMF, WMF, CGM, PICT. EPS: its preview only | `large_pictures_fit_the_page`, `metafiles_are_drawings_with_a_size`, `an_eps_file_shows_its_preview`, `empty_picture_frames_show_on_screen_only` |
 | Crop, crop to shape, fit and fill | Yes | `cropping_keeps_what_is_left_in_place`, `impossible_crops_leave_something` |
 | Brightness, contrast, recolour, transparent colour, compress, reset | Yes | `brightness_contrast_and_transparent_colour`, `crop_and_recolour`, `compressing_shrinks_to_the_printed_size` |
 | Picture styles and captions | Yes | `every_ribbon_button_can_be_pressed` |
 | Online pictures, scanner | No | |
 | WordArt | Yes | `every_wordart_warp_fills_its_box`, `word_art_styles_all_draw` |
-| Building blocks: page parts, calendars, borders, advertisements | Yes. Saving your own to the gallery: no | `every_part_draws_on_the_page`, `calendars_start_on_the_right_weekday` |
+| Building blocks: page parts, calendars, borders, advertisements | Yes, and your own | `every_part_draws_on_the_page`, `a_kept_block_comes_back_the_same`, `calendars_start_on_the_right_weekday` |
 | BorderArt | Partly: 12 borders, none of your own | `shapes_fills_and_effects_print_as_they_look` |
 | QR codes | Yes (not in Publisher) | `qr_codes_hold_their_text` |
 | Objects of other programs (OLE) | No | |
@@ -102,8 +103,8 @@ what is missing. **No** means no.
 | Fields, address block, greeting line, preview | Yes | `fields_match_by_meaning_not_spelling`, `preview_steps_over_excluded_rows` |
 | Merge to the printer, PDF or a new publication | Yes | `merges_print_each_included_record`, `merging_to_a_new_publication_fills_in_every_record` |
 | Catalog merge | Yes | `catalog_pages_repeat_the_entry` |
-| Picture fields | No | |
-| Email and email merge | No | |
+| Picture fields | Yes | `recipients_get_their_own_pictures_and_messages` |
+| Email and email merge | Partly: writes message files that your mail program opens and sends | `every_recipient_with_an_address_gets_a_message`, `nothing_typed_can_add_headers` |
 
 ## Printing and sharing
 
@@ -112,8 +113,8 @@ what is missing. **No** means no.
 | Print with a preview, copies, two-sided | Yes | `every_file_page_draws_in_every_theme` |
 | Booklets, several pages or copies on a sheet, tiled posters | Yes | `booklets_fold_in_order`, `business_cards_fill_a_sheet`, `tiles_cover_the_whole_page` |
 | Crop marks and bleed, shades of grey | Yes | `crop_marks_grow_the_sheet_and_stay_off_the_page`, `grayscale_leaves_no_colour` |
-| CMYK, spot colours, separations | No: everything is RGB | |
-| PDF with embedded fonts, links and bookmarks | Yes. No PDF/A, no password | `every_template_prints_as_it_looks`, `sheets_reach_the_pdf` |
+| CMYK, spot colours, separations | Yes. On one printing condition, coated paper (FOGRA39); no PANTONE names, as they are not free | `process_colours_look_the_same_and_keep_black_text_black`, `a_spot_colour_gets_a_plate_of_its_own`, `everything_can_be_printed_with_every_kind_of_ink` |
+| PDF with embedded fonts, links and bookmarks | Yes, and PDF/A-2b. No password | `every_template_prints_as_it_looks`, `a_pdf_can_be_made_for_a_press`, `sheets_reach_the_pdf` |
 | Pictures of pages | Yes: PNG, JPEG, TIFF, BMP, GIF | `pictures_have_the_right_size_and_resolution` |
 | Web page | Yes, one file | `web_pages_hold_their_text_safely` |
 | Word, RTF and text | Yes, the text and tables | `word_export_comes_back_with_its_formatting` |

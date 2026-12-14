@@ -12,9 +12,10 @@ use craft_typeset::hyphen::{Limits, hyphen_points};
 use craft_typeset::segment::{Options as BreakOptions, emergency_breaks, line_breaks};
 use pubcraft_fonts::{FontDb, FontFace, ShapeParams, ShapedGlyph, shape_range};
 
-use crate::model::{TextAlign, TextBoxData};
+use crate::model::{PubObject, Publication, TextAlign, TextBoxData};
 use crate::props::{
-    Baseline, BulletStyle, Caps, CharPatch, DropCap, ListKind, ParaPatch, Rgba, RichText, TextEffect, TextFit, TextFlowDirection, VAlign,
+    Baseline, BulletStyle, Caps, CharPatch, DropCap, ListKind, ParaPatch, Rgba, RichText, TabAlign, TabLeader, TabStop, TextEffect, TextFit,
+    TextFlowDirection, VAlign,
 };
 
 /// Longest story laid out, in bytes. A publication file can claim any length; past this the rest
@@ -22,6 +23,7 @@ use crate::props::{
 pub const MAX_STORY: usize = 4 << 20;
 /// Narrowest space beside a wrapped object that still gets text.
 const MIN_SEGMENT: f32 = 22.0;
+/// Where tabs stop past the paragraph's own stops.
 const TAB_STOP: f32 = 36.0;
 const SCRIPT_SIZE: f32 = 0.62;
 const SMALL_CAPS_SIZE: f32 = 0.8;
@@ -146,6 +148,8 @@ pub struct ParaStyle {
     pub list: ListKind,
     pub level: u8,
     pub number_from: Option<u32>,
+    pub tabs: Vec<TabStop>,
+    pub on_baselines: bool,
 }
 
 impl Default for ParaStyle {
@@ -161,6 +165,8 @@ impl Default for ParaStyle {
             list: ListKind::None,
             level: 0,
             number_from: None,
+            tabs: Vec::new(),
+            on_baselines: false,
         }
     }
 }
@@ -179,6 +185,8 @@ impl ParaStyle {
             list: p.list.unwrap_or(self.list),
             level: p.level.unwrap_or(self.level),
             number_from: p.number_from.or(self.number_from),
+            tabs: p.tabs.clone().unwrap_or_else(|| self.tabs.clone()),
+            on_baselines: p.on_baselines.unwrap_or(self.on_baselines),
         }
     }
 
@@ -200,6 +208,7 @@ impl ParaStyle {
         self.indent_left = ok(self.indent_left, 0.0, 0.0, 2000.0);
         self.indent_right = ok(self.indent_right, 0.0, 0.0, 2000.0);
         self.first_line = ok(self.first_line, 0.0, -2000.0, 2000.0);
+        self.tabs = TabStop::tidy(&self.tabs);
         self
     }
 }
@@ -287,6 +296,8 @@ pub struct Frame {
     pub exclusions: Vec<Exclusion>,
     /// Keep adding lines below the bottom edge instead of overflowing.
     pub unbounded: bool,
+    /// Distance between the page's baseline guides, and where one of them is in this frame.
+    pub baselines: Option<(f32, f32)>,
 }
 
 impl Frame {
@@ -308,7 +319,25 @@ impl Frame {
             valign: tb.rich.valign,
             exclusions: Vec::new(),
             unbounded: false,
+            baselines: None,
         }
+    }
+
+    /// The frame of `o`'s text with the page's baseline guides in it. Text that is turned has none.
+    pub fn of_object(doc: &Publication, o: &PubObject, tb: &TextBoxData) -> Self {
+        let mut f = Self::of_box(tb, o.rect_pt[2], o.rect_pt[3]);
+        let b = doc.settings.baselines;
+        if tb.rich.direction == TextFlowDirection::Horizontal && o.rotation_deg == 0.0 && b.spacing.is_finite() && b.spacing >= 2.0 {
+            f.baselines = Some((b.spacing, doc.margins.top + b.offset - o.rect_pt[1]));
+        }
+        f
+    }
+
+    /// How far down `y` has to go to stand on a baseline guide.
+    fn to_baseline(&self, y: f32) -> f32 {
+        let Some((spacing, guide)) = self.baselines else { return 0.0 };
+        let down = (guide - y).rem_euclid(spacing);
+        if !down.is_finite() || down < 0.02 || spacing - down < 0.02 { 0.0 } else { down }
     }
 
     fn column_rects(&self) -> Vec<(f32, f32)> {
@@ -396,6 +425,8 @@ pub struct Layout {
     pub used: Vec<f32>,
     /// What the font sizes were multiplied by to fit.
     pub zoom: f32,
+    /// Some lines stand on the page's baseline guides.
+    on_baselines: bool,
 }
 
 impl Layout {
@@ -681,17 +712,38 @@ fn free_segments(lo: f32, hi: f32, y0: f32, y1: f32, exclusions: &[Exclusion]) -
 fn fill(p: &Shaped, text: &str, from: usize, width: f32, x0: f32, hyphenate: bool, at_start: bool) -> (usize, bool, bool) {
     let n = p.cells.len();
     let mut x = 0.0f32;
+    let mut tab: Option<OpenTab> = None;
     let mut good: Option<(usize, bool)> = None;
     let first_byte = p.cells.get(from).map_or(0, |c| c.at);
     let mut brk = p.breaks.partition_point(|b| b.0 <= first_byte);
     let mut i = from;
     while i < n {
         let c = &p.cells[i];
-        let w = if c.tab { next_tab(x0 + x) - x0 - x } else { c.width };
-        if !c.space && !c.tab && x + c.width > width + 0.01 {
-            break;
+        if c.tab {
+            // Past the edge the stops of the next line count.
+            if x > width + 0.01 {
+                break;
+            }
+            tab = Some(OpenTab::new(p, x0, x));
+            x = tab.as_ref().map_or(x, OpenTab::end);
+        } else {
+            let end = match &mut tab {
+                Some(t) => {
+                    let mut next = t.clone();
+                    next.add(text, c);
+                    let end = next.end();
+                    if c.space || end <= width + 0.01 {
+                        *t = next;
+                    }
+                    end
+                }
+                None => x + c.width,
+            };
+            if !c.space && end > width + 0.01 {
+                break;
+            }
+            x = end;
         }
-        x += w;
         i += 1;
         while brk < p.breaks.len() && p.breaks[brk].0 < c.end {
             brk += 1;
@@ -751,12 +803,57 @@ fn fill(p: &Shaped, text: &str, from: usize, width: f32, x0: f32, hyphenate: boo
     (i.max(from + 1).min(n), false, false)
 }
 
-fn next_tab(x: f32) -> f32 {
-    ((x / TAB_STOP + 1e-3).floor() + 1.0) * TAB_STOP
+/// The stop a tab at `x` goes to.
+fn next_tab(x: f32, stops: &[TabStop]) -> TabStop {
+    stops.iter().find(|s| s.at > x + 0.05).copied().unwrap_or(TabStop { at: ((x / TAB_STOP + 1e-3).floor() + 1.0) * TAB_STOP, ..TabStop::default() })
+}
+
+/// A tab, and the text after it that stands at its stop.
+#[derive(Clone, Debug)]
+struct OpenTab {
+    /// Where the tab begins and the stop it goes to, from where the line starts.
+    from: f32,
+    stop: f32,
+    align: TabAlign,
+    leader: TabLeader,
+    /// Width of what follows, and of the part of it before the decimal point.
+    after: f32,
+    whole: Option<f32>,
+}
+
+impl OpenTab {
+    /// A tab at `x` of a line that starts `x0` into its column.
+    fn new(p: &Shaped, x0: f32, x: f32) -> Self {
+        let s = next_tab(x0 + x, &p.style.tabs);
+        Self { from: x, stop: s.at - x0, align: s.align, leader: s.leader, after: 0.0, whole: None }
+    }
+
+    fn add(&mut self, text: &str, c: &Cell) {
+        // In 1,234.50 the last of the two is the decimal point.
+        if matches!(text.get(c.at..c.end), Some("." | ",")) {
+            self.whole = Some(self.after);
+        }
+        self.after += c.width;
+    }
+
+    /// Where the text after the tab begins.
+    fn start(&self) -> f32 {
+        let before = match self.align {
+            TabAlign::Left => 0.0,
+            TabAlign::Center => self.after / 2.0,
+            TabAlign::Right => self.after,
+            TabAlign::Decimal => self.whole.unwrap_or(self.after),
+        };
+        (self.stop - before).max(self.from)
+    }
+
+    fn end(&self) -> f32 {
+        self.start() + self.after
+    }
 }
 
 /// One plain run for markers and hyphens.
-fn simple_run(text: &str, st: &CharStyle, x: f32, y: f32) -> (GlyphRun, f32) {
+pub(crate) fn simple_run(text: &str, st: &CharStyle, x: f32, y: f32) -> (GlyphRun, f32) {
     let mut face = resolve_face(&st.font, st.bold, st.italic);
     if let Some(c) = text.chars().find(|c| !face.covers(*c))
         && let Some(f) = FontDb::global().fallback_for(c, face.id())
@@ -790,21 +887,38 @@ fn build_line(
     hyphen: bool,
     last: bool,
     seg: (f32, f32),
+    column: f32,
     baseline: f32,
 ) -> (f32, f32, Vec<GlyphRun>, Vec<Bar>, Vec<Bar>, Vec<Stop>) {
-    // Trailing spaces hang past the edge.
+    let seg_w = seg.1 - seg.0;
+    let mut widths: Vec<f32> = p.cells[cells.clone()].iter().map(|c| c.width).collect();
+    let mut tabs: Vec<(usize, TabLeader)> = Vec::new();
+    let mut open: Option<(usize, OpenTab)> = None;
+    let mut x = 0.0;
+    for (i, c) in p.cells[cells.clone()].iter().enumerate() {
+        if c.tab {
+            if let Some((k, t)) = open.take() {
+                widths[k] = t.start() - t.from;
+                x = t.end();
+            }
+            let t = OpenTab::new(p, seg.0 - column, x);
+            tabs.push((i, t.leader));
+            open = Some((i, t));
+        } else if let Some((_, t)) = &mut open {
+            t.add(text, c);
+        } else {
+            x += c.width;
+        }
+    }
+    if let Some((k, t)) = open {
+        widths[k] = t.start() - t.from;
+    }
+    // Trailing spaces hang past the edge. A tab that draws a line to fill in does not.
+    let drawn = |i: usize| tabs.iter().any(|t| t.0 == i - cells.start && t.1 != TabLeader::None);
     let mut vis = cells.end;
-    while vis > cells.start && (p.cells[vis - 1].space || p.cells[vis - 1].tab) {
+    while vis > cells.start && (p.cells[vis - 1].space || p.cells[vis - 1].tab && !drawn(vis - 1)) {
         vis -= 1;
     }
-    let mut widths: Vec<f32> = Vec::with_capacity(cells.len());
-    let mut x = 0.0;
-    for c in &p.cells[cells.clone()] {
-        let w = if c.tab { next_tab(x) - x } else { c.width };
-        widths.push(w);
-        x += w;
-    }
-    let seg_w = seg.1 - seg.0;
     let hyphen_style = (hyphen && vis > cells.start).then(|| p.styles[p.items[p.cells[vis - 1].item].style].clone());
     let hyphen_w = hyphen_style.as_ref().map_or(0.0, |s| text_width("-", s));
     let mut width: f32 = widths[..vis - cells.start].iter().sum::<f32>() + hyphen_w;
@@ -815,11 +929,13 @@ fn build_line(
         a => a,
     };
     if align == TextAlign::Justify && !last {
-        let spaces = p.cells[cells.start..vis].iter().filter(|c| c.space).count();
+        // What stands at a tab stop stays there.
+        let free = tabs.last().map_or(0, |t| t.0 + 1);
+        let spaces = p.cells[cells.start..vis].iter().skip(free).filter(|c| c.space).count();
         let slack = seg_w - width;
         if spaces > 0 && slack > 0.0 {
             let each = slack / spaces as f32;
-            for (i, c) in p.cells[cells.start..vis].iter().enumerate() {
+            for (i, c) in p.cells[cells.start..vis].iter().enumerate().skip(free) {
                 if c.space {
                     widths[i] += each;
                 }
@@ -854,6 +970,7 @@ fn build_line(
     let mut bars: Vec<Bar> = Vec::new();
     let mut stops: Vec<Stop> = Vec::with_capacity(order.len());
     let mut last_item = usize::MAX;
+    let mut leaders: Vec<GlyphRun> = Vec::new();
     for i in order {
         let c = &p.cells[i];
         let w = widths[i - cells.start];
@@ -878,6 +995,9 @@ fn build_line(
             }
             if st.strike {
                 line_at(it.face.strikeout.0, it.face.strikeout.1, true);
+            }
+            if let Some(sign) = tabs.iter().find(|t| t.0 + cells.start == i).and_then(|t| t.1.glyph()) {
+                leaders.extend(leader(sign, st, pen - column, column, w, baseline));
             }
         }
         if c.item != last_item {
@@ -915,6 +1035,7 @@ fn build_line(
         pen += w;
     }
     runs.retain(|r| !r.glyphs.is_empty());
+    runs.extend(leaders);
     if let Some(st) = hyphen_style {
         let (mut run, _) = simple_run("-", &st, x0 + width - hyphen_w, baseline);
         // A soft hyphen in extracted text lets readers rejoin the word.
@@ -925,6 +1046,27 @@ fn build_line(
         runs.push(run);
     }
     (x0, width, runs, highlights, bars, stops)
+}
+
+/// `sign` over and over between `from` and `from + width` of a column, in step with the lines above
+/// and below.
+fn leader(sign: &str, st: &CharStyle, from: f32, column: f32, width: f32, baseline: f32) -> Option<GlyphRun> {
+    let plain = CharStyle { underline: false, strike: false, ..st.clone() };
+    let (one, advance) = simple_run(sign, &plain, 0.0, baseline);
+    let glyph = one.glyphs.first()?.clone();
+    if advance < 0.1 {
+        return None;
+    }
+    let first = (from / advance).ceil() as i64;
+    let end = ((from + width) / advance + 1e-3).floor() as i64;
+    let count = (end - first).clamp(0, 4000);
+    let mut run = GlyphRun { glyphs: Vec::new(), text: String::new(), ..one };
+    for k in 0..count {
+        let at = run.text.len();
+        run.text.push_str(sign);
+        run.glyphs.push(Glyph { x: column + (first + k) as f32 * advance, cluster: at..run.text.len(), ..glyph.clone() });
+    }
+    (count > 0).then_some(run)
 }
 
 fn join_bar(bars: &mut Vec<Bar>, bar: Bar) {
@@ -1003,6 +1145,7 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
     let mut at = Cursor::new(frames);
     'story: for (pi, (range, (style, marker))) in paras.iter().zip(lists).enumerate() {
         let p = Shaped::new(story, range.clone(), pi, marker, style);
+        out.on_baselines |= p.style.on_baselines;
         let text = &story.text[range.clone()];
         let bidi = Paragraph::new(text, Direction::Auto);
         if pi > 0 && at.y > at.top() + 0.01 {
@@ -1010,6 +1153,7 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
         }
         let mut cell = 0;
         let mut first = true;
+        let mut snapped = false;
         if pi == 0
             && let Some(dc) = drop_cap.filter(|d| d.lines > 1 && d.letters > 0)
         {
@@ -1067,9 +1211,19 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
             let (size, asc, desc) = est;
             let lh = size * p.style.line_spacing;
             let bottom = frame.height - frame.insets[3];
+            if p.style.on_baselines {
+                let down = frame.to_baseline(at.y + (lh - asc - desc) / 2.0 + asc);
+                if down > 0.0 {
+                    // The line moves down, where there may be more or less room beside an obstacle.
+                    at.y += down;
+                    snapped = true;
+                    continue;
+                }
+            }
             // A line may hang over by a little: the space below its descenders is empty.
             if !frame.unbounded && at.y + lh.min(asc + desc) > bottom + 0.5 {
-                if at.y <= at.top() + 0.01 && at.frame + 1 == frames.len() && at.column + 1 == at.columns.len() && out.lines.is_empty() {
+                let top = at.top() + if snapped { frame.baselines.map_or(0.0, |b| b.0) } else { 0.01 };
+                if at.y <= top && at.frame + 1 == frames.len() && at.column + 1 == at.columns.len() && out.lines.is_empty() {
                     // A box shorter than one line still shows its first line.
                 } else {
                     at.next_column(frames);
@@ -1117,7 +1271,8 @@ pub fn flow(story: &Story<'_>, frames: &[Frame], drop_cap: Option<DropCap>) -> L
                     continue;
                 }
                 let last = *forced || cells.end >= p.cells.len();
-                let (x, width, mut runs, highlights, bars, stops) = build_line(&p, (text, &bidi), cells.clone(), *hy, last, segments[k], baseline);
+                let (x, width, mut runs, highlights, bars, stops) =
+                    build_line(&p, (text, &bidi), cells.clone(), *hy, last, segments[k], cl, baseline);
                 if first
                     && k == 0
                     && let Some(m) = &p.marker
@@ -1268,7 +1423,10 @@ fn align_vertically(out: &mut Layout, f: usize, frame: &Frame) {
         return;
     }
     let free = (frame.height - frame.insets[3] - out.used[f]).max(0.0);
-    let dy = if frame.valign == VAlign::Middle { free / 2.0 } else { free };
+    let mut dy = if frame.valign == VAlign::Middle { free / 2.0 } else { free };
+    if let Some((spacing, _)) = frame.baselines.filter(|_| out.on_baselines) {
+        dy = (dy / spacing).floor() * spacing;
+    }
     for l in out.lines.iter_mut().filter(|l| l.frame == f) {
         l.top += dy;
         l.baseline += dy;

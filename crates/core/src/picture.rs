@@ -15,7 +15,14 @@ const MAX_BYTES: u64 = 1 << 30;
 /// Pixels are kept decoded up to this much in total.
 const CACHE_BYTES: usize = 384 << 20;
 
+/// The kinds of picture that can be inserted, by file name.
+pub const EXTENSIONS: [&str; 18] =
+    ["png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp", "emf", "wmf", "emz", "wmz", "eps", "epsf", "cgm", "pct", "pict", "dib"];
+
 pub fn decode(bytes: &[u8]) -> Result<RgbaImage, String> {
+    if crate::drawing::is_drawing(bytes) {
+        return crate::drawing::read(bytes)?.pixels().ok_or_else(|| "the drawing cannot be shown".to_owned());
+    }
     let mut reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
@@ -75,7 +82,7 @@ pub fn load(bytes: &ImageBytes, edit: &PictureEdit) -> Option<Picture> {
     let find = |key: &(usize, String)| cache().lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(key);
     let keep = |key, pixels| cache().lock().unwrap_or_else(std::sync::PoisonError::into_inner).put(key, bytes, pixels);
     if let Some(pixels) = find(&key) {
-        return Some(Picture { pixels, source: (plain && !is_turned(bytes)).then(|| bytes.clone()) });
+        return Some(Picture { pixels, source: (plain && shows_as_is(bytes)).then(|| bytes.clone()) });
     }
     let whole = (bytes.key(), String::new());
     let known = find(&whole);
@@ -88,17 +95,20 @@ pub fn load(bytes: &ImageBytes, edit: &PictureEdit) -> Option<Picture> {
         }
     };
     if plain {
-        return Some(Picture { pixels: base, source: (!is_turned(bytes)).then(|| bytes.clone()) });
+        return Some(Picture { pixels: base, source: shows_as_is(bytes).then(|| bytes.clone()) });
     }
     let out = Arc::new(adjust(&base, edit));
     keep(key, out.clone());
     Some(Picture { pixels: out, source: None })
 }
 
-/// Does a camera's turn flag make the file differ from the upright picture?
-fn is_turned(bytes: &ImageBytes) -> bool {
+/// Is the file itself the picture shown? A drawing is not, nor is a photograph with a turn flag.
+fn shows_as_is(bytes: &ImageBytes) -> bool {
     use image::ImageDecoder as _;
-    ImageReader::new(std::io::Cursor::new(&**bytes))
+    if crate::drawing::is_drawing(bytes) {
+        return false;
+    }
+    !ImageReader::new(std::io::Cursor::new(&**bytes))
         .with_guessed_format()
         .ok()
         .and_then(|r| r.into_decoder().ok())
@@ -175,8 +185,11 @@ pub fn adjust(src: &RgbaImage, e: &PictureEdit) -> RgbaImage {
 }
 
 /// Re-encode at the size it is shown for `dpi`, for Compress Pictures. `None` when it is already
-/// small enough.
+/// small enough, or a drawing.
 pub fn compress(bytes: &ImageBytes, shown_pt: [f32; 2], dpi: f32) -> Option<ImageBytes> {
+    if crate::drawing::is_drawing(bytes) {
+        return None;
+    }
     let img = decode(bytes).ok()?;
     let want = [shown_pt[0] / 72.0 * dpi, shown_pt[1] / 72.0 * dpi];
     let k = (want[0] / img.width() as f32).max(want[1] / img.height() as f32);

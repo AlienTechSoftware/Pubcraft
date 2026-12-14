@@ -1,0 +1,29 @@
+# The single-file Flatpak bundle, made by packaging/linux/package.sh from its staged tree.
+id: io.github.dwaa1660.pubcraft
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: pubcraft
+build-options:
+  no-debuginfo: true
+  strip: false
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # Printing.
+  - --socket=cups
+  # Publications, and the pictures beside them. Other folders come through the file dialog.
+  - --filesystem=xdg-documents
+  - --filesystem=xdg-pictures:ro
+modules:
+  - name: pubcraft
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/bin /app/share
+      - install -m755 bin/pubcraft bin/pubcraft-cli /app/bin/
+      - cp -R share/applications share/metainfo share/mime share/icons share/doc /app/share/
+    sources:
+      - type: dir
+        path: stage

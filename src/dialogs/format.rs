@@ -46,6 +46,8 @@ pub fn para_changes(was: &ParaPatch, now: &ParaPatch) -> ParaPatch {
         list: pick(&was.list, &now.list),
         level: pick(&was.level, &now.level),
         number_from: pick(&was.number_from, &now.number_from),
+        tabs: pick(&was.tabs, &now.tabs),
+        on_baselines: pick(&was.on_baselines, &now.on_baselines),
     }
 }
 
@@ -65,6 +67,32 @@ impl App {
     pub fn open_object(&mut self) {
         if let Some(o) = self.s.selected_objects().next().cloned() {
             self.dialogs.push(Dialog::Object(Box::new((o.clone(), o))));
+        }
+    }
+
+    /// The stops of a paragraph, one to a line.
+    fn tab_stops(&mut self, ui: &mut Ui, tabs: &mut Vec<TabStop>) {
+        let mut gone = None;
+        for (i, t) in tabs.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                self.length(ui, &mut t.at, 1.0..=10_000.0);
+                egui::ComboBox::from_id_salt(("tab align", i)).width(78.0).selected_text(t.align.label()).show_ui(ui, |ui| {
+                    TabAlign::ALL.iter().for_each(|a| _ = ui.selectable_value(&mut t.align, *a, a.label()));
+                });
+                egui::ComboBox::from_id_salt(("tab leader", i)).width(78.0).selected_text(t.leader.label()).show_ui(ui, |ui| {
+                    TabLeader::ALL.iter().for_each(|l| _ = ui.selectable_value(&mut t.leader, *l, l.label()));
+                });
+                if ui.button("Remove").clicked() {
+                    gone = Some(i);
+                }
+            });
+        }
+        if let Some(i) = gone {
+            tabs.remove(i);
+        }
+        if tabs.len() < 64 && ui.button("Add Tab Stop").clicked() {
+            let last = tabs.iter().map(|t| t.at).fold(0.0, f32::max);
+            tabs.push(TabStop { at: last + 72.0, ..TabStop::default() });
         }
     }
 
@@ -180,9 +208,15 @@ impl App {
                             }
                         }
                     });
+                    row(ui, "Baselines", |ui| {
+                        ui.checkbox(&mut now.on_baselines, "Align lines to the baseline guides")
+                            .on_hover_text("Page Design > Guides sets how far apart they are");
+                    });
+                    row(ui, "Tab stops", |ui| ui.vertical(|ui| self.tab_stops(ui, &mut now.tabs)));
                 });
                 let a = answer(ui, "OK", true);
                 if a == Some(true) {
+                    now.tabs = TabStop::tidy(&now.tabs);
                     self.s.format_paras("Paragraph", &para_changes(&whole_para(was), &whole_para(now)));
                 }
                 if a.is_some() { Act::Close } else { Act::Keep }

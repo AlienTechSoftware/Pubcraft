@@ -70,6 +70,25 @@ Write it in another format, chosen by the file's ending: pdf, png, jpg, tif, bmp
 | `crop_marks` | true or false | pdf with crop marks |
 | `bleed` | length | pdf with objects running this far past the edge |
 | `grayscale` | true or false | pdf in shades of grey |
+| `inks` | text | what the colours of a pdf are made of: rgb, process, spot or process-and-spot; rgb when left out |
+| `spots` | text | the spot inks, such as `Gold #b48c28, Navy #0a1e6e`; the publication's own when left out |
+| `separations` | true or false | pdf with a sheet for every ink |
+| `archive` | true or false | pdf for keeping: PDF/A-2b |
+
+### `publication.mail`
+
+Write it as an e-mail message (.eml) that a mail program opens; nothing is sent (writes files)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `path` | text, required | the message file, or with merge an existing folder |
+| `overwrite` | true or false | replace a file that is already there |
+| `merge` | true or false | a message for every included recipient |
+| `to` | text | the address; with merge a field such as <<Email>> |
+| `subject` | text, required | the subject; with merge it may hold fields |
+| `text` | text | words before the pages |
+| `pages` | true or false | the pages in the message; true when left out |
+| `pdf` | true or false | the publication attached as a PDF |
 
 ### `publication.properties`
 
@@ -151,6 +170,17 @@ Name a page (changes the publication)
 |---|---|---|
 | `page` | number | the page; the open one when left out |
 | `name` | text, required | its name |
+
+### `page.section`
+
+Start a section at a page, with page numbers of its own, or end one (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `page` | number | the page; the open one when left out |
+| `on` | true or false | false joins the page to the section before; true when left out |
+| `start` | number | the number of its first page; counts on from the section before when left out |
+| `style` | text | 1, i, I, a or A |
 
 ### `page.background`
 
@@ -315,9 +345,36 @@ Add an AutoShape (changes the publication)
 | `line` | colour | outline colour |
 | `text` | text | text in it |
 
+### `insert.path`
+
+Draw a line, a curve or a closed outline through points on the page (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `page` | number | the page; the open one when left out |
+| `points` | text, required | such as `1in 1in, 2in 3in, 4in 1in`: across and down, with commas between |
+| `smooth` | true or false | a curve instead of straight lines |
+| `closed` | true or false | join the end to the beginning, so that it can be filled |
+| `fill` | colour | fill colour |
+| `line` | colour | line colour |
+
+### `insert.connector`
+
+Join two objects with a line that follows them when they move (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `from` | number, required | id of the object it starts at |
+| `to` | number, required | id of the object it ends at, on the same page |
+| `kind` | text | straight, elbow or curved; elbow when left out |
+| `from_side` | text | top, left, bottom or right; the nearest when left out |
+| `to_side` | text | as from_side |
+| `arrow` | true or false | an arrowhead at its end |
+| `line` | colour | line colour |
+
 ### `insert.picture`
 
-Add a picture from a file: PNG, JPEG, GIF, BMP, TIFF or WebP (changes the publication)
+Add a picture from a file: PNG, JPEG, GIF, BMP, TIFF, WebP, EMF, WMF, PICT or CGM, or the preview of an EPS (changes the publication)
 
 | Parameter | Holds | Meaning |
 |---|---|---|
@@ -328,6 +385,19 @@ Add a picture from a file: PNG, JPEG, GIF, BMP, TIFF or WebP (changes the public
 | `height` | length | height |
 | `path` | text, required | the file |
 | `alt_text` | text | what it shows, for people who cannot see it |
+
+### `insert.picture_field`
+
+Add a frame that shows the picture a field of the recipient list names (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `page` | number | the page; the open one when left out |
+| `x` | length | left edge; in the middle of the page when left out |
+| `y` | length | top edge |
+| `width` | length | width |
+| `height` | length | height |
+| `field` | text, required | the field with the file names |
 
 ### `insert.table`
 
@@ -434,6 +504,8 @@ Format text; what is left out stays (changes the publication)
 | `line_spacing` | number | 1 for single |
 | `space_before` | length | space above each paragraph |
 | `space_after` | length | space below each paragraph |
+| `tabs` | text | tab stops, such as `2in, 6in right dots`: left, center, right or decimal, then dots, dashes or line; `none` for none |
+| `on_baselines` | true or false | stand lines on the page's baseline guides |
 
 ### `text.style`
 
@@ -574,6 +646,10 @@ Read the recipients from a CSV, text or Excel file; its first row names the fiel
 | Parameter | Holds | Meaning |
 |---|---|---|
 | `path` | text, required | the file |
+
+### `merge.pictures`
+
+Read the pictures that the picture fields name, from the folder of the list or of the publication (changes the publication)
 
 ### `merge.info`
 

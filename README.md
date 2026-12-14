@@ -7,16 +7,22 @@ It aims to do what Microsoft Publisher does. [Feature parity](docs/feature-parit
 ## What it does
 
 - **Pages**: paper, envelope, label, card and poster sizes, two-page spreads, master pages, layout and ruler guides with snapping, backgrounds, 24 colour schemes or your own, and 12 templates.
-- **Text**: mixed formatting in one box, styles, lists, columns, drop caps, text fit, linked boxes, text flowing around objects, right-to-left text, hyphenation, find and replace, spelling and a thesaurus.
-- **Objects**: AutoShapes, pictures with cropping and correction, tables with merged cells, WordArt, calendars, page parts, borders and QR codes, with gradients, patterns, shadows, glows and reflections.
-- **Mailings**: recipients from CSV or Excel, sorted and filtered; mail merge and catalog merge to the printer, a PDF or a new publication.
-- **Out**: printing with booklets, several pages to a sheet, tiled posters, crop marks and bleed; PDF with live links; PNG, JPEG, TIFF, BMP and GIF; a web page; Word, RTF and text; Pack and Go.
+- **Text**: mixed formatting in one box, styles, lists, columns, drop caps, text fit, tab stops, baseline guides, linked boxes, text flowing around objects, right-to-left text, hyphenation, find and replace, spelling and a thesaurus.
+- **Objects**: AutoShapes, curves and freeforms, connectors, pictures with cropping and correction, tables with merged cells, WordArt, calendars, page parts, borders and QR codes, with gradients, patterns, shadows, glows and reflections.
+- **Mailings**: recipients from CSV or Excel, sorted and filtered; mail merge and catalog merge to the printer, a PDF, e-mail messages or a new publication; pictures named in the list.
+- **Out**: printing with booklets, several pages to a sheet, tiled posters, crop marks and bleed; PDF with live links, in RGB, CMYK or spot inks, with separations, or as PDF/A; PNG, JPEG, TIFF, BMP and GIF; a web page; Word, RTF and text; Pack and Go.
 - **Automatic**: a [command line](docs/command-line.md), and an [MCP server](docs/mcp.md) for AI assistants, which can also work in the open window.
 - **In**: Word, RTF and text files, and earlier Pubcraft files.
 
 ![A newsletter open in Pubcraft](docs/images/newsletter.png)
 
 [How-to guides](docs/how-to/README.md) and [all documents](docs/README.md).
+
+## Installing
+
+Packages for Linux, Windows and macOS are on the [releases page](https://github.com/DWAA1660/Pubcraft/releases)
+once the first release is made; [Releasing](docs/releasing.md) lists them. They are not signed yet, so
+Windows and macOS warn about them.
 
 ## Building & Running
 
@@ -43,3 +49,8 @@ cargo xtask ci
 ```
 
 What was made by others is listed in [ATTRIBUTION.md](ATTRIBUTION.md).
+
+## License
+
+Open source, under the [MIT license](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), whichever you
+prefer. What is contributed to Pubcraft is under both.

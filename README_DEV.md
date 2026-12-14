@@ -37,6 +37,7 @@ The first build takes some minutes; the craft-libs crates come from GitHub.
 | Something an object can have | `crates/core/src/props.rs` with `#[serde(default)]`, then `render/` |
 | A page size, scheme, shape or template | its list in `crates/core/src/` |
 | An import or export format | `crates/core/src/import.rs`, `export.rs` |
+| A package | `packaging/`, and `.github/workflows/packaging.yml` |
 | A ribbon button | `src/ribbon/`, with an icon in `src/icons.rs` |
 
 Then a test, [the parity list](docs/feature-parity.md), and a look at a picture of it:

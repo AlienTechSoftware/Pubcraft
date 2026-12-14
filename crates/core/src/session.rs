@@ -86,6 +86,7 @@ impl Session {
 
     /// Note that the publication changed.
     pub fn touch(&mut self) {
+        self.doc.reconnect();
         self.revision += 1;
         self.doc.dirty = true;
     }

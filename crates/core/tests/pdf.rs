@@ -16,7 +16,8 @@ fn page_total(pdf: &[u8]) -> usize {
 fn pages_of(pdf: &[u8]) -> Vec<RgbaImage> {
     let file = hayro::hayro_syntax::Pdf::new(pdf.to_vec()).expect("the PDF opens");
     let white = hayro::vello_cpu::color::AlphaColor::from_rgba8(255, 255, 255, 255);
-    let settings = hayro::RenderSettings { x_scale: DPI / 72.0, y_scale: DPI / 72.0, width: None, height: None, bg_color: white };
+    let settings =
+        hayro::RenderSettings { x_scale: DPI / 72.0, y_scale: DPI / 72.0, width: None, height: None, bg_color: white, ..Default::default() };
     file.pages()
         .iter()
         .map(|p| {
@@ -174,6 +175,7 @@ fn pictures_print_as_they_look() {
             border_width: 1.5,
             show_caption: false,
             image_png: Some(ImageBytes::new(bytes)),
+            field: None,
             edit,
         });
         o
@@ -228,4 +230,97 @@ fn links_and_bookmarks_are_live_and_unsafe_ones_are_not() {
     let count = |needle: &[u8]| pdf.windows(needle.len()).filter(|w| *w == needle).count();
     assert_eq!(count(b"/Subtype /Link") + count(b"/Subtype/Link"), 2);
     assert!(count(b"example.org/a") >= 1 && count(b"javascript") == 0);
+}
+
+fn inked(doc: &Publication, inks: InkMode, spots: &[SpotInk], archive: bool) -> Vec<u8> {
+    let settings = PrintSettings { inks, spots: spots.to_vec(), crop_marks: true, ..Default::default() };
+    pdf::export_with(doc, &PdfOptions { settings, archive, ..Default::default() }).expect("exports")
+}
+
+/// How much of each ink a page uses.
+fn coverage(pdf: &[u8], page: usize) -> Vec<(String, f32)> {
+    let all = pubcraft_core::press::plates(pdf, page).expect("separates");
+    all.into_iter().filter(|p| !p.is_blank()).map(|p| (p.ink.clone(), p.coverage())).collect()
+}
+
+fn names(v: &[(String, f32)]) -> Vec<&str> {
+    v.iter().map(|p| p.0.as_str()).collect()
+}
+
+#[test]
+fn process_colours_look_the_same_and_keep_black_text_black() {
+    for kind in [TemplateKind::TriFoldBrochure, TemplateKind::EventFlyer] {
+        let doc = Publication::from_template(kind);
+        let settings = PrintSettings { inks: InkMode::Process, ..Default::default() };
+        let pdf = pdf::export_with(&doc, &PdfOptions { settings, ..Default::default() }).expect("exports");
+        let screen = on_screen(&doc, 0);
+        let paper = &pages_of(&pdf)[0];
+        let (w, h) = (screen.width().min(paper.width()), screen.height().min(paper.height()));
+        let apart = |x, y| (0..3).map(|i| screen.get_pixel(x, y).0[i].abs_diff(paper.get_pixel(x, y).0[i])).max().unwrap_or(0);
+        let off: f64 = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).map(|(x, y)| f64::from(apart(x, y))).sum();
+        let mean = off / f64::from(w * h);
+        assert!(mean < 12.0, "{kind:?} is off by {mean} of 255 on average");
+    }
+    let mut doc = Publication::from_template(TemplateKind::BlankLetter);
+    let mut o = doc.new_text_box([72.0, 72.0, 300.0, 100.0]);
+    if let PubObjectKind::TextBox(t) = &mut o.kind {
+        (t.text, t.font_size) = ("Plain black words".into(), 40.0);
+    }
+    doc.insert(o);
+    let used = coverage(&pdf_of(&doc, InkMode::Process), 0);
+    assert_eq!(names(&used), ["Black"], "{used:?}");
+    // The printer's marks are on every plate.
+    assert_eq!(names(&coverage(&inked(&doc, InkMode::Process, &[], false), 0)), ["Cyan", "Magenta", "Yellow", "Black"]);
+}
+
+fn pdf_of(doc: &Publication, inks: InkMode) -> Vec<u8> {
+    let settings = PrintSettings { inks, ..Default::default() };
+    pdf::export_with(doc, &PdfOptions { settings, ..Default::default() }).expect("exports")
+}
+
+#[test]
+fn a_spot_colour_gets_a_plate_of_its_own() {
+    let gold = SpotInk { name: "Gold".into(), color: [180, 140, 40, 255] };
+    let mut doc = Publication::from_template(TemplateKind::BlankLetter);
+    let mut o = doc.new_shape("rect", [100.0, 100.0, 200.0, 200.0]);
+    if let PubObjectKind::Shape(s) = &mut o.kind {
+        (s.fill, s.stroke_width) = (gold.color, 0.0);
+    }
+    doc.insert(o);
+    let spots = std::slice::from_ref(&gold);
+    let export = |inks, separations| {
+        let settings = PrintSettings { inks, spots: spots.to_vec(), separations, ..Default::default() };
+        pdf::export_with(&doc, &PdfOptions { settings, ..Default::default() }).expect("exports")
+    };
+    for mode in [InkMode::Spot, InkMode::ProcessAndSpot] {
+        let pdf = export(mode, false);
+        let used = coverage(&pdf, 0);
+        assert_eq!(names(&used), ["Gold"], "{mode:?}");
+        assert!((used[0].1 - 200.0 * 200.0 / (612.0 * 792.0)).abs() < 0.002, "{used:?}");
+    }
+    assert!(names(&coverage(&export(InkMode::Process, false), 0)).len() > 2);
+    // As separations: one page, dark where the gold goes.
+    let pdf = export(InkMode::Spot, true);
+    let pages = pages_of(&pdf);
+    assert_eq!(pages.len(), 1);
+    let at = |x: f32, y: f32| pages[0].get_pixel((x * DPI / 72.0) as u32, (y * DPI / 72.0) as u32).0[0];
+    assert!(at(200.0, 200.0) < 5 && at(50.0, 50.0) > 250);
+    assert!(page_total(&export(InkMode::Process, true)) > 2);
+}
+
+/// Pictures, gradients, shadows and patterns in every way of printing, and for keeping.
+#[test]
+fn everything_can_be_printed_with_every_kind_of_ink() {
+    let spots = [SpotInk { name: "Gold".into(), color: [180, 140, 40, 255] }, SpotInk { name: "Navy".into(), color: [10, 30, 110, 255] }];
+    for kind in TemplateKind::ALL {
+        let doc = Publication::from_template(kind);
+        for inks in InkMode::ALL {
+            for archive in [false, true] {
+                let pdf = inked(&doc, inks, &spots, archive);
+                assert_eq!(page_total(&pdf), doc.pages.len(), "{kind:?} {inks:?}");
+                let has = |what: &[u8]| pdf.windows(what.len()).any(|w| w == what);
+                assert_eq!(has(b"pdfaid:part"), archive, "{kind:?} {inks:?}");
+            }
+        }
+    }
 }

@@ -19,9 +19,18 @@ const TASKS: &[(&str, &str, fn() -> Check)] = &[
 
 fn main() -> ExitCode {
     let task = std::env::args().nth(1).unwrap_or_default();
+    if task == "version" {
+        return match std::env::args().nth(2).ok_or_else(|| "cargo xtask version X.Y.Z".to_owned()).and_then(|v| set_version(&v)) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let chosen: Vec<_> = TASKS.iter().filter(|t| task == "ci" || t.0 == task).collect();
     if chosen.is_empty() {
-        eprintln!("cargo xtask <task>\n\n  ci        all of these, in order");
+        eprintln!("cargo xtask <task>\n\n  ci        all of these, in order\n  version   set the version, as in `version 0.2.0`");
         TASKS.iter().for_each(|(name, what, _)| eprintln!("  {name:<9} {what}"));
         return ExitCode::from(2);
     }
@@ -43,6 +52,26 @@ fn root() -> PathBuf {
 fn cargo(args: &[&str]) -> Check {
     let status = Command::new(env!("CARGO")).args(args).current_dir(root()).status().map_err(|e| e.to_string())?;
     if status.success() { Ok(()) } else { Err(format!("cargo {}", args.join(" "))) }
+}
+
+/// `manifest` with another version under `[workspace.package]`, the one place it is kept.
+fn with_version(manifest: &str, version: &str) -> Result<String, String> {
+    let numbers: Vec<&str> = version.split('-').next().unwrap_or_default().split('.').collect();
+    let plain = version.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+    if numbers.len() != 3 || numbers.iter().any(|n| n.parse::<u64>().is_err()) || !plain || version.ends_with('-') {
+        return Err(format!("'{version}' is not a version like 1.2.3 or 1.2.3-rc.1"));
+    }
+    let section = manifest.find("[workspace.package]").ok_or("Cargo.toml has no [workspace.package]")?;
+    let start = section + manifest[section..].find("\nversion = \"").ok_or("[workspace.package] has no version")? + "\nversion = \"".len();
+    let end = start + manifest[start..].find('"').ok_or("the version has no end")?;
+    Ok(format!("{}{version}{}", &manifest[..start], &manifest[end..]))
+}
+
+fn set_version(version: &str) -> Check {
+    let manifest = with_version(&read("Cargo.toml")?, version)?;
+    std::fs::write(root().join("Cargo.toml"), manifest).map_err(|e| e.to_string())?;
+    // Only this repository's own crates change in Cargo.lock.
+    cargo(&["update", "--workspace"])
 }
 
 fn fmt() -> Check {
@@ -219,6 +248,17 @@ mod tests {
         };
         assert_eq!(reached(&meta(Value::Null)), ["pubcraft-core -> middle -> egui"]);
         assert!(reached(&meta("dev".into())).is_empty());
+    }
+
+    #[test]
+    fn only_the_workspace_version_changes() {
+        let manifest =
+            "[workspace]\n[workspace.package]\nversion = \"0.1.0\"\nrust-version = \"1.95\"\n[dependencies]\na = { version = \"0.1.0\" }\n";
+        assert_eq!(with_version(manifest, "0.2.0-rc.1").unwrap(), manifest.replacen("0.1.0", "0.2.0-rc.1", 1));
+        for bad in ["", "1.2", "v1.2.3", "1.2.3\"", "1.2.3-", "1.2.x"] {
+            assert!(with_version(manifest, bad).is_err(), "{bad}");
+        }
+        assert!(with_version("[package]\nversion = \"1.0.0\"\n", "1.0.1").is_err());
     }
 
     #[test]

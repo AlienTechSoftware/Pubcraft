@@ -44,6 +44,7 @@ put together is in [docs/architecture.md](docs/architecture.md).
 | `crates/mcp`, `crates/cli` | The MCP server and the command line | do what no command does |
 | `src/` | The window: ribbon, canvas, panes, dialogs | decide what a document means |
 | `xtask/` | The gates | |
+| `packaging/` | The packages for each system; [releasing](docs/releasing.md) | need a secret to build |
 
 - A change to a publication goes through `Session::change`, which makes it one step to undo.
 - The page on screen, in print, in a PDF and in a picture is the same `Scene`. A new look is a new kind
@@ -60,6 +61,7 @@ put together is in [docs/architecture.md](docs/architecture.md).
 cargo run                                   # the program
 cargo xtask ci                              # every gate, as GitHub runs them
 cargo xtask                                 # what the gates are
+cargo xtask version X.Y.Z                   # set the version everywhere
 cargo test -p pubcraft-core                 # the core alone, in seconds
 bash .github/scripts/drive-window.sh        # the real window, told what to do by a script
 UPDATE_DOCS=1 cargo test -p pubcraft-engine -p pubcraft document   # write the generated documents

@@ -270,6 +270,82 @@ fn roman(n: u32) -> String {
     out
 }
 
+/// Which part of the text after a tab stands at the stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum TabAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+    /// The decimal point, or the end of a number without one.
+    Decimal,
+}
+
+impl TabAlign {
+    pub const ALL: [Self; 4] = [Self::Left, Self::Center, Self::Right, Self::Decimal];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Left => "Left",
+            Self::Center => "Centre",
+            Self::Right => "Right",
+            Self::Decimal => "Decimal",
+        }
+    }
+}
+
+/// What fills the space a tab leaves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum TabLeader {
+    #[default]
+    None,
+    Dots,
+    Dashes,
+    Line,
+}
+
+impl TabLeader {
+    pub const ALL: [Self; 4] = [Self::None, Self::Dots, Self::Dashes, Self::Line];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Dots => "Dots",
+            Self::Dashes => "Dashes",
+            Self::Line => "Line",
+        }
+    }
+
+    pub fn glyph(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::Dots => Some("."),
+            Self::Dashes => Some("-"),
+            Self::Line => Some("_"),
+        }
+    }
+}
+
+/// A place the Tab key goes to, measured from the column's left edge.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct TabStop {
+    pub at: f32,
+    pub align: TabAlign,
+    pub leader: TabLeader,
+}
+
+impl TabStop {
+    /// In order, one to a place, and none that is nowhere.
+    pub fn tidy(stops: &[Self]) -> Vec<Self> {
+        let mut out: Vec<Self> = stops.iter().filter(|s| s.at.is_finite() && s.at > 0.0 && s.at <= 10_000.0).copied().collect();
+        out.sort_by(|a, b| a.at.total_cmp(&b.at));
+        out.dedup_by(|b, a| (b.at - a.at).abs() < 0.5);
+        out.truncate(64);
+        out
+    }
+}
+
 /// Paragraph formatting that overrides the text box's own.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -297,6 +373,12 @@ pub struct ParaPatch {
     /// The number a numbered list restarts at here.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub number_from: Option<u32>,
+    /// Tab stops; an empty list takes them all away.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tabs: Option<Vec<TabStop>>,
+    /// Lines stand on the page's baseline guides.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_baselines: Option<bool>,
 }
 
 impl ParaPatch {
@@ -308,7 +390,7 @@ impl ParaPatch {
         macro_rules! pick {
             ($($f:ident),*) => { Self { $($f: over.$f.clone().or_else(|| self.$f.clone())),* } };
         }
-        pick!(align, line_spacing, space_before, space_after, indent_left, indent_right, first_line, list, level, number_from)
+        pick!(align, line_spacing, space_before, space_after, indent_left, indent_right, first_line, list, level, number_from, tabs, on_baselines)
     }
 }
 
@@ -667,6 +749,12 @@ pub struct ShapeStyle {
     pub adjust: Vec<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fill: Option<FillStyle>,
+    /// An outline drawn by hand; it wins over the preset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<crate::outline::FreePath>,
+    /// A line between two objects, drawn again when they move.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub connector: Option<crate::outline::Connector>,
     pub dash: DashKind,
     pub arrow_start: ArrowHead,
     pub arrow_end: ArrowHead,
@@ -731,6 +819,9 @@ pub struct ObjectProps {
     pub wrap: WrapMode,
     /// Space kept between the object and text that wraps around it.
     pub wrap_gap: f32,
+    /// The outline tight text keeps to, when it was edited: fractions of the object's size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wrap_points: Option<Vec<[f32; 2]>>,
     /// Replaces the plain shadow the object's `shadow` switch gives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shadow: Option<Shadow>,

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# `Pubcraft.AppImage --cli ...` runs the command line; anything else opens the window.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ "${1:-}" == --cli ]]; then
+    shift
+    exec "$HERE/usr/bin/pubcraft-cli" "$@"
+fi
+exec "$HERE/usr/bin/pubcraft" "$@"

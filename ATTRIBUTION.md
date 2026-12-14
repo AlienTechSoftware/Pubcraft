@@ -7,9 +7,11 @@ fails when a bundled file has no row here.
 
 | Part | From | License |
 |---|---|---|
-| `crates/proofing/`, the gates in `xtask/`, `.github/`, `.githooks/`, `AGENTS.md`, `clippy.toml`, `crates/mcp/`, `src/control.rs` and `src/keytips.rs`, adapted; the idea of `crates/engine/` | [NoteCraft](https://github.com/AlienTechSoftware/notecraft) at commit `726d6482de78` | MIT or Apache-2.0: [NoteCraft-MIT.txt](licenses/NoteCraft-MIT.txt), [Apache-2.0.txt](licenses/Apache-2.0.txt) |
+| `crates/proofing/`, the gates in `xtask/`, `.github/`, `packaging/`, `.githooks/`, `AGENTS.md`, `clippy.toml`, `crates/mcp/`, `src/control.rs` and `src/keytips.rs`, adapted; the idea of `crates/engine/` | [NoteCraft](https://github.com/AlienTechSoftware/notecraft) at commit `726d6482de78` | MIT or Apache-2.0: [NoteCraft-MIT.txt](licenses/NoteCraft-MIT.txt), [Apache-2.0.txt](licenses/Apache-2.0.txt) |
 | `crates/fonts/` | [DeckCraft](https://github.com/storytold/deckcraft) at commit `720c81d951b5` | MIT or Apache-2.0: [DeckCraft-MIT.txt](licenses/DeckCraft-MIT.txt), [Apache-2.0.txt](licenses/Apache-2.0.txt) |
 | The `craft-*` crates | [craft-libs](https://github.com/storytold/craft-libs), linked unchanged at the revisions in `Cargo.toml` | MIT or Apache-2.0 |
+| `craft-cms`, of those, which holds the colour profile `craft-coated-fogra39.icc` that PDFs with process colours carry | craft-libs, which fitted it to Fogra's characterisation data | CC0-1.0 |
+| `krilla`, `hayro` and `vello_cpu` as patched by craft-libs | [craft-libs](https://github.com/storytold/craft-libs), linked through `[patch.crates-io]` | MIT or Apache-2.0 |
 | `spellbook` | The Helix project, linked unchanged from crates.io | MPL-2.0: a change to its own files would have to be shared |
 
 ## Fonts
@@ -33,6 +35,7 @@ The files are those in DeckCraft, which took them from
 | Files | What |
 |---|---|
 | `docs/images/` | Pictures of Pubcraft's own window, showing its own templates |
+| `assets/app-icon/` | Pubcraft's own icon, drawn by `packaging/make-icon.py` |
 
 ## Test files
 

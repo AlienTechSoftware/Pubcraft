@@ -19,6 +19,12 @@ static CATALOG: &[(&str, &[u8])] = &[
     ("textbox", icon_svg!(r#"<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M8 9h8M12 9v7"/>"#)),
     ("picture", icon_svg!(r#"<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 8"/>"#)),
     ("table", icon_svg!(r#"<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>"#)),
+    (
+        "points",
+        icon_svg!(
+            r#"<path d="M5 18C7 8 13 5 19 6"/><rect x="3" y="16" width="4" height="4"/><rect x="17" y="4" width="4" height="4"/><rect x="8" y="8" width="4" height="4"/>"#
+        ),
+    ),
     ("shapes", icon_svg!(r#"<rect x="3" y="3" width="9" height="9" rx="1"/><circle cx="15.5" cy="15.5" r="5.5"/>"#)),
     ("wordart", icon_svg!(r#"<path d="M4 17L9 6l5 11M5.8 13.5h6.4"/><path d="M15 17l2.5-7 2.5 7M15.8 14.5h3.4"/>"#)),
     (

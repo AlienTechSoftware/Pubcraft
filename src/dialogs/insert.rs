@@ -219,7 +219,64 @@ impl App {
                 }
                 close(a)
             }
-            Dialog::Business(b) => {
+            Dialog::KeepBlock { name, category } => {
+                form(ui, "keep block", |ui| {
+                    row(ui, "Name", |ui| field(ui, name, "", 240.0));
+                    row(ui, "Gallery", |ui| {
+                        egui::ComboBox::from_id_salt("block kind").selected_text(category.label()).width(200.0).show_ui(ui, |ui| {
+                            for k in crate::blocks::KINDS {
+                                ui.selectable_value(category, k, k.label());
+                            }
+                        });
+                    });
+                });
+                let taken = self.own_blocks.iter().any(|b| b.category == *category && b.name == name.trim());
+                if taken {
+                    ui.label("It replaces the one that has this name.");
+                }
+                let a = answer(ui, if taken { "Replace" } else { "Save" }, !name.trim().is_empty());
+                if a == Some(true) {
+                    self.keep_block(name.trim(), *category);
+                }
+                close(a)
+            }
+            Dialog::Business(both) => {
+                let (b, name) = &mut **both;
+                let sets = &mut self.prefs.business;
+                let mut kept = None;
+                form(ui, "business sets", |ui| {
+                    row(ui, "Set", |ui| {
+                        if !sets.is_empty() {
+                            let now = if sets.iter().any(|s| s.0 == *name) { name.as_str() } else { "Choose a set" };
+                            egui::ComboBox::from_id_salt("business set").selected_text(now).width(150.0).show_ui(ui, |ui| {
+                                for (n, info) in sets.iter() {
+                                    if ui.selectable_label(n == name, n).clicked() {
+                                        (*name, *b) = (n.clone(), info.clone());
+                                    }
+                                }
+                            });
+                        }
+                        ui.add(egui::TextEdit::singleline(name).hint_text("Name of a set").desired_width(120.0).char_limit(60));
+                        let at = sets.iter().position(|s| s.0 == name.trim());
+                        let named = !name.trim().is_empty();
+                        if ui.add_enabled(named, egui::Button::new(if at.is_some() { "Update" } else { "Keep" })).clicked() {
+                            kept = Some((at, true));
+                        }
+                        if at.is_some() && ui.button("Delete").clicked() {
+                            kept = Some((at, false));
+                        }
+                    });
+                });
+                if let Some((at, keep)) = kept {
+                    match at {
+                        Some(i) if keep => sets[i].1 = b.clone(),
+                        Some(i) => drop(sets.remove(i)),
+                        None => sets.push((name.trim().to_owned(), b.clone())),
+                    }
+                    self.save_prefs();
+                }
+                ui.small("New publications start with the first set.");
+                ui.separator();
                 form(ui, "business", |ui| {
                     for (label, v) in [
                         ("Organization", &mut b.organization),
@@ -235,7 +292,7 @@ impl App {
                 });
                 let a = answer(ui, "Save", true);
                 if a == Some(true) {
-                    self.s.change("Business Information", |m| m.doc.business_info = (**b).clone());
+                    self.s.change("Business Information", |m| m.doc.business_info = b.clone());
                 }
                 close(a)
             }
@@ -347,7 +404,7 @@ impl App {
     }
 }
 
-fn close(a: Option<bool>) -> Act {
+pub(super) fn close(a: Option<bool>) -> Act {
     if a.is_some() { Act::Close } else { Act::Keep }
 }
 

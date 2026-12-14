@@ -4,6 +4,7 @@
 
 mod app;
 mod backstage;
+mod blocks;
 mod canvas;
 mod commands;
 mod control;
@@ -46,16 +47,24 @@ fn parse_args(args: impl Iterator<Item = String>) -> Startup {
 }
 
 fn main() -> eframe::Result {
+    if std::env::args().nth(1).is_some_and(|a| a == "--version" || a == "-V") {
+        println!(concat!("pubcraft ", env!("CARGO_PKG_VERSION")));
+        return Ok(());
+    }
     let startup = parse_args(std::env::args().skip(1));
     let snapshot = startup.screenshot.is_some();
 
     let choice = craft_window::Choice::probe(craft_window::Prefix::new("PUBCRAFT"));
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Pubcraft")
-        .with_app_id("pubcraft")
+        // The name of the .desktop file, which is how Wayland finds the icon.
+        .with_app_id("io.github.dwaa1660.pubcraft")
         .with_inner_size([1360.0, 860.0])
         .with_min_inner_size([900.0, 600.0])
         .with_drag_and_drop(true);
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/app-icon/pubcraft-256.png")) {
+        viewport = viewport.with_icon(icon);
+    }
     viewport = craft_window::decorate(viewport, choice.frame());
     if snapshot {
         viewport = viewport.with_active(false);

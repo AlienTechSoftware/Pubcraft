@@ -211,7 +211,9 @@ impl<'a> SheetRenderer<'a> {
         }
         if self.settings.crop_marks {
             for p in s.places.iter().filter(|_| self.settings.layout != SheetLayout::Tiled) {
-                marks([p.at[0], p.at[1], page[0], page[1]], self.settings.bleed, &mut nodes);
+                let mut lines = Vec::new();
+                marks([p.at[0], p.at[1], page[0], page[1]], self.settings.bleed, &mut lines);
+                nodes.push(Node::Group(Group { registration: true, ..Group::of(lines) }));
             }
         }
         if self.settings.grayscale {
@@ -341,7 +343,8 @@ mod tests {
         assert_eq!(s[0].size, [612.0 + 72.0, 792.0 + 72.0]);
         assert_eq!(s[0].trim, Some([36.0, 36.0, 612.0, 792.0]));
         let scene = SheetRenderer::new(&d, settings, RenderOptions::default()).sheet(&s[0]);
-        assert_eq!(scene.nodes.len(), 9, "the page and eight marks");
+        let [_, Node::Group(marks)] = &scene.nodes[..] else { panic!("the page and its marks") };
+        assert!(marks.registration && marks.nodes.len() == 8);
     }
 
     #[test]

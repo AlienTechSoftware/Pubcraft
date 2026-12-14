@@ -1,0 +1,214 @@
+# One release a night, with the packages for every system, when something was merged to main since the
+# last one. Adapted from AlienTechSoftware/notecraft.
+#
+#   1. prepare: stops when main has not moved since the last release. Waits for main's CI, and stops
+#      when it is not green. Takes the next version, and tags a commit that is main with that version
+#      in Cargo.toml. That commit is not on main, so nothing is ever pushed there: NoteCraft's nightly
+#      lands its version through a pull request, which needs a GitHub App of its own.
+#   2. test: the tests on the tagged commit.
+#   3. packaging: every package, from the tagged commit.
+#   4. release: publishes them. If a step fails, the tag is left without a release, and the next run
+#      replaces it.
+#
+# By hand: Actions, Nightly release, Run workflow. "force" releases though nothing changed.
+# To stop it for good: Actions, Nightly release, the three dots, Disable workflow.
+name: Nightly release
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Release even if nothing changed since the last release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "2"
+
+jobs:
+  prepare:
+    name: Decide, and tag
+    # A fork does not release.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'DWAA1660/Pubcraft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write # the tag
+      checks: read # main's CI
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      version: ${{ steps.decide.outputs.version }}
+      source: ${{ steps.decide.outputs.source }}
+      sha: ${{ steps.tag.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Nightly releases are made from main, not $GITHUB_REF"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Decide whether to release, and as what
+        id: decide
+        env:
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          # Only published releases count: a tag alone is a night that failed.
+          published="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')"
+          plan="$(bash .github/scripts/nightly-version.sh "$(bash packaging/version.sh)" <<<"$published")"
+          read -r last version change <<<"$plan"
+          new=unknown
+          if [[ "$last" != none ]] && git rev-parse -q --verify "refs/tags/v$last^{commit}" >/dev/null; then
+            # The version commit hangs off main, so main's own commits are what is counted.
+            new="$(git rev-list --count "v$last..$head")"
+          fi
+          echo "main is $head, the last release $last, commits since: $new, next v$version"
+          release=true
+          if [[ "$new" == 0 && "$FORCE" != true ]]; then
+            release=false
+            echo "Nothing was merged since v$last: no release tonight." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::There is a draft called v$version. Publish or delete it, then run this again."
+            exit 1
+          fi
+          {
+            echo "release=$release"
+            echo "version=$version"
+            echo "change=$change"
+            echo "source=$head"
+          } >> "$GITHUB_OUTPUT"
+      - name: Wait for main's CI to be green
+        if: steps.decide.outputs.release == 'true'
+        env:
+          SHA: ${{ steps.decide.outputs.source }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 75 * 60))
+          last=""
+          while :; do
+            read -r status conclusion <<<"$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=CI&per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.id) | last | [(.status // "missing"), (.conclusion // "missing")] | @tsv')"
+            if [[ "$status $conclusion" != "$last" ]]; then
+              echo "CI on $SHA: $status, $conclusion"
+              last="$status $conclusion"
+            fi
+            if [[ "$status" == completed || "$SECONDS" -ge "$deadline" ]]; then break; fi
+            sleep 60
+          done
+          [[ "$status" == completed ]] || { echo "::error::CI on $SHA did not finish within 75 minutes ($status)."; exit 1; }
+          [[ "$conclusion" == success ]] || { echo "::error::CI on $SHA is $conclusion. Nothing is released from a broken main."; exit 1; }
+      - name: Install Rust
+        if: steps.decide.outputs.release == 'true' && steps.decide.outputs.change == 'true'
+        run: rustup show active-toolchain
+      - name: Tag it
+        id: tag
+        if: steps.decide.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.decide.outputs.version }}
+          CHANGE: ${{ steps.decide.outputs.change }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ "$CHANGE" == true ]]; then
+            git checkout -q --detach
+            cargo xtask version "$VERSION"
+            git add Cargo.toml Cargo.lock
+            git commit -q -m "Pubcraft v$VERSION" -m "Nightly release of main at $(git rev-parse --short HEAD)."
+          fi
+          [[ "$(bash packaging/version.sh)" == "$VERSION" ]] || { echo "::error::Cargo.toml does not say $VERSION"; exit 1; }
+          git tag -f -a "v$VERSION" -m "Pubcraft v$VERSION"
+          # Replaces what a failed night left; a published version was ruled out above.
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/v$VERSION"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "### Pubcraft v$VERSION from $(git rev-parse --short "${{ steps.decide.outputs.source }}")" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: Test the tagged commit
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: Install Linux dependencies
+        run: bash .github/scripts/linux-deps.sh test
+      - name: Install Rust
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: false
+      - run: cargo test --workspace --locked --no-fail-fast
+
+  packaging:
+    name: Packaging
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/packaging.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+    secrets: inherit
+
+  release:
+    name: Publish the release
+    needs: [prepare, test, packaging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: pubcraft-*
+          path: artifacts
+      - name: Gather the files
+        run: bash .github/scripts/gather-release.sh artifacts release "$VERSION"
+      - name: Attest where they were built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS.txt
+      - name: Sign the checksums, when there is a key
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+        run: bash packaging/linux/sign-checksums.sh release
+      - name: Publish
+        run: |
+          set -euo pipefail
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "Pubcraft v$VERSION" --generate-notes \
+            --notes "$(bash .github/scripts/release-notes.sh "$GITHUB_REPOSITORY" "A nightly build, made by itself from main.")"
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"

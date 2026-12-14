@@ -210,3 +210,101 @@ fn the_checker_reports_and_repairs() {
     assert!(o["does_not_fit"].as_u64().unwrap() > 0 && o["characters"].as_u64().unwrap() > 200);
     assert_eq!(ok(&mut s, "publication.fix", &[])["left"], 0);
 }
+
+#[test]
+fn tab_stops_are_written_in_words() {
+    let mut s = session(TemplateKind::BlankLetter);
+    let id = format!("id={}", new_id(&ok(&mut s, "insert.text_box", &["text=Soup\t4.50"])));
+    ok(&mut s, "text.format", &[&id, "tabs=6in right dots, 2in", "on_baselines=true"]);
+    let o = s.doc.find_object(id[3..].parse().unwrap()).unwrap();
+    let p = pubcraft_core::layout::Story::of_box(pubcraft_core::ops::text_of(o).unwrap()).para_style(0);
+    assert_eq!(p.tabs.iter().map(|t| t.at).collect::<Vec<_>>(), [144.0, 432.0]);
+    assert!(p.on_baselines && p.tabs[1].leader.glyph() == Some("."));
+    for bad in ["tabs=right 2in", "tabs=2in sideways"] {
+        assert!(err(&mut s, "text.format", &[&id, bad]).contains("tabs"));
+    }
+    ok(&mut s, "text.format", &[&id, "tabs=none"]);
+}
+
+#[test]
+fn lines_are_drawn_and_objects_joined() {
+    let mut s = session(TemplateKind::BlankLetter);
+    let line = new_id(&ok(&mut s, "insert.path", &["points=1in 1in, 2in 3in, 4in 1in", "smooth=true", "closed=true", "fill=accent1"]));
+    assert!((s.doc.find_object(line.parse().unwrap()).unwrap().rect_pt[1] - 72.0).abs() < 20.0);
+    let a = new_id(&ok(&mut s, "insert.shape", &["shape=rect", "x=1in", "y=5in", "width=1in", "height=1in"]));
+    let b = new_id(&ok(&mut s, "insert.shape", &["shape=ellipse", "x=5in", "y=7in", "width=1in", "height=1in"]));
+    let (from, to) = (format!("from={a}"), format!("to={b}"));
+    let c = new_id(&ok(&mut s, "insert.connector", &[&from, &to, "from_side=right", "to_side=left", "arrow=true"]));
+    let end = |s: &Session| pubcraft_core::outline::ends(s.doc.find_object(c.parse().unwrap()).unwrap()).unwrap()[1];
+    assert!((end(&s)[0] - 360.0).abs() < 0.1 && (end(&s)[1] - 540.0).abs() < 0.1, "{:?}", end(&s));
+    ok(&mut s, "object.set", &[&format!("id={b}"), "x=6in"]);
+    assert!((end(&s)[0] - 432.0).abs() < 0.1, "it follows: {:?}", end(&s));
+    assert!(err(&mut s, "insert.connector", &[&from, &format!("to={a}")]).contains("starts at"));
+    assert!(err(&mut s, "insert.path", &["points=1in 1in"]).contains("points"));
+    assert!(err(&mut s, "insert.path", &["points=1in, 3in"]).contains("points"));
+}
+
+#[test]
+fn sections_number_their_pages() {
+    let mut s = session(TemplateKind::BlankLetter);
+    (0..4).for_each(|_| drop(ok(&mut s, "page.add", &[])));
+    ok(&mut s, "page.section", &["page=1", "start=1", "style=i"]);
+    ok(&mut s, "page.section", &["page=3", "start=1"]);
+    assert_eq!(ok(&mut s, "page.section", &["page=5"])["label"], "3", "it counts on");
+    let labels = |s: &Session| (0..5).map(|i| s.doc.page_label(i)).collect::<Vec<_>>();
+    assert_eq!(labels(&s), ["i", "ii", "1", "2", "3"]);
+    assert_eq!(s.doc.sections(), [(0, 2), (2, 2), (4, 1)]);
+    ok(&mut s, "page.section", &["page=3", "on=false"]);
+    assert_eq!(labels(&s), ["i", "ii", "iii", "iv", "5"]);
+}
+
+#[test]
+fn a_pdf_can_be_made_for_a_press() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(TemplateKind::EventFlyer);
+    let path = |n: &str| format!("path={}", dir.path().join(n).display());
+    ok(&mut s, "publication.export", &[&path("a.pdf"), "inks=process-and-spot", "spots=Gold #b48c28, Deep Navy #0a1e6e", "crop_marks=true"]);
+    ok(&mut s, "publication.export", &[&path("b.pdf"), "archive=true"]);
+    assert!(err(&mut s, "publication.export", &[&path("c.pdf"), "inks=spot"]).contains("spots"));
+    assert!(err(&mut s, "publication.export", &[&path("c.pdf"), "inks=spot", "spots=Gold"]).contains("name and a colour"));
+    assert!(!dir.path().join("c.pdf").exists());
+}
+
+#[test]
+fn recipients_get_their_own_pictures_and_messages() {
+    let dir = tempfile::tempdir().unwrap();
+    let at = |n: &str| dir.path().join(n).display().to_string();
+    let mut s = session(TemplateKind::BlankLetter);
+    ok(&mut s, "insert.shape", &["shape=star5"]);
+    ok(&mut s, "publication.export", &[&format!("path={}", at("ana.png")), "dpi=20"]);
+    std::fs::write(at("list.csv"), "First Name,Email,Photo\nAna,ana@example.org,ana.png\nBo,,bo.png\nCy,cy@example.org,\\\\server\\x.png\n").unwrap();
+    ok(&mut s, "merge.load", &[&format!("path={}", at("list.csv"))]);
+    ok(&mut s, "insert.picture_field", &["field=photo", "x=72", "y=72", "width=100", "height=200"]);
+    let got = ok(&mut s, "merge.pictures", &[]);
+    assert_eq!(got["pictures"], 1);
+    assert_eq!(got["missing"].as_array().unwrap().len(), 2, "{got}");
+    // They travel with the publication, but not where the list was.
+    let bytes = String::from_utf8(pubcraft_core::store::to_bytes(&s.doc).unwrap()).unwrap();
+    assert!(!bytes.contains(&dir.path().display().to_string()));
+    std::fs::create_dir(at("out")).unwrap();
+    let out = format!("path={}", at("out"));
+    let made = ok(&mut s, "publication.mail", &[&out, "merge=true", "subject=Hello <<First Name>>"]);
+    assert_eq!((made["files"].as_array().unwrap().len(), made["left_out"].as_array().unwrap().len()), (2, 1));
+    assert!(err(&mut s, "publication.mail", &[&out, "merge=true", "subject=Hello"]).contains("already"));
+    ok(&mut s, "merge.finish", &[]);
+    let frames: Vec<_> = s
+        .doc
+        .pages
+        .iter()
+        .flat_map(|p| &p.objects)
+        .filter_map(|o| if let pubcraft_core::model::PubObjectKind::Picture(p) = &o.kind { Some((o.rect_pt, p)) } else { None })
+        .collect();
+    assert_eq!(frames.len(), 3);
+    assert!(frames[0].1.image_png.is_some() && frames[1].1.image_png.is_none() && frames.iter().all(|f| f.1.field.is_none()));
+    let [x, y, w, h] = frames[0].0;
+    assert!(
+        (w - 100.0).abs() < 0.1 && (h - 100.0 * 11.0 / 8.5).abs() < 1.0 && (x - 72.0).abs() < 0.1 && y > 72.0,
+        "whole, in the middle: {:?}",
+        frames[0].0
+    );
+}

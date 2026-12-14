@@ -6,9 +6,11 @@ use pubcraft_core::checker::{IssueSeverity, run_design_checker};
 use pubcraft_core::export::{self, ImageKind};
 use pubcraft_core::gallery::{self, PARTS};
 use pubcraft_core::import;
+use pubcraft_core::mail::{self, MailOptions};
 use pubcraft_core::merge::FilterRule;
 use pubcraft_core::model::*;
 use pubcraft_core::ops::{AlignOp, AlignTo, FONT_SCHEMES, FindOptions, Order, TableFormat, built_in_styles, text_for_typing, text_of};
+use pubcraft_core::outline::{self, Glue, PathNode, Route};
 use pubcraft_core::pdf::{self, PdfOptions};
 use pubcraft_core::render::{RenderOptions, Renderer};
 use pubcraft_core::session::Session;
@@ -74,7 +76,21 @@ commands! {
         opt("crop_marks", Flag, "pdf with crop marks"),
         opt("bleed", Length, "pdf with objects running this far past the edge"),
         opt("grayscale", Flag, "pdf in shades of grey"),
+        opt("inks", Text, "what the colours of a pdf are made of: rgb, process, spot or process-and-spot; rgb when left out"),
+        opt("spots", Text, "the spot inks, such as `Gold #b48c28, Navy #0a1e6e`; the publication's own when left out"),
+        opt("separations", Flag, "pdf with a sheet for every ink"),
+        opt("archive", Flag, "pdf for keeping: PDF/A-2b"),
     ] export_file;
+    "publication.mail" Writes "Write it as an e-mail message (.eml) that a mail program opens; nothing is sent" [
+        need("path", Text, "the message file, or with merge an existing folder"),
+        OVERWRITE,
+        opt("merge", Flag, "a message for every included recipient"),
+        opt("to", Text, "the address; with merge a field such as <<Email>>"),
+        need("subject", Text, "the subject; with merge it may hold fields"),
+        opt("text", Text, "words before the pages"),
+        opt("pages", Flag, "the pages in the message; true when left out"),
+        opt("pdf", Flag, "the publication attached as a PDF"),
+    ] mail_file;
     "publication.properties" Changes "Set what the file says about itself" [
         opt("author", Text, "who made it"),
         opt("subject", Text, "what it is about"),
@@ -100,6 +116,26 @@ commands! {
         let (at, name) = (page(s, a)?, a.text("name")?.to_owned());
         s.change("Rename Page", |m| m.doc.pages[at].name = name);
         done()
+    };
+    "page.section" Changes "Start a section at a page, with page numbers of its own, or end one" [
+        PAGE,
+        opt("on", Flag, "false joins the page to the section before; true when left out"),
+        opt("start", Number, "the number of its first page; counts on from the section before when left out"),
+        opt("style", Text, "1, i, I, a or A"),
+    ] |s, a| {
+        let (at, on) = (page(s, a)?, a.flag("on")?.unwrap_or(true));
+        let style = match a.get("style").unwrap_or("1") {
+            "1" => NumberStyle::Decimal,
+            "i" => NumberStyle::LowerRoman,
+            "I" => NumberStyle::UpperRoman,
+            "a" => NumberStyle::LowerAlpha,
+            "A" => NumberStyle::UpperAlpha,
+            other => return Err(format!("style must be 1, i, I, a or A, not {other}")),
+        };
+        let start = a.whole("start")?.map(|n| n.min(99_999) as u32);
+        let section = PageSection { start: start.unwrap_or(1), style, goes_on: start.is_none() };
+        s.change("Section", |m| m.doc.pages[at].section = on.then_some(section));
+        Ok(json!({ "label": s.doc.page_label(at) }))
     };
     "page.background" Changes "Colour a page's background" [
         PAGE, need("color", Color, "the colour"), opt("to", Color, "a second colour to fade into, from top to bottom"),
@@ -195,9 +231,35 @@ commands! {
         opt("line", Color, "outline colour"),
         opt("text", Text, "text in it"),
     ] insert_shape;
-    "insert.picture" Changes "Add a picture from a file: PNG, JPEG, GIF, BMP, TIFF or WebP" [
+    "insert.path" Changes "Draw a line, a curve or a closed outline through points on the page" [
+        PAGE,
+        need("points", Text, "such as `1in 1in, 2in 3in, 4in 1in`: across and down, with commas between"),
+        opt("smooth", Flag, "a curve instead of straight lines"),
+        opt("closed", Flag, "join the end to the beginning, so that it can be filled"),
+        opt("fill", Color, "fill colour"),
+        opt("line", Color, "line colour"),
+    ] insert_path;
+    "insert.connector" Changes "Join two objects with a line that follows them when they move" [
+        need("from", Number, "id of the object it starts at"),
+        need("to", Number, "id of the object it ends at, on the same page"),
+        opt("kind", Text, "straight, elbow or curved; elbow when left out"),
+        opt("from_side", Text, "top, left, bottom or right; the nearest when left out"),
+        opt("to_side", Text, "as from_side"),
+        opt("arrow", Flag, "an arrowhead at its end"),
+        opt("line", Color, "line colour"),
+    ] insert_connector;
+    "insert.picture" Changes "Add a picture from a file: PNG, JPEG, GIF, BMP, TIFF, WebP, EMF, WMF, PICT or CGM, or the preview of an EPS" [
         PAGE, X, Y, WIDTH, HEIGHT, PATH, opt("alt_text", Text, "what it shows, for people who cannot see it"),
     ] insert_picture;
+    "insert.picture_field" Changes "Add a frame that shows the picture a field of the recipient list names" [
+        PAGE, X, Y, WIDTH, HEIGHT, need("field", Text, "the field with the file names"),
+    ] |s, a| {
+        let name = s.doc.mail_merge.columns[field(s, a)?].clone();
+        let mut o = s.doc.new_shape("rect", [0.0, 0.0, 144.0, 108.0]);
+        o.name.clone_from(&name);
+        o.kind = PubObjectKind::Picture(PictureData { field: Some(name), ..PictureData::empty() });
+        put(s, a, "Picture Field", vec![o])
+    };
     "insert.table" Changes "Add a table" [
         PAGE, X, Y, WIDTH, HEIGHT,
         opt("rows", Number, "rows; as many as the cells need when left out"),
@@ -247,6 +309,8 @@ commands! {
         opt("line_spacing", Number, "1 for single"),
         opt("space_before", Length, "space above each paragraph"),
         opt("space_after", Length, "space below each paragraph"),
+        opt("tabs", Text, "tab stops, such as `2in, 6in right dots`: left, center, right or decimal, then dots, dashes or line; `none` for none"),
+        opt("on_baselines", Flag, "stand lines on the page's baseline guides"),
     ] text_format;
     "text.style" Changes "Give a text box one of the publication's styles" [ID, need("style", Text, "one of `list.styles`")] |s, a| {
         let (id, want) = (id(s, a)?, a.text("style")?);
@@ -363,8 +427,18 @@ commands! {
         let path = Path::new(a.text("path")?);
         let records = import::read_capped(path).and_then(|b| import::records_from_bytes(&b))?;
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-        s.change("Use List", |m| m.doc.mail_merge.load(records, name))?;
-        Ok(recipients(&s.doc))
+        let missing = s.change("Use List", |m| {
+            m.doc.mail_merge.load(records, name)?;
+            m.doc.mail_merge.folder = path.parent().map(Path::to_path_buf);
+            Ok::<_, String>(m.doc.gather_merge_pictures().1)
+        })?;
+        let mut all = recipients(&s.doc);
+        all["pictures_missing"] = json!(missing);
+        Ok(all)
+    };
+    "merge.pictures" Changes "Read the pictures that the picture fields name, from the folder of the list or of the publication" [] |s, _| {
+        let (found, missing) = s.change("Picture Fields", |m| m.doc.gather_merge_pictures());
+        Ok(json!({ "pictures": found, "missing": missing }))
     };
     "merge.info" Reads "The recipients' fields and how many are included" [] |s, _| Ok(recipients(&s.doc));
     "merge.filter" Changes "Include only the recipients that pass" [
@@ -653,6 +727,29 @@ fn size(name: &str) -> Result<PageSizePreset, String> {
     hit.map(|(_, [w, h])| PageSizePreset::Custom(*w, *h)).ok_or_else(|| format!("there is no size called {name}; see list.sizes"))
 }
 
+fn mail_file(s: &mut Session, a: &Args) -> Done {
+    let path = Path::new(a.text("path")?);
+    let merge = a.flag("merge")?.unwrap_or(false);
+    let o = MailOptions {
+        to: a.get("to").unwrap_or(if merge { "<<Email>>" } else { "" }).to_owned(),
+        subject: a.text("subject")?.to_owned(),
+        text: a.get("text").unwrap_or_default().to_owned(),
+        pages: a.flag("pages")?.unwrap_or(true),
+        pdf: a.flag("pdf")?.unwrap_or(false),
+    };
+    let (made, left) = if merge {
+        let (made, left) = mail::merge(&s.doc, &o)?;
+        (made.into_iter().map(|(n, b)| (path.join(n), b)).collect(), left)
+    } else {
+        (vec![(path.to_path_buf(), mail::message(&s.doc, &o, None)?)], Vec::new())
+    };
+    made.iter().try_for_each(|(p, _)| free(p, a))?;
+    for (p, bytes) in &made {
+        craft_atomic::atomic_write(p, bytes).map_err(|e| format!("{} could not be written: {e}", p.display()))?;
+    }
+    Ok(json!({ "files": made.iter().map(|(p, _)| p.display().to_string()).collect::<Vec<_>>(), "left_out": left }))
+}
+
 fn export_file(s: &mut Session, a: &Args) -> Done {
     let path = Path::new(a.text("path")?).to_path_buf();
     let doc = &s.doc;
@@ -696,10 +793,26 @@ fn export_file(s: &mut Session, a: &Args) -> Done {
                 crop_marks: a.flag("crop_marks")?.unwrap_or(false),
                 bleed: a.length("bleed")?.unwrap_or(0.0).clamp(0.0, 72.0),
                 grayscale: a.flag("grayscale")?.unwrap_or(false),
+                inks: match a.get("inks").unwrap_or("rgb") {
+                    "rgb" => InkMode::Rgb,
+                    "process" | "cmyk" => InkMode::Process,
+                    "spot" => InkMode::Spot,
+                    "process-and-spot" => InkMode::ProcessAndSpot,
+                    other => return Err(format!("inks must be rgb, process, spot or process-and-spot, not {other}")),
+                },
+                spots: match a.get("spots") {
+                    Some(list) => spot_inks(list, &doc.palette())?,
+                    None => doc.settings.print.spots.clone(),
+                },
+                separations: a.flag("separations")?.unwrap_or(false),
                 ..Default::default()
             };
+            if settings.inks.has_spots() && settings.spots.is_empty() {
+                return Err("spots: name at least one ink, such as `Gold #b48c28`".to_owned());
+            }
             let render = RenderOptions::print(if merge { None } else { doc.preview_record() });
-            pdf::export_with(doc, &PdfOptions { pages, merge, settings, render }).map_err(|e| e.to_string())?
+            pdf::export_with(doc, &PdfOptions { pages, merge, settings, render, archive: a.flag("archive")?.unwrap_or(false) })
+                .map_err(|e| e.to_string())?
         }
         "html" | "htm" => export::html(doc)?.into_bytes(),
         "docx" => export::docx(doc)?,
@@ -954,6 +1067,77 @@ fn insert_shape(s: &mut Session, a: &Args) -> Done {
     put(s, a, info.label, vec![o])
 }
 
+/// `Gold #b48c28, Navy #0a1e6e`
+fn spot_inks(list: &str, p: &ColorPalette) -> Result<Vec<SpotInk>, String> {
+    let one = |v: &str| {
+        let (name, color) = v.rsplit_once(char::is_whitespace).ok_or_else(|| format!("spots: \u{201c}{v}\u{201d} is not a name and a colour"))?;
+        let color = Args::new().with("spots", color).color("spots", p)?.ok_or("spots: a colour is missing")?;
+        Ok(SpotInk { name: name.trim().to_owned(), color })
+    };
+    list.split(',').map(str::trim).filter(|v| !v.is_empty()).map(one).collect()
+}
+
+fn insert_path(s: &mut Session, a: &Args) -> Done {
+    let mut points = Vec::new();
+    for p in a.text("points")?.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
+        let v: Vec<&str> = p.split_whitespace().collect();
+        let [x, y] = v[..] else { return Err(format!("points: \u{201c}{p}\u{201d} is not a place such as 1in 2in")) };
+        points.push([crate::args::length("points", x)?, crate::args::length("points", y)?]);
+    }
+    let closed = a.flag("closed")?.unwrap_or(false);
+    if points.len() < if closed { 3 } else { 2 } {
+        return Err("points: a line needs two of them, and a closed outline three".into());
+    }
+    let p = s.doc.palette();
+    let (fill, line) = (a.color("fill", &p)?, a.color("line", &p)?);
+    page(s, a)?;
+    let nodes =
+        if a.flag("smooth")?.unwrap_or(false) { outline::smooth(&points, closed) } else { points.iter().map(|p| PathNode::corner(*p)).collect() };
+    let mut o = s.doc.new_freeform(&nodes, closed).ok_or("points: there is no line through these")?;
+    paint(&mut o, fill, line, None);
+    Ok(json!({ "id": s.add_at("Freeform", o) }))
+}
+
+fn insert_connector(s: &mut Session, a: &Args) -> Done {
+    let route = match a.get("kind").unwrap_or("elbow").to_lowercase().as_str() {
+        "straight" => Route::Straight,
+        "elbow" => Route::Elbow,
+        "curved" => Route::Curved,
+        k => return Err(format!("kind: \u{201c}{k}\u{201d} is not straight, elbow or curved")),
+    };
+    let side = |name: &str| match a.get(name).map(str::to_lowercase).as_deref() {
+        None => Ok(None),
+        Some("top") => Ok(Some([0.0, -1.0])),
+        Some("left") => Ok(Some([-1.0, 0.0])),
+        Some("bottom") => Ok(Some([0.0, 1.0])),
+        Some("right") => Ok(Some([1.0, 0.0])),
+        Some(v) => Err(format!("{name}: \u{201c}{v}\u{201d} is not top, left, bottom or right")),
+    };
+    let (from_side, to_side) = (side("from_side")?, side("to_side")?);
+    let (from, to) = (a.whole("from")?.ok_or("from is missing")? as u64, a.whole("to")?.ok_or("to is missing")? as u64);
+    if from == to {
+        return Err("to: it is the object the connector starts at".into());
+    }
+    let line = a.color("line", &s.doc.palette())?;
+    ids(s, &Args::new().with("ids", format!("{from},{to}")))?;
+    let ends = |id: u64, side: Option<[f32; 2]>| -> Vec<(Glue, [f32; 2])> {
+        let all = s.doc.find_object(id).map(outline::sites).unwrap_or_default();
+        let all = all.into_iter().enumerate().filter(|(_, (_, out))| side.is_none_or(|s| s == *out));
+        all.map(|(site, (p, _))| (Glue { object: id, site }, p)).collect()
+    };
+    let (starts, stops) = (ends(from, from_side), ends(to, to_side));
+    let pairs = starts.iter().flat_map(|a| stops.iter().map(move |b| ((a.1[0] - b.1[0]).hypot(a.1[1] - b.1[1]), a.0, b.0)));
+    let best = pairs.min_by(|a, b| a.0.total_cmp(&b.0)).ok_or("these objects have nothing to connect to there")?;
+    let mut o = s.doc.new_connector(route, [[0.0; 2]; 2], [Some(best.1), Some(best.2)]);
+    paint(&mut o, None, line, None);
+    if let PubObjectKind::Shape(s) = &mut o.kind
+        && a.flag("arrow")?.unwrap_or(false)
+    {
+        s.style.arrow_end = ArrowHead::Triangle;
+    }
+    Ok(json!({ "id": s.add_at("Connector", o) }))
+}
+
 fn insert_picture(s: &mut Session, a: &Args) -> Done {
     let path = Path::new(a.text("path")?);
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -1046,6 +1230,32 @@ fn write_text(s: &mut Session, a: &Args, label: &str, f: impl FnOnce(&mut TextBo
     Ok(left.map_or(Value::Null, |n| json!({ "does_not_fit": n })))
 }
 
+fn tab_stops(list: &str) -> Result<Vec<TabStop>, String> {
+    if list.trim().is_empty() || same(list.trim(), "none") {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for one in list.split(',') {
+        let mut words = one.split_whitespace();
+        let at = crate::args::length("tabs", words.next().unwrap_or_default())?;
+        let mut stop = TabStop { at, ..TabStop::default() };
+        for w in words {
+            match w {
+                "left" => stop.align = TabAlign::Left,
+                "center" => stop.align = TabAlign::Center,
+                "right" => stop.align = TabAlign::Right,
+                "decimal" => stop.align = TabAlign::Decimal,
+                "dots" => stop.leader = TabLeader::Dots,
+                "dashes" => stop.leader = TabLeader::Dashes,
+                "line" => stop.leader = TabLeader::Line,
+                _ => return Err(format!("tabs: {w} is not left, center, right, decimal, dots, dashes or line")),
+            }
+        }
+        out.push(stop);
+    }
+    Ok(TabStop::tidy(&out))
+}
+
 fn text_format(s: &mut Session, a: &Args) -> Done {
     let target = id(s, a)?;
     let p = s.doc.palette();
@@ -1074,6 +1284,8 @@ fn text_format(s: &mut Session, a: &Args) -> Done {
         line_spacing: a.number("line_spacing")?.map(|n| n.clamp(0.5, 10.0)),
         space_before: a.length("space_before")?.map(|n| n.clamp(0.0, 500.0)),
         space_after: a.length("space_after")?.map(|n| n.clamp(0.0, 500.0)),
+        tabs: a.get("tabs").map(tab_stops).transpose()?,
+        on_baselines: a.flag("on_baselines")?,
         ..Default::default()
     };
     if chars.is_empty() && paras.is_empty() {

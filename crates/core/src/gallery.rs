@@ -51,7 +51,10 @@ impl Publication {
     pub fn new_picture(&self, bytes: ImageBytes, name: &str) -> Result<PubObject, String> {
         let img = crate::picture::decode(&bytes)?;
         let [pw, ph] = self.page_dims_pt();
-        let (w, h) = (img.width() as f32 * 0.48, img.height() as f32 * 0.48);
+        let (w, h) = match crate::drawing::load(&bytes) {
+            Some(d) => (d.size[0], d.size[1]),
+            None => (img.width() as f32 * 0.48, img.height() as f32 * 0.48),
+        };
         let k = (pw * 0.6 / w).min(ph * 0.6 / h).min(1.0);
         let data = PictureData {
             image_png: Some(bytes),

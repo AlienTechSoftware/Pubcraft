@@ -88,7 +88,43 @@ impl App {
         ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let wide = (ui.available_width() - 12.0).clamp(60.0, 220.0);
             let size = vec2(wide, (wide * ph / pw).min(wide * 1.8));
+            let sections = self.s.doc.sections();
+            let many = sections.len() > 1;
+            let mut folded = false;
             for i in 0..self.s.doc.pages.len() {
+                if let Some(n) = sections.iter().position(|s| many && s.0 == i) {
+                    let id = self.s.doc.pages[i].id;
+                    folded = self.folded.contains(&id);
+                    let last = i + sections[n].1 - 1;
+                    let name = format!("Section {}", n + 1);
+                    let (r, head) = ui.allocate_exact_size(vec2(wide + 6.0, 20.0), Sense::click());
+                    let text = format!("{name}   {}-{}", self.s.doc.page_label(i), self.s.doc.page_label(last));
+                    head.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, !folded, &text));
+                    if head.hovered() {
+                        ui.painter().rect_filled(r, 3.0, t.accent_soft);
+                    }
+                    let c = r.left_center() + vec2(8.0, 0.0);
+                    let tri = if folded {
+                        [vec2(-2.5, -4.0), vec2(3.5, 0.0), vec2(-2.5, 4.0)]
+                    } else {
+                        [vec2(-4.0, -2.5), vec2(4.0, -2.5), vec2(0.0, 3.5)]
+                    };
+                    ui.painter().add(egui::Shape::convex_polygon(tri.map(|v| c + v).to_vec(), t.muted_text, Stroke::NONE));
+                    ui.painter().text(r.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(11.5), t.text);
+                    let head = head.on_hover_text(if folded { "Show its pages" } else { "Hide its pages" });
+                    if head.clicked() {
+                        folded = !folded;
+                        if folded {
+                            self.folded.insert(id)
+                        } else {
+                            self.folded.remove(&id)
+                        };
+                    }
+                    ui.add_space(4.0);
+                }
+                if folded {
+                    continue;
+                }
                 let on = i == self.s.doc.active_page;
                 let edge = if on { t.accent.gamma_multiply(0.6) } else { t.hairline };
                 let fill = if on { t.accent_soft } else { t.panel_bg };
@@ -122,7 +158,7 @@ impl App {
                 }
                 resp.context_menu(|ui| {
                     self.s.go_to_page(i);
-                    for id in [cmd::INSERT_PAGE, cmd::DUPLICATE_PAGE, cmd::DELETE_PAGE, cmd::RENAME_PAGE, cmd::SPREAD] {
+                    for id in [cmd::INSERT_PAGE, cmd::DUPLICATE_PAGE, cmd::DELETE_PAGE, cmd::SECTION, cmd::RENAME_PAGE, cmd::SPREAD] {
                         self.menu_cmd(ui, id);
                     }
                 });

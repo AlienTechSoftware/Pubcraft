@@ -8,6 +8,7 @@ mod page;
 mod proof;
 
 use egui::{Align2, Id, Key, Modal, RichText, Ui, vec2};
+use pubcraft_core::gallery::PartCategory;
 use pubcraft_core::layout::{CharStyle, ParaStyle};
 use pubcraft_core::merge::FilterRule;
 use pubcraft_core::model::*;
@@ -39,7 +40,8 @@ pub enum Dialog {
     DateTime { update: bool },
     Hyperlink { text: String, link: String, letters: bool, kind: usize },
     Bookmark { id: Option<u64>, name: String },
-    Business(Box<BusinessInfo>),
+    Business(Box<(BusinessInfo, String)>),
+    KeepBlock { name: String, category: PartCategory },
     WordArt { id: u64, text: String },
     Block { id: u64, title: String, body: String },
 
@@ -50,6 +52,7 @@ pub enum Dialog {
 
     Recipients { column: usize, rule: usize, value: String, name: String },
     FinishMerge,
+    Mail { options: Box<pubcraft_core::mail::MailOptions>, merge: bool },
 
     Find(Box<Find>),
     Spelling(Box<Spelling>),
@@ -186,6 +189,7 @@ impl Dialog {
             Self::Hyperlink { .. } => "Hyperlink",
             Self::Bookmark { .. } => "Bookmark",
             Self::Business(_) => "Business Information",
+            Self::KeepBlock { .. } => "Save as Building Block",
             Self::WordArt { .. } => "Edit WordArt Text",
             Self::Block { .. } => "Edit Building Block",
             Self::Font { .. } => "Font",
@@ -194,6 +198,7 @@ impl Dialog {
             Self::NewStyle(_) => "New Style",
             Self::Recipients { .. } => "Mail Merge Recipients",
             Self::FinishMerge => "Finish and Merge",
+            Self::Mail { .. } => "Send as E-mail",
             Self::Find(f) if f.replace => "Find and Replace",
             Self::Find(_) => "Find",
             Self::Spelling(_) => "Spelling",
@@ -336,7 +341,7 @@ impl App {
             | Dialog::Colors(_)
             | Dialog::Fonts { .. } => self.page_dialog(ui, d),
             Dialog::Font { .. } | Dialog::Paragraph { .. } | Dialog::Object(_) | Dialog::NewStyle(_) => self.format_dialog(ui, d),
-            Dialog::Recipients { .. } | Dialog::FinishMerge => self.merge_dialog(ui, d),
+            Dialog::Recipients { .. } | Dialog::FinishMerge | Dialog::Mail { .. } => self.merge_dialog(ui, d),
             Dialog::Find(_) | Dialog::Spelling(_) | Dialog::Thesaurus { .. } => self.proof_dialog(ui, d),
             _ => self.insert_dialog(ui, d),
         }

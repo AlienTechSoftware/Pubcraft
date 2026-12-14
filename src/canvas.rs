@@ -1,6 +1,8 @@
 //! The page being worked on: drawing it, the rulers and guides, and everything the pointer and
 //! the keyboard do to it.
 
+mod pen;
+
 use std::collections::HashMap;
 
 use craft_ui::ime::{Composer, Edit};
@@ -13,6 +15,7 @@ use pubcraft_core::hit::{self, Border, Resize, Side, SnapLines};
 use pubcraft_core::model::*;
 use pubcraft_core::model::{PT_PER_CM, PT_PER_INCH};
 use pubcraft_core::ops::text_of;
+use pubcraft_core::outline::{self, Grip, Points};
 use pubcraft_core::raster::Target;
 use pubcraft_core::render::{RenderOptions, Renderer, object_bounds, object_outline};
 
@@ -21,6 +24,7 @@ use crate::commands as cmd;
 use crate::files::Purpose;
 use crate::pictures::image_of;
 use crate::theme::ThemeTokens;
+pub use pen::{Pen, PointEdit};
 
 const RULER: f32 = 18.0;
 /// Screen points per point at 100%.
@@ -34,6 +38,7 @@ pub enum Tool {
     TextBox,
     PictureFrame,
     Shape(&'static str),
+    Pen(Pen),
     /// Linking this box to the one clicked next.
     Link(u64),
     Painter {
@@ -73,17 +78,53 @@ impl Map {
 
 enum Drag {
     Pan,
-    Marquee { from: Pos2, add: bool },
-    Draw { from: [f32; 2] },
-    Move { from: [f32; 2], start: Vec<PubObject>, bounds: [f32; 4], lines: SnapLines, moving: bool, inside: Option<u64> },
-    Resize { side: Side, from: [f32; 2], start: Vec<PubObject>, bounds: [f32; 4], lines: SnapLines },
-    Crop { side: Side, from: [f32; 2], start: Box<PubObject> },
-    Rotate { center: [f32; 2], from: f32, start: Vec<PubObject> },
+    Marquee {
+        from: Pos2,
+        add: bool,
+    },
+    Draw {
+        from: [f32; 2],
+    },
+    Move {
+        from: [f32; 2],
+        start: Vec<PubObject>,
+        bounds: [f32; 4],
+        lines: SnapLines,
+        moving: bool,
+        inside: Option<u64>,
+    },
+    Resize {
+        side: Side,
+        from: [f32; 2],
+        start: Vec<PubObject>,
+        bounds: [f32; 4],
+        lines: SnapLines,
+    },
+    Crop {
+        side: Side,
+        from: [f32; 2],
+        start: Box<PubObject>,
+    },
+    Rotate {
+        center: [f32; 2],
+        from: f32,
+        start: Vec<PubObject>,
+    },
     Adjust(u64, usize),
     Text,
-    Cells { id: u64, from: (usize, usize) },
+    Cells {
+        id: u64,
+        from: (usize, usize),
+    },
     Border(u64, Border),
-    Guide { index: usize },
+    Guide {
+        index: usize,
+    },
+    /// A freeform drawn by dragging.
+    Scribble,
+    Point(u64, Points, Grip),
+    /// One end of a connector.
+    End(u64, usize),
 }
 
 struct Drawn {
@@ -123,6 +164,9 @@ pub struct View {
     changed: (u64, f64),
     /// Handles move the picture's cropping instead of its frame.
     pub crop: bool,
+    /// What is being drawn with a pen.
+    pen: pen::Drawn,
+    pub points: Option<PointEdit>,
     pub paste_plain: bool,
     /// Scroll to the caret at the next frame.
     pub show_caret: bool,
@@ -148,6 +192,8 @@ impl Default for View {
             zoomed_at: f64::NEG_INFINITY,
             changed: (0, 0.0),
             crop: false,
+            pen: Vec::new(),
+            points: None,
             paste_plain: false,
             show_caret: false,
             composer: Composer::new(),
@@ -412,6 +458,9 @@ impl App {
         if self.view.crop && !matches!(self.s.selected().map(|o| &o.kind), Some(PubObjectKind::Picture(_))) {
             self.view.crop = false;
         }
+        if self.view.points.is_some_and(|p| self.s.selection != [p.id]) {
+            self.view.points = None;
+        }
 
         self.wheel(&resp);
         let mine = self.dialogs.iter().all(crate::dialogs::Dialog::lets_keys_through) && !ctx.text_edit_focused();
@@ -583,6 +632,9 @@ impl App {
                     // An eighth of an inch, or a hair with Alt.
                     let by = if m.alt || m.command { 0.75 } else { 9.0 };
                     let picked = !self.s.selection.is_empty();
+                    if self.pen_key(key) {
+                        continue;
+                    }
                     match key {
                         Key::ArrowLeft if picked => self.s.nudge(-by, 0.0),
                         Key::ArrowRight if picked => self.s.nudge(by, 0.0),
@@ -606,6 +658,7 @@ impl App {
         if self.view.drag.take().is_some() {
             self.s.abort();
             self.view.snapped = [None; 2];
+        } else if self.pen_escape() {
         } else if self.tool != Tool::Select {
             self.tool = Tool::Select;
         } else if self.view.crop {
@@ -761,6 +814,7 @@ impl App {
                 self.view.drag = Some(Drag::Draw { from: p });
                 return;
             }
+            Tool::Pen(pen) => return self.press_pen(pen, p, count),
             Tool::Painter { keep } => {
                 if let Some(o) = under {
                     self.s.select(vec![o.id]);
@@ -788,7 +842,7 @@ impl App {
             }
             Tool::Select => {}
         }
-        if self.press_handle(at, p) {
+        if self.press_point(at, p, m) || self.press_end(at) || self.press_handle(at, p) {
             return;
         }
         let guide = self.guide_at(p);
@@ -869,7 +923,7 @@ impl App {
     /// Whether the press was on a handle of the selection.
     fn press_handle(&mut self, at: Pos2, p: [f32; 2]) -> bool {
         let picked = self.picked();
-        if picked.is_empty() || picked.iter().any(|o| o.locked) {
+        if picked.is_empty() || picked.iter().any(|o| o.locked) || matches!(picked[..], [o] if outline::connector(o).is_some()) {
             return false;
         }
         let map = self.view.map;
@@ -916,6 +970,14 @@ impl App {
         match &mut drag {
             Drag::Pan => self.view.pan += delta,
             Drag::Marquee { .. } | Drag::Draw { .. } => {}
+            Drag::Scribble => self.drag_pen(p),
+            Drag::Point(id, which, grip) => {
+                if let Some(o) = self.s.doc.find_object_mut(*id) {
+                    outline::move_point(o, *which, *grip, p, m.alt);
+                }
+                self.s.touch();
+            }
+            Drag::End(id, n) => self.drag_end(*id, *n, p, m.alt),
             Drag::Text => {
                 if self.view.press.2 == 1 && delta != Vec2::ZERO {
                     self.s.place_caret(p, true);
@@ -1082,6 +1144,7 @@ impl App {
                 }
             }
             Some(Drag::Draw { from }) => self.finish_drawing(from, p, m.shift),
+            Some(Drag::Scribble) => self.release_pen(),
             Some(Drag::Move { start, moving, inside, .. }) => {
                 if moving {
                     self.hand_over(p, &start);
@@ -1164,6 +1227,11 @@ impl App {
             Tool::PictureFrame => {
                 let o = doc.new_picture_frame(r);
                 self.s.add_at("Picture Placeholder", o);
+            }
+            Tool::Shape(name) if outline::route_of(name).is_some() => {
+                let route = outline::route_of(name).unwrap_or_default();
+                let to = if drawn { [a[0] + d[0], a[1] + d[1]] } else { [a[0] + default[0], a[1]] };
+                self.add_connector(name, route, a, to);
             }
             Tool::Shape(name) => {
                 let mut o = doc.new_shape(name, r);
@@ -1289,7 +1357,15 @@ impl App {
                         self.menu_cmd(ui, id);
                     }
                 });
-                for id in [cmd::GROUP, cmd::UNGROUP, cmd::LOCK, cmd::HYPERLINK] {
+                if self.view.points.is_some_and(|p| p.which == Points::Outline && p.node.is_some()) {
+                    for (label, on) in [("Smooth Point", true), ("Corner Point", false)] {
+                        if ui.button(label).clicked() {
+                            self.smooth_point(on);
+                            ui.close();
+                        }
+                    }
+                }
+                for id in [cmd::EDIT_POINTS, cmd::EDIT_WRAP, cmd::GROUP, cmd::UNGROUP, cmd::LOCK, cmd::HYPERLINK, cmd::KEEP_BLOCK] {
                     self.menu_cmd(ui, id);
                 }
                 ui.separator();
@@ -1410,6 +1486,7 @@ impl App {
             self.paint_spelling(&painter, &map);
         }
         self.paint_selection(&painter, &map);
+        self.paint_pen(&painter, &map);
         self.paint_drag(&painter, &map);
         if self.s.doc.editing_master {
             let name = self.s.doc.pages.get(self.s.doc.active_page).and_then(|p| p.master_id);
@@ -1490,7 +1567,7 @@ impl App {
         self.view.badges.clear();
         let accent = Stroke::new(1.0, theme.accent);
         let picked = self.picked();
-        for o in &picked {
+        for o in picked.iter().filter(|o| picked.len() > 1 || outline::connector(o).is_none()) {
             outline(painter, map, o, accent, o.locked);
         }
         if let (Some([r0, c0, r1, c1]), [o]) = (self.s.cells, &picked[..])
@@ -1510,7 +1587,10 @@ impl App {
             if picked.len() > 1 {
                 painter.rect_stroke(map.rect(around(&picked)), 0.0, accent, StrokeKind::Middle);
             }
-            if !self.view.crop {
+            let own_handles = self.view.points.is_some() || matches!(picked[..], [o] if outline::connector(o).is_some());
+            if own_handles {
+                // Points and ends are drawn with them.
+            } else if !self.view.crop {
                 let top = rotate_spot(&picked, map);
                 let spots = handle_spots(&picked, map);
                 if let Some(base) = spots.iter().map(|s| s.1).min_by(|a, b| (*a - top).length().total_cmp(&(*b - top).length())) {

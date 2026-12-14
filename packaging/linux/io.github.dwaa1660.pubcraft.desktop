@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Pubcraft
+GenericName=Desktop Publishing
+Comment=Make newsletters, flyers, cards and other publications
+Exec=pubcraft %f
+TryExec=pubcraft
+Icon=io.github.dwaa1660.pubcraft
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.dwaa1660.pubcraft
+Categories=Office;Publishing;
+Keywords=newsletter;flyer;brochure;poster;layout;card;print;
+MimeType=application/x-pubcraft;

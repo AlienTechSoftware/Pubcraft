@@ -323,6 +323,75 @@ fn the_pointer_draws_moves_sizes_and_edits() {
     }
 }
 
+#[test]
+fn pens_draw_and_points_move() {
+    use pubcraft_core::outline::{Points, page_points};
+    let mut w = Window::new("template=blankletter");
+    (w.app.s.doc.guides.snap_to_guides, w.app.s.doc.guides.snap_to_objects) = (false, false);
+    let at = |w: &Window, p: [f32; 2]| w.app.view.map.screen(p);
+    w.app.shape_tool("curve");
+    for p in [[100.0, 300.0], [200.0, 200.0], [300.0, 300.0], [400.0, 200.0]] {
+        let p = at(&w, p);
+        w.click(p);
+    }
+    w.key(egui::Key::Backspace, Modifiers::NONE);
+    w.key(egui::Key::Enter, Modifiers::NONE);
+    let shape = |w: &Window| w.app.s.doc.objects().last().unwrap().clone();
+    assert_eq!(page_points(&shape(&w), Points::Outline).0.len(), 3, "Backspace took the last point back");
+
+    // A freeform closes where it began.
+    w.app.shape_tool("freeform");
+    for p in [[100.0, 400.0], [250.0, 400.0], [250.0, 500.0], [100.0, 400.0]] {
+        let p = at(&w, p);
+        w.click(p);
+    }
+    let (nodes, closed) = page_points(&shape(&w), Points::Outline);
+    assert!(closed && nodes.len() == 3, "{nodes:?}");
+    w.app.run(crate::commands::EDIT_POINTS);
+    w.frames(2);
+    w.drag([250.0, 500.0], [300.0, 560.0]);
+    assert!(near(shape(&w).rect_pt, [100.0, 400.0, 200.0, 160.0]), "{:?}", shape(&w).rect_pt);
+    w.drag([175.0, 400.0], [175.0, 370.0]);
+    assert_eq!(page_points(&shape(&w), Points::Outline).0.len(), 4, "dragging the line adds a point");
+    w.key(egui::Key::Delete, Modifiers::NONE);
+    assert_eq!(page_points(&shape(&w), Points::Outline).0.len(), 3, "Delete takes the point, not the shape");
+    w.key(egui::Key::Escape, Modifiers::NONE);
+    assert!(w.app.view.points.is_none() && !w.app.s.selection.is_empty());
+
+    w.app.shape_tool("scribble");
+    w.drag([400.0, 500.0], [500.0, 600.0]);
+    assert!(w.app.s.doc.objects().len() == 3 && w.app.tool == crate::canvas::Tool::Select);
+}
+
+#[test]
+fn connectors_join_objects_and_follow_them() {
+    use pubcraft_core::outline::{connector, ends};
+    let mut w = Window::new("template=blankletter");
+    (w.app.s.doc.guides.snap_to_guides, w.app.s.doc.guides.snap_to_objects) = (false, false);
+    for r in [[100.0, 100.0, 100.0, 60.0], [350.0, 300.0, 100.0, 60.0]] {
+        let o = w.app.s.doc.new_shape("rect", r);
+        w.app.s.add_at("Shape", o);
+    }
+    w.frames(2);
+    w.app.shape_tool("bentConnector3");
+    w.drag([203.0, 132.0], [347.0, 328.0]);
+    let c = w.app.s.selected().unwrap().clone();
+    let joined = connector(&c).unwrap();
+    assert!(joined.start.is_some() && joined.end.is_some(), "{joined:?}");
+    let end = |w: &Window| ends(w.app.s.doc.find_object(c.id).unwrap()).unwrap()[1];
+    assert!((end(&w)[0] - 350.0).abs() < 0.1 && (end(&w)[1] - 330.0).abs() < 0.1, "{:?}", end(&w));
+    w.drag([400.0, 340.0], [400.0, 440.0]);
+    assert!((end(&w)[1] - 430.0).abs() < 1.5, "it followed: {:?}", end(&w));
+    // Pull the end off.
+    let away = w.app.view.map.screen([500.0, 600.0]);
+    w.click(away);
+    w.app.s.select(vec![c.id]);
+    w.frames(2);
+    let from = end(&w);
+    w.drag(from, [300.0, 600.0]);
+    assert!(connector(w.app.s.doc.find_object(c.id).unwrap()).unwrap().end.is_none() && (end(&w)[1] - 600.0).abs() < 1.5);
+}
+
 /// A script and the person at the window work on the same publication, one at a time.
 #[test]
 fn scripts_reach_the_window() {
@@ -430,4 +499,47 @@ fn f10_marks_the_ribbon_on_every_system() {
         w.key(egui::Key::N, Modifiers::NONE);
         assert_eq!((w.app.tab, level(&w.ctx)), (Tab::Insert, Level::Commands));
     }
+}
+
+#[test]
+fn sections_fold_and_the_selection_is_kept_as_a_block() {
+    let mut w = Window::new("template=newsletter");
+    w.app.s.go_to_page(1);
+    w.app.run(crate::commands::SECTION);
+    w.frames(3);
+    assert_eq!(w.app.s.doc.sections().len(), 2);
+    let id = w.app.s.doc.pages[1].id;
+    w.app.folded.insert(id);
+    w.frames(3);
+    w.app.s.go_to_page(0);
+    let first = w.app.s.doc.pages[0].objects[0].id;
+    w.app.s.select(vec![first]);
+    w.app.run(crate::commands::KEEP_BLOCK);
+    w.frames(3);
+    assert_eq!(w.app.dialogs.len(), 1);
+    w.key(egui::Key::Escape, Modifiers::NONE);
+    w.app.run(crate::commands::BUSINESS_INFO);
+    w.app.prefs.business = vec![("Shop".into(), w.app.s.doc.business_info.clone()), ("Home".into(), Default::default())];
+    w.frames(3);
+}
+
+#[test]
+fn a_message_is_made_ready() {
+    let mut w = Window::new("template=flyer");
+    for id in [crate::commands::SEND_MAIL, crate::commands::MERGE_FINISH] {
+        w.app.run(id);
+        w.frames(3);
+        assert_eq!(w.app.dialogs.len(), 1);
+        w.key(egui::Key::Escape, Modifiers::NONE);
+        assert!(w.app.dialogs.is_empty());
+    }
+    w.app.dialogs.push(crate::dialogs::Dialog::mail(&w.app.s.doc, true));
+    w.frames(3);
+    w.key(egui::Key::Escape, Modifiers::NONE);
+    w.app.picture_field("Email");
+    w.frames(3);
+    let field = |w: &Window| {
+        w.app.s.selected().and_then(|o| if let pubcraft_core::model::PubObjectKind::Picture(p) = &o.kind { p.field.clone() } else { None })
+    };
+    assert_eq!(field(&w).as_deref(), Some("Email"));
 }

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pubcraft's installer (WiX Toolset v5 with its UI and Util extensions), built by package.ps1. Adapted
+  from NoteCraft's.
+
+  Installs for everyone on the computer, into Program Files, with a Start menu entry. Publications
+  (.pubx) open with Pubcraft. Removing it leaves every publication and setting alone.
+
+  Never change the UpgradeCode: Windows would take the next version for another program and keep both.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Pubcraft" Manufacturer="Pubcraft contributors" Version="$(var.Version)"
+      UpgradeCode="90B78E75-D662-46DB-AA75-2A323FDF8F7D" Scope="perMachine" Compressed="yes" Language="1033">
+    <SummaryInformation Description="Pubcraft desktop publishing" Manufacturer="Pubcraft contributors" />
+    <!-- Version numbers here have no "-rc.1", so one pre-release must be able to replace another. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Pubcraft is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="PubcraftIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="PubcraftIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/DWAA1660/Pubcraft" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/DWAA1660/Pubcraft/releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/DWAA1660/Pubcraft/issues" />
+
+    <!-- Welcome with the notices, progress, and a last page that offers to start the program. -->
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Start Pubcraft" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#PubcraftExe]" />
+    <CustomAction Id="LaunchPubcraft" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec"
+        Impersonate="yes" Return="ignore" />
+    <UI>
+      <ui:WixUI Id="WixUI_Minimal" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchPubcraft"
+          Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1" />
+    </UI>
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Pubcraft">
+        <Directory Id="LicensesDir" Name="licenses" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="Pubcraft" Level="1">
+      <ComponentGroupRef Id="Programs" />
+      <ComponentGroupRef Id="Licences" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="Programs" Directory="INSTALLFOLDER">
+      <Component Id="PubcraftApp" Guid="C4578F7E-E5ED-4A3F-B190-8BE9BA530F3D">
+        <File Id="PubcraftExe" Source="$(var.BinDir)\pubcraft.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Pubcraft"
+              Description="Make newsletters, flyers, cards and other publications"
+              WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="PubcraftIcon.ico" IconIndex="0" />
+        </File>
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\pubcraft.exe"
+            Value="[#PubcraftExe]" Type="string" />
+        <ProgId Id="Pubcraft.Publication" Description="Pubcraft publication" Icon="PubcraftExe" IconIndex="0">
+          <Extension Id="pubx" ContentType="application/x-pubcraft">
+            <Verb Id="open" Command="Open" TargetFile="PubcraftExe" Argument="&quot;%1&quot;" />
+          </Extension>
+        </ProgId>
+      </Component>
+      <Component Id="PubcraftCli" Guid="37B1D44D-76B5-48D4-BED4-C6F4EA6E17B5">
+        <File Id="PubcraftCliExe" Source="$(var.BinDir)\pubcraft-cli.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Notices" Guid="9A68FDC4-91BD-4393-852D-5D22CEE49135">
+        <File Id="ReadmeFile" Source="$(var.BinDir)\README.md" KeyPath="yes" />
+        <File Id="AttributionFile" Source="$(var.BinDir)\ATTRIBUTION.md" />
+      </Component>
+    </ComponentGroup>
+    <ComponentGroup Id="Licences" Directory="LicensesDir">
+      <Files Include="$(var.BinDir)\licenses\**" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>

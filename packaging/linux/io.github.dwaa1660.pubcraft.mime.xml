@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-pubcraft">
+    <comment>Pubcraft publication</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="io.github.dwaa1660.pubcraft"/>
+    <glob pattern="*.pubx"/>
+  </mime-type>
+</mime-info>

@@ -173,7 +173,7 @@ fn page_numbers_come_out_on_every_page() {
         assert!(t.contains("Head") && t.contains(&format!("Page {}", p + 1)), "{t}");
     }
     d.pages[1].hide_master = true;
-    d.pages[2].section = Some(PageSection { start: 4, style: NumberStyle::LowerRoman });
+    d.pages[2].section = Some(PageSection { start: 4, style: NumberStyle::LowerRoman, goes_on: false });
     let r = Renderer::new(&d, RenderOptions::default());
     assert!(r.page(1).texts().is_empty());
     assert!(r.page(2).texts().concat().contains("Page iv"));
@@ -264,6 +264,7 @@ fn empty_picture_frames_show_on_screen_only() {
         border_width: 0.0,
         show_caption: false,
         image_png: None,
+        field: None,
         edit: PictureEdit::default(),
     });
     let d = doc_with(vec![o]);

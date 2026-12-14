@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dwaa1660.pubcraft</id>
+  <name>Pubcraft</name>
+  <summary>Make newsletters, flyers, cards and other publications</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <!-- Pubcraft has no licence of its own yet. Put its SPDX name here when it has. -->
+  <project_license>MIT OR Apache-2.0</project_license>
+  <developer id="io.github.dwaa1660">
+    <name>Pubcraft contributors</name>
+  </developer>
+  <description>
+    <p>
+      Pubcraft lays out pages: newsletters, flyers, brochures, cards, calendars and posters.
+      Start from a template or a blank page, and put text, pictures, shapes and tables where you want them.
+    </p>
+    <ul>
+      <li>Text in linked boxes and columns, around pictures, with styles and master pages</li>
+      <li>Mail merge and catalogs from a CSV file or an Excel workbook</li>
+      <li>Booklets, several cards to a sheet, tiled posters, crop marks and bleed</li>
+      <li>PDF, pictures, a web page, Word and RTF</li>
+    </ul>
+    <p>It is an early version. It does not open Microsoft Publisher's .pub files.</p>
+  </description>
+  <launchable type="desktop-id">io.github.dwaa1660.pubcraft.desktop</launchable>
+  <icon type="stock">io.github.dwaa1660.pubcraft</icon>
+  <url type="homepage">https://github.com/DWAA1660/Pubcraft</url>
+  <url type="bugtracker">https://github.com/DWAA1660/Pubcraft/issues</url>
+  <url type="vcs-browser">https://github.com/DWAA1660/Pubcraft</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A newsletter</caption>
+      <image>https://raw.githubusercontent.com/DWAA1660/Pubcraft/main/docs/images/newsletter.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Office</category>
+    <category>Publishing</category>
+  </categories>
+  <provides>
+    <binary>pubcraft</binary>
+    <binary>pubcraft-cli</binary>
+    <mediatype>application/x-pubcraft</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

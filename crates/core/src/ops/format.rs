@@ -136,17 +136,27 @@ pub fn whole_para(s: &ParaStyle) -> ParaPatch {
         list: Some(s.list),
         level: Some(s.level),
         number_from: None,
+        tabs: Some(s.tabs.clone()),
+        on_baselines: Some(s.on_baselines),
     }
 }
 
 /// The part of an object's props that is its look and not its place in the document.
 fn painted(p: &ObjectProps) -> Box<ObjectProps> {
-    Box::new(ObjectProps { link: None, bookmark: None, alt_text: String::new(), flip_h: false, flip_v: false, ..p.clone() })
+    Box::new(ObjectProps { link: None, bookmark: None, wrap_points: None, alt_text: String::new(), flip_h: false, flip_v: false, ..p.clone() })
 }
 
 fn put(to: &mut ObjectProps, from: &ObjectProps) {
     let mine = std::mem::take(to);
-    *to = ObjectProps { link: mine.link, bookmark: mine.bookmark, alt_text: mine.alt_text, flip_h: mine.flip_h, flip_v: mine.flip_v, ..from.clone() };
+    *to = ObjectProps {
+        link: mine.link,
+        bookmark: mine.bookmark,
+        wrap_points: mine.wrap_points,
+        alt_text: mine.alt_text,
+        flip_h: mine.flip_h,
+        flip_v: mine.flip_v,
+        ..from.clone()
+    };
 }
 
 impl Brush {
@@ -165,7 +175,7 @@ impl Brush {
                 fill_end: s.fill_end,
                 stroke: s.stroke,
                 width: s.stroke_width,
-                style: Box::new(ShapeStyle { text: None, preset: None, adjust: Vec::new(), ..s.style.clone() }),
+                style: Box::new(ShapeStyle { text: None, preset: None, path: None, connector: None, adjust: Vec::new(), ..s.style.clone() }),
                 props: painted(&o.props),
             }),
             PubObjectKind::Picture(p) => Some(Look::Picture {
@@ -204,7 +214,14 @@ impl Brush {
             (Some(Look::Shape { fill, fill_end, stroke, width, style, props }), PubObjectKind::Shape(s)) => {
                 (s.fill, s.fill_end, s.stroke, s.stroke_width) = (*fill, *fill_end, *stroke, *width);
                 let mine = std::mem::take(&mut s.style);
-                s.style = ShapeStyle { preset: mine.preset, adjust: mine.adjust, text: mine.text, ..(**style).clone() };
+                s.style = ShapeStyle {
+                    preset: mine.preset,
+                    path: mine.path,
+                    connector: mine.connector,
+                    adjust: mine.adjust,
+                    text: mine.text,
+                    ..(**style).clone()
+                };
                 put(&mut o.props, props);
             }
             (Some(Look::Picture { border, width, edit, props }), PubObjectKind::Picture(p)) => {

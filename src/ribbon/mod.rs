@@ -13,7 +13,7 @@ use egui::{Align, Align2, Color32, CornerRadius, FontId, Frame, Layout, Margin, 
 use pubcraft_core::model::*;
 
 use crate::app::App;
-use crate::canvas::{Tool, Zoom};
+use crate::canvas::{Pen, Tool, Zoom};
 use crate::commands as cmd;
 use crate::widgets::{self as w, State};
 
@@ -368,6 +368,13 @@ impl App {
                     Tool::Link(_) => Some("Click the text box to continue in. Esc cancels."),
                     Tool::Painter { .. } => Some("Click what should get the same formatting. Esc ends it."),
                     Tool::ClearColor(_) => Some("Click the colour to make transparent."),
+                    Tool::Pen(Pen::Curve) => Some("Click to place points. Double-click or Enter ends the curve; click the first point to close it."),
+                    Tool::Pen(Pen::Freeform) => {
+                        Some("Click for corners or drag freehand. Double-click or Enter ends it; click the first point to close it.")
+                    }
+                    Tool::Shape(n) if pubcraft_core::outline::route_of(n).is_some() => {
+                        Some("Drag from one object to another to connect them. Esc cancels.")
+                    }
                     _ => Some("Drag on the page to draw it. Esc cancels."),
                 };
                 let say = self.toast().map(str::to_owned).or(hint.map(str::to_owned));

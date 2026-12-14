@@ -286,18 +286,23 @@ impl App {
         let Some(o) = self.first() else { return };
         w::group(ui, &t, "Insert Shapes", None, |ui| {
             let b = w::big(ui, &t, "Shapes", "shapes", State::default(), true);
-            if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui)) {
-                self.tool = Tool::Shape(name);
+            if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui, true)) {
+                self.shape_tool(name);
             }
             let shape = matches!(o.kind, PubObjectKind::Shape(_));
             let b = w::big(ui, &t, "Change\nShape", "swap", State::enabled(shape), true);
-            if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui)) {
+            if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui, false)) {
                 self.s.update("Change Shape", |o| {
                     if let PubObjectKind::Shape(s) = &mut o.kind {
                         s.style.preset = Some(name.to_owned());
+                        (s.style.path, s.style.connector) = (None, None);
                         s.style.adjust.clear();
                     }
                 });
+            }
+            let (can, on) = self.state_of(crate::commands::EDIT_POINTS);
+            if w::big(ui, &t, "Edit\nPoints", "points", State { on: on == Some(true), off: !can }, false).clicked() {
+                self.run(crate::commands::EDIT_POINTS);
             }
             if w::big(ui, &t, "Edit\nText", "textbox", State::default(), false).clicked() {
                 self.edit_special();
@@ -462,7 +467,7 @@ impl App {
             }
             ui.vertical(|ui| {
                 let b = w::small(ui, &t, "Crop to Shape", "shapes", State::default(), true);
-                if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui)) {
+                if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui, false)) {
                     let shape = (name != "rect").then(|| name.to_owned());
                     self.picture("Crop to Shape", |p| p.edit.crop_shape.clone_from(&shape));
                 }

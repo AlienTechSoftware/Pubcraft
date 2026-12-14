@@ -6,6 +6,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use pubcraft_core::export::{self, ImageKind};
 use pubcraft_core::import;
+use pubcraft_core::mail::{self, MailOptions};
 use pubcraft_core::model::*;
 use pubcraft_core::pdf::{self, PdfOptions};
 use pubcraft_core::store;
@@ -27,19 +28,27 @@ pub enum After {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ExportAs {
     Pdf(Box<PdfOptionsChoice>),
-    Image { kind: ImageKind, dpi: f32, all: bool, transparent: bool },
+    Image {
+        kind: ImageKind,
+        dpi: f32,
+        all: bool,
+        transparent: bool,
+    },
     Html,
     Word,
     Rtf,
     Text,
     Pack,
     Template,
+    /// A message for the mail program.
+    Mail(Box<MailOptions>),
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct PdfOptionsChoice {
     pub pages: Option<Vec<usize>>,
     pub merge: bool,
+    pub archive: bool,
     pub settings: PrintSettings,
 }
 
@@ -60,6 +69,7 @@ impl ExportAs {
             Self::Text => ("Plain text", vec!["txt"]),
             Self::Pack => ("Pack and Go", vec!["zip"]),
             Self::Template => ("Pubcraft template", vec!["pubx"]),
+            Self::Mail(_) => ("E-mail message", vec!["eml"]),
         }
     }
 }
@@ -75,6 +85,8 @@ pub enum Purpose {
     TextFile,
     Recipients,
     Export(ExportAs),
+    /// A folder for a message to each recipient.
+    MailFolder(Box<MailOptions>),
 }
 
 #[derive(Default)]
@@ -115,7 +127,7 @@ pub fn export_to(doc: &Publication, how: &ExportAs, path: &Path) -> Result<Strin
     let done = |p: &Path| Ok(format!("Exported to {}", p.display()));
     match how {
         ExportAs::Pdf(c) => {
-            let mut o = PdfOptions { pages: c.pages.clone(), merge: c.merge, settings: c.settings.clone(), ..Default::default() };
+            let mut o = PdfOptions { pages: c.pages.clone(), merge: c.merge, settings: c.settings.clone(), archive: c.archive, ..Default::default() };
             if !c.merge {
                 o.render.record = doc.preview_record();
             }
@@ -135,6 +147,10 @@ pub fn export_to(doc: &Publication, how: &ExportAs, path: &Path) -> Result<Strin
         ExportAs::Rtf => write(path, &export::rtf(doc))?,
         ExportAs::Text => write(path, export::plain_text(doc).as_bytes())?,
         ExportAs::Pack => write(path, &export::pack_and_go(doc)?)?,
+        ExportAs::Mail(o) => {
+            write(path, &mail::message(doc, o, None)?)?;
+            return Ok(format!("{} opens in your mail program", path.display()));
+        }
         ExportAs::Template => {
             let mut copy = doc.clone();
             copy.file_path = None;
@@ -142,6 +158,18 @@ pub fn export_to(doc: &Publication, how: &ExportAs, path: &Path) -> Result<Strin
         }
     }
     done(path)
+}
+
+fn mail_to_folder(doc: &Publication, o: &MailOptions, dir: &Path) -> Result<String, String> {
+    let (made, left) = mail::merge(doc, o)?;
+    if let Some((name, _)) = made.iter().find(|(n, _)| dir.join(n).exists()) {
+        return Err(format!("{} already has a file called {name}. Choose an empty folder.", dir.display()));
+    }
+    for (name, bytes) in &made {
+        write(&dir.join(name), bytes)?;
+    }
+    let skipped = if left.is_empty() { String::new() } else { format!(". Left out, without an address: {}", left.len()) };
+    Ok(format!("{} messages are in {}{skipped}", made.len(), dir.display()))
 }
 
 pub fn templates_dir() -> Option<PathBuf> {
@@ -165,7 +193,7 @@ impl App {
             d = d.set_directory(dir);
         }
         let stem = export::file_stem(&self.s.doc.title);
-        let pictures = ["png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp"];
+        let pictures = pubcraft_core::picture::EXTENSIONS;
         let mut save = false;
         d = match &purpose {
             Purpose::Open => d.set_title("Open Publication").add_filter("Pubcraft publications", &["pubx"]).add_filter("All files", &["*"]),
@@ -178,6 +206,7 @@ impl App {
             }
             Purpose::TextFile => d.set_title("Insert Text File").add_filter("Word, rich text and text files", &import::TEXT_EXTENSIONS),
             Purpose::Recipients => d.set_title("Recipient List").add_filter("Excel and text lists", &import::LIST_EXTENSIONS),
+            Purpose::MailFolder(_) => d.set_title("Folder for the Messages"),
             Purpose::Export(how) => {
                 save = true;
                 let (name, ext) = how.filter();
@@ -191,7 +220,9 @@ impl App {
             }
         };
         let many = purpose == Purpose::Picture;
+        let folder = matches!(purpose, Purpose::MailFolder(_));
         let rx = beside(&self.ctx, cfg!(target_os = "macos"), move || match (save, many) {
+            _ if folder => d.pick_folder().into_iter().collect(),
             (true, _) => d.save_file().into_iter().collect(),
             (false, true) => d.pick_files().unwrap_or_default(),
             (false, false) => d.pick_file().into_iter().collect(),
@@ -251,6 +282,11 @@ impl App {
                 Err(e) => self.fail("Insert Text File", e),
             },
             Purpose::Recipients => self.load_recipients(path),
+            Purpose::MailFolder(o) => {
+                let (doc, o, dir) = (self.s.doc.clone(), o.clone(), path.to_path_buf());
+                self.say("Writing the messages...");
+                self.jobs.work.push(beside(&self.ctx, false, move || mail_to_folder(&doc, &o, &dir)));
+            }
             Purpose::Picture | Purpose::ChangePicture(_) | Purpose::FillPicture | Purpose::BackgroundPicture => {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 match import::read_capped(path) {
@@ -279,6 +315,7 @@ impl App {
                         o.rect_pt = [was[0] + (was[2] - w) / 2.0, was[1] + (was[3] - h) / 2.0, w, h];
                         p.image_png.clone_from(&n.image_png);
                         p.art = PlaceholderArt::Empty;
+                        p.field = None;
                         p.edit.crop = [0.0; 4];
                         p.edit.source.clone_from(&n.edit.source);
                         p.edit.transparent = None;
@@ -332,13 +369,28 @@ impl App {
         }
     }
 
+    pub fn pictures_missing(&mut self, names: &[String]) {
+        if let Some(first) = names.first() {
+            let more = if names.len() > 1 { format!(" and {} more", names.len() - 1) } else { String::new() };
+            self.fail("Picture Field", format!("{first}{more} could not be found beside the recipient list or the publication."));
+        }
+    }
+
     fn load_recipients(&mut self, path: &Path) {
         let records = import::read_capped(path).and_then(|b| import::records_from_bytes(&b));
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-        let loaded = records.and_then(|r| self.s.change("Use List", |m| m.doc.mail_merge.load(r, name)));
+        let folder = path.parent().map(Path::to_path_buf);
+        let loaded = records.and_then(|r| {
+            self.s.change("Use List", |m| {
+                let n = m.doc.mail_merge.load(r, name)?;
+                m.doc.mail_merge.folder = folder;
+                Ok::<_, String>((n, m.doc.gather_merge_pictures().1))
+            })
+        });
         match loaded {
-            Ok(n) => {
+            Ok((n, missing)) => {
                 self.say(format!("{n} recipients"));
+                self.pictures_missing(&missing);
                 self.dialogs.push(Dialog::recipients());
             }
             Err(e) => self.fail("Recipient List", e),

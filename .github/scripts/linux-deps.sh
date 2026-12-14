@@ -4,7 +4,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: bash .github/scripts/linux-deps.sh [--list] build|test|packaging" >&2
+  echo "usage: bash .github/scripts/linux-deps.sh [--list] build|test|packaging|flatpak" >&2
   exit 2
 }
 
@@ -23,7 +23,8 @@ runtime=(libvulkan1 mesa-vulkan-drivers xvfb xauth libxkbcommon-x11-0)
 case "$1" in
   build) ;;
   test) packages+=("${runtime[@]}") ;;
-  packaging) packages+=("${runtime[@]}" file zstd) ;;
+  packaging) packages+=("${runtime[@]}" file zstd zsync rpm binutils desktop-file-utils) ;;
+  flatpak) packages=(flatpak flatpak-builder elfutils) ;;
   *) usage ;;
 esac
 if [[ "$list" == true ]]; then

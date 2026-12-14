@@ -1,11 +1,18 @@
 //! Mail and e-mail merge: a table of recipients with any columns, filters, sorting and the
 //! `<<Field>>` codes that stand for a recipient's values.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
 use serde::{Deserialize, Serialize};
+
+use crate::props::ImageBytes;
 
 /// Most recipients read from one file.
 pub const MAX_RECIPIENTS: usize = 100_000;
 pub const MAX_FIELDS: usize = 256;
+/// Most bytes of recipients' pictures that one publication takes in.
+pub const MAX_PICTURES: usize = 256 << 20;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MergeRow {
@@ -36,6 +43,13 @@ pub struct MailMergeState {
     pub current_index: usize,
     /// The file the recipients came from.
     pub source: Option<String>,
+    /// The folder it is in, where the pictures its records name are looked for. Not kept in files:
+    /// where somebody's folders are is nobody else's business.
+    #[serde(skip)]
+    pub folder: Option<PathBuf>,
+    /// The pictures of the records, by what the record calls them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub pictures: BTreeMap<String, ImageBytes>,
 }
 
 /// What files hold: the table above, or the fixed fields Pubcraft 0.1 wrote.
@@ -53,6 +67,8 @@ struct Stored {
     current_index: usize,
     #[serde(default)]
     source: Option<String>,
+    #[serde(default)]
+    pictures: BTreeMap<String, ImageBytes>,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +90,8 @@ impl From<Stored> for MailMergeState {
             preview: s.preview,
             current_index: s.current_index,
             source: s.source,
+            folder: None,
+            pictures: s.pictures,
         };
         if old {
             out.rows.extend(
@@ -104,6 +122,8 @@ impl Default for MailMergeState {
             preview: false,
             current_index: 0,
             source: None,
+            folder: None,
+            pictures: BTreeMap::new(),
         }
     }
 }
@@ -130,7 +150,7 @@ pub const COMPOSITE: [&str; 3] = ["Address Block", "Greeting Line", "Recipient N
 
 impl MailMergeState {
     pub fn empty() -> Self {
-        Self { columns: Vec::new(), rows: Vec::new(), preview: false, current_index: 0, source: None }
+        Self { columns: Vec::new(), rows: Vec::new(), preview: false, current_index: 0, source: None, folder: None, pictures: BTreeMap::new() }
     }
 
     /// Give every row as many values as there are columns.
@@ -165,6 +185,43 @@ impl MailMergeState {
         self.source = source;
         self.square();
         Ok(self.rows.len())
+    }
+
+    /// Read the pictures that field `name` names into the publication, from the list's folder or
+    /// `beside`. Returns how many are there now and the names of those that are not.
+    pub fn gather_pictures(&mut self, name: &str, beside: Option<&Path>) -> (usize, Vec<String>) {
+        let Some(c) = self.column(name) else { return (0, Vec::new()) };
+        let wanted: BTreeSet<String> =
+            self.rows.iter().filter_map(|r| r.values.get(c)).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()).collect();
+        let folders: Vec<PathBuf> = self.folder.iter().cloned().chain(beside.map(Path::to_path_buf)).collect();
+        let (mut found, mut missing) = (0, Vec::new());
+        let mut room = MAX_PICTURES;
+        for w in wanted {
+            // Opening a file on a server that a list names would tell that server who is asking.
+            if w.starts_with("\\\\") || w.starts_with("//") {
+                missing.push(w);
+                continue;
+            }
+            // A list made on Windows may name folders with backslashes.
+            let names = [PathBuf::from(&w), PathBuf::from(w.replace('\\', "/"))];
+            let places = names.iter().flat_map(|n| if n.is_absolute() { vec![n.clone()] } else { folders.iter().map(|f| f.join(n)).collect() });
+            let read = places.filter(|p| p.is_file()).find_map(|p| crate::import::read_capped(&p).ok()).filter(|b| b.len() <= room);
+            match read.filter(|b| crate::picture::decode(b).is_ok()) {
+                Some(b) => {
+                    room -= b.len();
+                    found += 1;
+                    self.pictures.insert(w, ImageBytes::new(b));
+                }
+                None if self.pictures.contains_key(&w) => found += 1,
+                None => missing.push(w),
+            }
+        }
+        (found, missing)
+    }
+
+    /// The picture field `name` stands for in `row`.
+    pub fn picture(&self, row: usize, name: &str) -> Option<&ImageBytes> {
+        self.pictures.get(self.rows.get(row)?.values.get(self.column(name)?)?.trim())
     }
 
     pub fn add_column(&mut self, name: &str) {

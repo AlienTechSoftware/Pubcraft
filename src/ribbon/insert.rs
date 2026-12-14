@@ -39,9 +39,9 @@ impl App {
         });
         w::group(ui, &t, "Illustrations", None, |ui| {
             self.big_cmd(ui, "Pictures", "image", cmd::PICTURE);
-            let b = w::big(ui, &t, "Shapes", "shapes", State::on(matches!(self.tool, Tool::Shape(_))), true);
-            if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui)) {
-                self.tool = Tool::Shape(name);
+            let b = w::big(ui, &t, "Shapes", "shapes", State::on(matches!(self.tool, Tool::Shape(_) | Tool::Pen(_))), true);
+            if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui, true)) {
+                self.shape_tool(name);
             }
             let on = self.tool == Tool::PictureFrame;
             if w::big(ui, &t, "Picture\nPlaceholder", "picture", State::on(on), false)
@@ -146,6 +146,22 @@ impl App {
         }
     }
 
+    /// Let the selected picture, or a new one, show the file that a field names.
+    pub fn picture_field(&mut self, name: &str) {
+        let here = self.s.selected().filter(|o| matches!(o.kind, PubObjectKind::Picture(_))).map(|o| o.id);
+        if here.is_none() {
+            self.run(cmd::PICTURE_FRAME);
+        }
+        let Some(id) = here.or_else(|| self.s.selected().map(|o| o.id)) else { return };
+        let missing = self.s.change("Picture Field", |m| {
+            if let Some(PubObjectKind::Picture(p)) = m.doc.find_object_mut(id).map(|o| &mut o.kind) {
+                p.field = Some(name.to_owned());
+            }
+            m.doc.gather_merge_pictures().1
+        });
+        self.pictures_missing(&missing);
+    }
+
     pub fn insert_code(&mut self, label: &str, name: &str) {
         let view = self.view.visible_page();
         self.s.insert_text(label, &format!("<<{name}>>"), view);
@@ -154,8 +170,31 @@ impl App {
     fn parts_gallery(&mut self, ui: &mut Ui, cats: &[PartCategory]) {
         let t = self.theme;
         let mut chosen = None;
+        let (mut own, mut gone) = (None, None);
         w::gallery(ui, 400.0, 430.0, |ui| {
             for cat in cats {
+                if self.own_blocks.iter().any(|b| b.category == *cat) {
+                    w::heading(ui, &t, &format!("My {}", cat.label()));
+                    ui.horizontal_wrapped(|ui| {
+                        for (i, b) in self.own_blocks.iter().enumerate().filter(|(_, b)| b.category == *cat) {
+                            let version =
+                                b.objects.iter().fold(b.objects.len() as u64, |a, o| a.wrapping_mul(31) ^ u64::from(o.rect_pt[2].to_bits()));
+                            let r = w::tile(ui, &t, vec2(124.0, 78.0), &b.name, "", false, |ui, r| {
+                                ui.painter().rect_filled(r, 0.0, egui::Color32::WHITE);
+                                self.pics.objects(ui, r, &format!("own {} {}", cat.label(), b.name), version, || b.objects.clone());
+                            });
+                            if r.clicked() {
+                                own = Some(i);
+                            }
+                            r.context_menu(|ui| {
+                                if ui.button("Delete from the gallery").clicked() {
+                                    gone = Some(i);
+                                    ui.close();
+                                }
+                            });
+                        }
+                    });
+                }
                 w::heading(ui, &t, cat.label());
                 ui.horizontal_wrapped(|ui| {
                     for (i, p) in PARTS.iter().enumerate().filter(|(_, p)| p.category == *cat) {
@@ -173,6 +212,14 @@ impl App {
                 });
             }
         });
+        if let Some(b) = own.and_then(|i| self.own_blocks.get(i)) {
+            let (name, objects) = (b.name.clone(), b.objects.clone());
+            self.add(&name, objects);
+            ui.close();
+        }
+        if let Some(i) = gone {
+            self.remove_block(i);
+        }
         if let Some(p) = chosen {
             let objects = p.build(&self.s.doc);
             self.add(p.name, objects);
@@ -256,6 +303,15 @@ impl App {
                         self.insert_code("Merge Field", &name);
                     }
                 }
+                ui.separator();
+                ui.menu_button("Picture Named by", |ui| {
+                    for name in self.s.doc.mail_merge.columns.clone() {
+                        if w::item(ui, &name) {
+                            self.picture_field(&name);
+                            ui.close();
+                        }
+                    }
+                });
             });
             ui.vertical(|ui| {
                 for (name, icon) in pubcraft_core::merge::COMPOSITE.into_iter().zip(["envelope", "people", "field"]) {
@@ -293,6 +349,9 @@ impl App {
                 if w::item(ui, "Merge to PDF...") {
                     self.back.merge = true;
                     self.backstage = Some(BackstageTab::Export);
+                }
+                if w::item(ui, "Merge to E-mail...") {
+                    self.dialogs.push(Dialog::mail(&self.s.doc, true));
                 }
                 if w::item(ui, "Merge to New Publication") {
                     let doc = self.s.doc.merged();

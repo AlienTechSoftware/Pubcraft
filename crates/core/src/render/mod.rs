@@ -13,12 +13,12 @@ use craft_drawingml::preset::{self, FillMode, Geometry};
 use craft_drawingml::warp::{self, WarpLine};
 use kurbo::{Affine, BezPath, ParamCurve as _, PathSeg, Point, Rect, Shape as _, Vec2};
 
-use crate::blocks;
 use crate::fields::FieldContext;
 use crate::layout::{self, CharStyle, Exclusion, Frame, GlyphRun, Layout, Line, Story};
 use crate::model::*;
 use crate::picture;
 use crate::scene::{Group, Node, Paint, Scene, Stroke, rect_path, run_outline};
+use crate::{blocks, drawing};
 
 /// Longest chain of linked text boxes.
 const MAX_CHAIN: usize = 1000;
@@ -288,7 +288,7 @@ impl<'a> Renderer<'a> {
         loop {
             let at = *boxes.last()?;
             let (t, o) = text(at)?;
-            let mut f = Frame::of_box(t, o.rect_pt[2], o.rect_pt[3]);
+            let mut f = Frame::of_object(self.doc, o, t);
             f.exclusions = self.above(o.id).map(|above| turned_exclusions(t, o, exclusions(o, above))).unwrap_or_default();
             frames.push(f);
             match t.linked_next {
@@ -331,7 +331,7 @@ impl<'a> Renderer<'a> {
         {
             return Some((c, i));
         }
-        let mut f = Frame::of_box(tb, o.rect_pt[2], o.rect_pt[3]);
+        let mut f = Frame::of_object(self.doc, o, tb);
         f.exclusions = turned_exclusions(tb, o, exclusions(o, above));
         Some((Rc::new(self.compose(tb, &[f], page, self.opts.raw == Some(o.id), vec![o.id])), 0))
     }
@@ -349,13 +349,39 @@ impl<'a> Renderer<'a> {
         let frame = [0.0, 0.0, w, h - strip];
         let full = rect_path(0.0, 0.0, w, h);
         let mut outline = full.clone();
-        let shown = p.image_png.as_ref().and_then(|b| picture::load(b, &p.edit));
+        if let Some(name) = &p.field {
+            // A recipient's picture, whole, in the middle of the frame.
+            let found = self.opts.record.and_then(|r| self.doc.mail_merge.picture(r, name)).and_then(|b| picture::load(b, &PictureEdit::default()));
+            if let Some(picture) = found {
+                let (iw, ih) = picture.pixels.dimensions();
+                let k = (w / iw.max(1) as f32).min((h - strip) / ih.max(1) as f32);
+                let (iw, ih) = (iw as f32 * k, ih as f32 * k);
+                let (x, y) = (f64::from((w - iw) / 2.0), f64::from((h - strip - ih) / 2.0));
+                art.push(Node::Image { picture, rect: Rect::new(x, y, x + f64::from(iw), y + f64::from(ih)) });
+            } else if self.opts.on_screen {
+                empty_frame(w, h, art);
+                let l = blocks::label(
+                    [2.0, 2.0, (w - 4.0).max(1.0), 14.0],
+                    &format!("[{name}]"),
+                    9.0,
+                    [90, 100, 106, 255],
+                    TextAlign::Center,
+                    VAlign::Middle,
+                );
+                words.extend(self.object(&l, page, &[]));
+            }
+            return;
+        }
+        let place = Rect::new(0.0, 0.0, f64::from(w), f64::from(h - strip));
+        let only_cropped = !picture::is_adjusted(&PictureEdit { crop: [0.0; 4], ..p.edit.clone() });
+        let drawing = p.image_png.as_ref().filter(|_| only_cropped).and_then(drawing::load).map(|d| d.place(place, p.edit.crop));
+        let shown =
+            drawing.or_else(|| p.image_png.as_ref().and_then(|b| picture::load(b, &p.edit)).map(|picture| Node::Image { picture, rect: place }));
         if strip > 0.0 {
             art.push(Node::fill_rect(0.0, 0.0, w, h, [245, 247, 248, 255]));
         }
         let broken = p.image_png.is_some() && shown.is_none();
-        if let Some(pic) = shown {
-            let img = Node::Image { picture: pic, rect: Rect::new(0.0, 0.0, f64::from(w), f64::from(h - strip)) };
+        if let Some(img) = shown {
             match &p.edit.crop_shape {
                 Some(name) => {
                     let g = preset::build(name, f64::from(w), f64::from(h - strip), &[]);
@@ -563,6 +589,12 @@ fn fill_nodes(fill: &FillStyle, path: &BezPath, even_odd: bool, rect: [f32; 4], 
 /// The outline of a shape `w` by `h`.
 pub fn shape_geometry(s: &ShapeData, w: f32, h: f32) -> Geometry {
     let (fw, fh) = (f64::from(w.max(0.0)), f64::from(h.max(0.0)));
+    if let Some(p) = &s.style.path {
+        let fill = if p.closed { FillMode::Norm } else { FillMode::None };
+        let sites = p.nodes.iter().map(|n| Point::new(f64::from(n.at[0]) * fw, f64::from(n.at[1]) * fh)).collect();
+        let sub = preset::SubPath { path: p.to_path(w, h), fill, stroke: true, even_odd: false };
+        return Geometry { paths: vec![sub], text_rect: Rect::new(0.0, 0.0, fw, fh), handles: Vec::new(), sites };
+    }
     if let Some(g) = s.style.preset.as_deref().and_then(|n| preset::build(n, fw, fh, &s.style.adjust)) {
         return g;
     }
@@ -951,6 +983,9 @@ pub fn object_outline(o: &PubObject, tight: bool) -> Vec<Point> {
     let [_, _, w, h] = o.rect_pt;
     let m = object_transform(o);
     if tight {
+        if let Some(points) = crate::outline::wrap_outline(o) {
+            return points;
+        }
         let path = match &o.kind {
             PubObjectKind::Shape(s) => Some(filled_outline(&shape_geometry(s, w, h))),
             PubObjectKind::Picture(p) => {

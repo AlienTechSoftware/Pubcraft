@@ -55,9 +55,10 @@ impl App {
                     row(ui, "Page name", |ui| field(ui, name, "", 220.0));
                     let mut on = section.is_some();
                     row(ui, "Section", |ui| ui.checkbox(&mut on, "Start a new section here"));
-                    *section = if on { Some(section.unwrap_or(PageSection { start: 1, style: NumberStyle::Decimal })) } else { None };
+                    *section = if on { Some(section.unwrap_or_default()) } else { None };
                     if let Some(s) = section {
-                        row(ui, "Number from", |ui| ui.add(egui::DragValue::new(&mut s.start).range(0..=99_999)));
+                        row(ui, "Numbering", |ui| ui.checkbox(&mut s.goes_on, "Continue from the section before"));
+                        row(ui, "Number from", |ui| ui.add_enabled(!s.goes_on, egui::DragValue::new(&mut s.start).range(0..=99_999)));
                         row(ui, "Number style", |ui| {
                             for st in [
                                 NumberStyle::Decimal,

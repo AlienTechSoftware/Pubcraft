@@ -41,6 +41,7 @@ commands! {
     INSERT_PAGES = "page.insert_pages", "Pages...", "Insert", [];
     DUPLICATE_PAGE = "page.duplicate", "Duplicate Page", "Insert", ["Cmd+Shift+U"];
     DELETE_PAGE = "page.delete", "Delete Page", "Insert", [];
+    SECTION = "page.section", "Section Start", "Insert", [];
     RENAME_PAGE = "page.rename", "Page Options...", "Insert", [];
     TEXT_BOX = "insert.text_box", "Text Box", "Insert", [];
     PICTURE = "insert.picture", "Picture...", "Insert", [];
@@ -53,6 +54,7 @@ commands! {
     DATE_TIME = "insert.date_time", "Date and Time...", "Insert", [];
     HYPERLINK = "insert.hyperlink", "Hyperlink...", "Insert", ["Cmd+K"];
     BOOKMARK = "insert.bookmark", "Bookmark...", "Insert", [];
+    KEEP_BLOCK = "insert.keep_block", "Save as Building Block...", "Insert", [];
     BUSINESS_INFO = "insert.business_info", "Business Information...", "Insert", [];
 
     FONT = "format.font", "Font...", "Format", ["Cmd+Shift+F"];
@@ -85,6 +87,8 @@ commands! {
     FLIP_H = "arrange.flip_h", "Flip Horizontal", "Arrange", [];
     FLIP_V = "arrange.flip_v", "Flip Vertical", "Arrange", [];
     LOCK = "arrange.lock", "Lock or Unlock", "Arrange", [];
+    EDIT_POINTS = "arrange.edit_points", "Edit Points", "Arrange", [];
+    EDIT_WRAP = "arrange.edit_wrap_points", "Edit Wrap Points", "Arrange", [];
 
     PAGE_SETUP = "page.setup", "Page Setup...", "Page", [];
     LAYOUT_GUIDES = "page.guides", "Layout Guides...", "Page", [];
@@ -108,6 +112,7 @@ commands! {
 
     MERGE_RECIPIENTS = "mailings.recipients", "Edit Recipient List...", "Mailings", [];
     MERGE_PREVIEW = "mailings.preview", "Preview Results", "Mailings", [];
+    SEND_MAIL = "file.send_mail", "Send as E-mail...", "File", [];
     MERGE_FINISH = "mailings.finish", "Finish and Merge...", "Mailings", [];
 
     SPELLING = "review.spelling", "Spelling...", "Review", ["F7"];

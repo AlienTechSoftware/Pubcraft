@@ -6,6 +6,7 @@ use base64::Engine as _;
 
 use crate::model::{Publication, TextAlign};
 use crate::pdf::{self, PdfOptions};
+use crate::props::{TabAlign, TabLeader, TabStop};
 use crate::raster;
 use crate::render::{RenderOptions, Renderer};
 use crate::scene::{Node, Scene};
@@ -105,8 +106,32 @@ fn png_with_dpi(mut png: Vec<u8>, dpi: f32) -> Vec<u8> {
     png
 }
 
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// The words of a drawn page, a line for each line.
+pub(crate) fn scene_text(scene: &Scene) -> String {
+    fn walk(nodes: &[Node], out: &mut String, last: &mut f32) {
+        for n in nodes {
+            match n {
+                Node::Glyphs(run) if !run.text.trim().is_empty() => {
+                    let y = run.glyphs.first().map_or(*last, |g| g.y);
+                    if !out.is_empty() && (y - *last).abs() > 0.5 {
+                        out.push('\n');
+                    }
+                    *last = y;
+                    out.push_str(&run.text);
+                }
+                Node::Group(g) if g.tint.is_none() => walk(&g.nodes, out, last),
+                _ => {}
+            }
+        }
+    }
+    let (mut out, mut last) = (String::new(), f32::NEG_INFINITY);
+    walk(&scene.nodes, &mut out, &mut last);
+    // A word divided at the end of a line is one word again.
+    out.lines().map(str::trim_end).collect::<Vec<_>>().join("\n").replace("\u{ad}\n", "").replace('\u{ad}', "")
 }
 
 /// One self-contained web page: each page as a sharp picture, with its words over it, selectable
@@ -256,6 +281,25 @@ fn word(doc: &Publication) -> craft_wordmodel::Document {
             (p.props.space_before, p.props.space_after) = (Some(st.space_before), Some(st.space_after));
             (p.props.indent_left, p.props.indent_right) = (Some(st.indent_left), Some(st.indent_right));
             p.props.indent_first = Some(st.first_line);
+            p.props.tabs = (!st.tabs.is_empty()).then(|| {
+                use w::props::{TabAlign as A, TabLeader as L};
+                let stop = |t: &TabStop| w::props::TabStop {
+                    pos: t.at,
+                    align: match t.align {
+                        TabAlign::Left => A::Left,
+                        TabAlign::Center => A::Center,
+                        TabAlign::Right => A::Right,
+                        TabAlign::Decimal => A::Decimal,
+                    },
+                    leader: match t.leader {
+                        TabLeader::None => L::None,
+                        TabLeader::Dots => L::Dot,
+                        TabLeader::Dashes => L::Hyphen,
+                        TabLeader::Line => L::Underscore,
+                    },
+                };
+                st.tabs.iter().map(stop).collect()
+            });
             // Runs change where a span begins or ends.
             let mut cuts = vec![at, at + line.len()];
             cuts.extend(t.rich.spans.iter().flat_map(|s| [s.start, s.end]).filter(|c| *c > at && *c < at + line.len()));
@@ -401,9 +445,14 @@ mod tests {
         let mut d = doc("Plain and bold\nsecond");
         let t = crate::ops::text_of_mut(&mut d.pages[0].objects[0]).unwrap();
         t.rich.format(10..14, &CharPatch { bold: Some(true), ..Default::default() });
+        let stop = TabStop { at: 144.0, align: TabAlign::Right, leader: TabLeader::Dots };
+        t.rich.format_paras(1..2, &crate::props::ParaPatch { tabs: Some(vec![stop]), ..Default::default() });
         for bytes in [docx(&d).unwrap(), rtf(&d)] {
             let s = crate::import::story_from_bytes(&bytes).unwrap();
             assert_eq!(s.text.trim_end(), "Plain and bold\nsecond");
+            if bytes.starts_with(b"PK") {
+                assert_eq!(s.rich.para(1).tabs, Some(vec![stop]), "tab stops come back from Word");
+            }
             assert_eq!((s.rich.patch_at(11).bold, s.rich.patch_at(0).bold, s.size), (Some(true), None, Some(14.0)));
         }
     }
