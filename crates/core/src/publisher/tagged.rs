@@ -115,6 +115,14 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// A block that is not a list of values.
+    pub fn bytes(&self, id: u8) -> Option<&'a [u8]> {
+        match self.get(id)? {
+            Value::Block(b) => Some(b),
+            _ => None,
+        }
+    }
+
     pub fn text(&self, id: u8) -> Option<String> {
         match self.get(id)? {
             Value::Text(t) => Some(utf16(t)).filter(|t| !t.is_empty()),

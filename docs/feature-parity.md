@@ -61,7 +61,7 @@ what is missing. **No** means no.
 | Outlines, dashes, arrows | Yes | `shapes_fills_and_effects_print_as_they_look` |
 | Shadow, glow, reflection | Yes | `shadows_are_soft_and_one_colour` |
 | Bevel and 3-D | No | |
-| Pictures: insert, paste, drop, change, swap, placeholders | Yes: PNG, JPEG, GIF, BMP, TIFF, WebP, EMF, WMF, CGM, PICT. EPS: its preview only | `large_pictures_fit_the_page`, `metafiles_are_drawings_with_a_size`, `an_eps_file_shows_its_preview`, `empty_picture_frames_show_on_screen_only` |
+| Pictures: insert, paste, drop, change, swap, placeholders | Yes: PNG, JPEG, GIF, BMP, TIFF, WebP, EMF, WMF, CGM, PICT. EPS is drawn, or shows its preview | `large_pictures_fit_the_page`, `metafiles_are_drawings_with_a_size`, `an_eps_file_is_drawn_or_shows_its_preview`, `empty_picture_frames_show_on_screen_only` |
 | Crop, crop to shape, fit and fill | Yes | `cropping_keeps_what_is_left_in_place`, `impossible_crops_leave_something` |
 | Brightness, contrast, recolour, transparent colour, compress, reset | Yes | `brightness_contrast_and_transparent_colour`, `crop_and_recolour`, `compressing_shrinks_to_the_printed_size` |
 | Picture styles and captions | Yes | `every_ribbon_button_can_be_pressed` |
@@ -130,5 +130,5 @@ what is missing. **No** means no.
 | Customising the ribbon | No | |
 | Automation | Yes, its own: command line, control channel, MCP server | `a_publication_is_made_changed_and_exported_in_a_shell`, `scripts_reach_the_window`, `a_card_is_made_looked_at_and_saved_through_the_tools` |
 | Screen readers | Partly: controls are announced, the page's contents are not | |
-| Languages of the interface | No: English only | |
+| Languages of the interface | Partly: English, German, Spanish, French, Brazilian Portuguese and Simplified Chinese. No native speaker has checked the translations | `every_word_on_the_screen_can_be_translated`, `every_catalog_can_be_read_and_has_the_same_texts` |
 | Macros (VBA), COM add-ins | No | |

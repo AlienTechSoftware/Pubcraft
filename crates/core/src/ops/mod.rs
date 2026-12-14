@@ -3,8 +3,10 @@
 //! "The active objects" are those of the page being edited, or of its master in master view.
 
 mod format;
+mod inline;
 
 pub use format::{Brush, FONT_SCHEMES, built_in_styles, whole_para, whole_patch};
+pub use inline::{object_in, put_in_text, words_only};
 
 use std::collections::{HashMap, HashSet};
 
@@ -60,6 +62,26 @@ impl CaseOp {
         (Self::Title, "Capitalize Each Word"),
         (Self::Toggle, "tOGGLE cASE"),
     ];
+}
+
+/// The stretches of a text marked as being in a language of their own. The rest is in the
+/// publication's.
+pub fn languages(text: &str, rich: &RichText) -> Vec<(std::ops::Range<usize>, String)> {
+    let base = rich.base.lang.clone().unwrap_or_default();
+    let mut out: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+    let mut add = |r: std::ops::Range<usize>, lang: &str| match out.last_mut() {
+        _ if r.is_empty() || lang.is_empty() => {}
+        Some(l) if l.0.end == r.start && l.1 == lang => l.0.end = r.end,
+        _ => out.push((r, lang.to_owned())),
+    };
+    let mut at = 0;
+    for s in &rich.spans {
+        add(at..s.start, &base);
+        add(s.start..s.end, s.fmt.lang.as_deref().unwrap_or(&base));
+        at = s.end;
+    }
+    add(at..text.len(), &base);
+    out
 }
 
 pub fn text_of(o: &PubObject) -> Option<&TextBoxData> {
@@ -118,6 +140,26 @@ impl Publication {
             return self.current_master_mut().map(|m| &mut m.objects);
         }
         self.current_page_mut().map(|p| &mut p.objects)
+    }
+
+    /// What is behind the active objects, on the page or the master being worked on.
+    pub fn background(&self) -> (PageBackground, Option<FillStyle>) {
+        if self.editing_master {
+            let master = self.current_page().and_then(|p| p.master_id);
+            let m = self.masters.iter().find(|m| Some(m.id) == master);
+            return m.map_or_else(Default::default, |m| (m.background, m.background_fill.clone()));
+        }
+        self.current_page().map_or_else(Default::default, |p| (p.background, p.background_fill.clone()))
+    }
+
+    pub fn set_background(&mut self, color: PageBackground, fill: Option<FillStyle>) {
+        if self.editing_master {
+            if let Some(m) = self.current_master_mut() {
+                (m.background, m.background_fill) = (color, fill);
+            }
+        } else if let Some(p) = self.current_page_mut() {
+            (p.background, p.background_fill) = (color, fill);
+        }
     }
 
     /// `ids` with the rest of every group they belong to.
@@ -501,7 +543,11 @@ impl Publication {
             return;
         }
         let Some(frame) = self.find_object(id).map(|o| Frame::of_object(self, o, t)) else { return };
-        let need = needed_height(&Story::of_box(t), frame, t.rich.drop_cap);
+        let mut story = Story::of_box(t);
+        if story.base.lang.is_empty() {
+            story.base.lang.clone_from(&self.settings.language);
+        }
+        let need = needed_height(&story, frame, t.rich.drop_cap.as_ref());
         if let Some(o) = self.find_object_mut(id) {
             o.rect_pt[3] = need.max(12.0);
         }
@@ -582,6 +628,8 @@ impl Publication {
             show_page_number: false,
             accent: self.palette().primary,
             objects: Vec::new(),
+            background: PageBackground::default(),
+            background_fill: None,
         });
         m.id = id;
         m.name = format!("Master {letter}");
@@ -630,15 +678,17 @@ impl Publication {
         for m in &mut self.masters {
             map(&mut m.accent);
         }
-        for p in &mut self.pages {
-            match &mut p.background {
+        let pages = self.pages.iter_mut().map(|p| (&mut p.background, &mut p.background_fill));
+        let masters = self.masters.iter_mut().map(|m| (&mut m.background, &mut m.background_fill));
+        for (background, fill) in pages.chain(masters) {
+            match background {
                 PageBackground::Solid(c) => map(c),
                 PageBackground::TopGradient(a, b) => {
                     map(a);
                     map(b);
                 }
             }
-            if let Some(f) = &mut p.background_fill {
+            if let Some(f) = fill {
                 map_fill(f, &map);
             }
         }
@@ -837,10 +887,13 @@ impl Publication {
         };
         match &mut o.kind {
             PubObjectKind::Table(t) => {
-                for c in t.cells.iter_mut().flatten() {
-                    if let Some((s, _)) = merge_only(c, &RichText::default()) {
-                        *c = s;
-                    }
+                let (rows, cols) = (t.rows, t.cols);
+                for (r, c) in (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c))) {
+                    t.with_cell(r, c, |tb| {
+                        if let Some((s, rich)) = merge_only(&tb.text, &tb.rich) {
+                            (tb.text, tb.rich) = (s, rich);
+                        }
+                    });
                 }
             }
             PubObjectKind::WordArt(w) => {
@@ -957,7 +1010,9 @@ fn scale_object(o: &mut PubObject, k: f32, dx: f32, dy: f32) {
 
 fn map_fill(f: &mut FillStyle, map: &impl Fn(&mut Rgba)) {
     match f {
-        FillStyle::Linear { stops, .. } | FillStyle::Radial { stops } => stops.iter_mut().for_each(|s| map(&mut s.color)),
+        FillStyle::Linear { stops, .. } | FillStyle::Radial { stops, .. } | FillStyle::Rectangular { stops, .. } => {
+            stops.iter_mut().for_each(|s| map(&mut s.color))
+        }
         FillStyle::Pattern { fore, back, .. } => {
             map(fore);
             map(back);
@@ -966,13 +1021,52 @@ fn map_fill(f: &mut FillStyle, map: &impl Fn(&mut Rgba)) {
     }
 }
 
+fn map_shadow(s: &mut Shadow, map: &impl Fn(&mut Rgba)) {
+    // Its opacity is its own, and the scheme's colours are solid.
+    let keep = |c: &mut Rgba| {
+        let mut solid = [c[0], c[1], c[2], 255];
+        map(&mut solid);
+        c[..3].copy_from_slice(&solid[..3]);
+    };
+    keep(&mut s.color);
+    if let Some((c, _)) = &mut s.second {
+        keep(c);
+    }
+}
+
+fn map_look(l: &mut TextLook, map: &impl Fn(&mut Rgba)) {
+    if let Some(f) = &mut l.fill {
+        map_fill(f, map);
+    }
+    if let Some((c, _)) = &mut l.outline {
+        map(c);
+    }
+    if let Some(g) = &mut l.glow {
+        map(&mut g.color);
+    }
+    if let Some(s) = &mut l.shadow {
+        map_shadow(s, map);
+    }
+}
+
 fn map_text(t: &mut TextBoxData, map: &impl Fn(&mut Rgba)) {
     for c in [&mut t.color, &mut t.fill, &mut t.stroke] {
         map(c);
     }
+    if let Some(c) = t.rich.drop_cap.as_mut().and_then(|d| d.color.as_mut()) {
+        map(c);
+    }
+    for look in t.rich.spans.iter_mut().map(|s| &mut s.fmt.look).chain([&mut t.rich.base.look]).flatten() {
+        map_look(std::sync::Arc::make_mut(look), map);
+    }
     for s in &mut t.rich.spans {
         for c in [&mut s.fmt.color, &mut s.fmt.highlight].into_iter().flatten() {
             map(c);
+        }
+        if let Some(o) = &s.fmt.object {
+            let mut new = InlineObject::clone(o);
+            map_object(&mut new.object, map);
+            s.fmt.object = Some(Inline::new(new.place, new.object));
         }
     }
 }
@@ -983,7 +1077,15 @@ fn map_object(o: &mut PubObject, map: &impl Fn(&mut Rgba)) {
     }
     if let Some(b) = &mut o.props.border_art {
         map(&mut b.color);
+        b.second.iter_mut().for_each(map);
     }
+    if let Some(s) = &mut o.props.shadow {
+        map_shadow(s, map);
+    }
+    if let Some(g) = &mut o.props.glow {
+        map(&mut g.color);
+    }
+    o.props.solid.iter_mut().filter_map(|s| s.color.as_mut()).for_each(map);
     match &mut o.kind {
         PubObjectKind::TextBox(t) => map_text(t, map),
         PubObjectKind::Shape(s) => {
@@ -1185,6 +1287,17 @@ impl Publication {
         lists.flat_map(|(page, list)| list.iter().flat_map(move |o| text_parts(o).into_iter().map(move |(part, t)| (page, o.id, part, t))))
     }
 
+    /// The languages marked in a text of [`Publication::texts`].
+    pub fn languages_in(&self, object: u64, part: TextPart) -> Vec<(std::ops::Range<usize>, String)> {
+        let Some(o) = self.find_object(object) else { return Vec::new() };
+        match (part, &o.kind) {
+            (TextPart::Cell(r, c), PubObjectKind::Table(t)) => {
+                crate::render::table_cell(t, r, c).map(|t| languages(&t.text, &t.rich)).unwrap_or_default()
+            }
+            _ => text_of(o).map(|t| languages(&t.text, &t.rich)).unwrap_or_default(),
+        }
+    }
+
     pub fn replace_found(&mut self, f: &Found, with: &str) -> bool {
         let Some(o) = self.find_object_mut(f.object) else { return false };
         let swap = |s: &mut String| {
@@ -1203,7 +1316,13 @@ impl Publication {
                 }
                 _ => false,
             },
-            (TextPart::Cell(r, c), PubObjectKind::Table(t)) => t.cells.get_mut(r).and_then(|row| row.get_mut(c)).is_some_and(swap),
+            (TextPart::Cell(r, c), PubObjectKind::Table(t)) => t
+                .with_cell(r, c, |tb| {
+                    let ok = tb.text.get(f.range.clone()).is_some();
+                    tb.replace(f.range.clone(), with);
+                    ok
+                })
+                .unwrap_or_default(),
             (TextPart::BlockTitle, PubObjectKind::BuildingBlock(b)) => swap(&mut b.title),
             (TextPart::BlockBody, PubObjectKind::BuildingBlock(b)) => swap(&mut b.body),
             (TextPart::Caption, PubObjectKind::Picture(p)) => swap(&mut p.caption),
@@ -1383,16 +1502,36 @@ impl TableData {
         if (r0, c0) == (r1, c1) {
             return false;
         }
-        let mut text = Vec::new();
+        // The words of all the cells go into the first, each with the look it had.
+        let first = self.cell_style(r0, c0).text;
+        let (mut text, mut rich) = (String::new(), RichText::default());
         for r in r0..=r1 {
             for c in c0..=c1 {
                 let s = std::mem::take(&mut self.cells[r][c]);
-                if !s.trim().is_empty() {
-                    text.push(s);
+                let st = self.cell_style(r, c);
+                self.style_cell(r, c, |s| (s.spans, s.paras) = (Vec::new(), Vec::new()));
+                if s.trim().is_empty() {
+                    continue;
+                }
+                if !text.is_empty() {
+                    text.push('\n');
+                }
+                let at = text.len();
+                let lines = text.matches('\n').count();
+                text.push_str(&s);
+                if st.text != first {
+                    rich.format(at..text.len(), &st.text);
+                }
+                for span in &st.spans {
+                    rich.format(at + span.start..(at + span.end).min(text.len()), &span.fmt);
+                }
+                for (i, p) in st.paras.iter().enumerate() {
+                    rich.format_paras(lines + i..lines + i + 1, p);
                 }
             }
         }
-        self.cells[r0][c0] = text.join("\n");
+        self.cells[r0][c0] = text;
+        self.style_cell(r0, c0, |s| (s.spans, s.paras) = (rich.spans, rich.paras));
         self.layout.merges.retain(|m| !(m.row >= r0 && m.row <= r1 && m.col >= c0 && m.col <= c1));
         self.layout.merges.push(CellMerge { row: r0, col: c0, rows: r1 - r0 + 1, cols: c1 - c0 + 1 });
         true
@@ -1423,6 +1562,30 @@ impl TableData {
         }
     }
 
+    /// Change a cell's text as if it were a text box.
+    pub fn with_cell<R>(&mut self, r: usize, c: usize, f: impl FnOnce(&mut TextBoxData) -> R) -> Option<R> {
+        let mut tb = crate::render::table_cell(self, r, c)?;
+        let out = f(&mut tb);
+        self.set_cell(r, c, tb);
+        Some(out)
+    }
+
+    /// Put back a cell's text and its formatting, as `table_cell` gave them.
+    pub fn set_cell(&mut self, r: usize, c: usize, tb: TextBoxData) {
+        let Some(cell) = self.cells.get_mut(r).and_then(|row| row.get_mut(c)) else { return };
+        *cell = tb.text;
+        let rich = tb.rich;
+        self.style_cell(r, c, |s| (s.text, s.para, s.spans, s.paras) = (rich.base, rich.base_para, rich.spans, rich.paras));
+    }
+
+    /// Empty a cell of its words, keeping its look.
+    pub fn clear_cell(&mut self, r: usize, c: usize) {
+        if let Some(cell) = self.cells.get_mut(r).and_then(|row| row.get_mut(c)) {
+            cell.clear();
+            self.style_cell(r, c, |s| (s.spans, s.paras) = (Vec::new(), Vec::new()));
+        }
+    }
+
     /// Tab-separated cells (as spreadsheets put on the clipboard) into the table from (r, c) on.
     pub fn paste_cells(&mut self, r: usize, c: usize, text: &str) {
         self.square();
@@ -1434,6 +1597,7 @@ impl TableData {
                 while c + j >= self.cols && self.cols < MAX_COLS {
                     self.insert_col(self.cols);
                 }
+                self.clear_cell(r + i, c + j);
                 if let Some(cell) = self.cells.get_mut(r + i).and_then(|x| x.get_mut(c + j)) {
                     v.trim_end_matches('\r').clone_into(cell);
                 }

@@ -5,6 +5,7 @@ use pubcraft_core::model::*;
 use pubcraft_core::ops::TableFormat;
 
 use crate::app::App;
+use crate::lang::tr;
 use crate::widgets::{self as w, State};
 
 impl App {
@@ -44,7 +45,7 @@ impl App {
                 }
             }
             let mut header = table.header_row;
-            let b = ui.checkbox(&mut header, "Header\nrow");
+            let b = ui.checkbox(&mut header, tr("Header\nrow"));
             crate::keytips::offer(ui, &b, "Header row");
             if b.changed() {
                 self.whole_table("Header Row", |t| t.header_row = header);
@@ -67,7 +68,7 @@ impl App {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Line width").size(11.0));
+                    ui.label(egui::RichText::new(tr("Line width")).size(11.0));
                     let mut v = table.border_width;
                     if w::number(ui, &mut v, 0.0..=24.0, 0.05, " pt", 2) {
                         self.pen.1 = v;
@@ -101,7 +102,7 @@ impl App {
         let t = self.theme;
         let p = self.s.doc.palette();
         ui.horizontal(|ui| {
-            ui.label("Pen");
+            ui.label(tr("Pen"));
             if let Some(c) = w::color_menu(ui, &t, &p, ("Line colour", "outline"), Some(self.pen.0), None) {
                 self.pen.0 = c;
             }
@@ -163,10 +164,10 @@ impl App {
         w::group(ui, &t, "Rows & Columns", None, |ui| {
             let b = w::big(ui, &t, "Delete", "delete", State::default(), true);
             w::menu(&b, false, |ui| {
-                if ui.add_enabled(r1 - r0 + 1 < table.rows, egui::Button::new("Delete Rows")).clicked() {
+                if ui.add_enabled(r1 - r0 + 1 < table.rows, egui::Button::new(tr("Delete Rows"))).clicked() {
                     self.s.change_table("Delete Rows", |t, _| (r0..=r1).for_each(|_| t.delete_row(r0)));
                 }
-                if ui.add_enabled(c1 - c0 + 1 < table.cols, egui::Button::new("Delete Columns")).clicked() {
+                if ui.add_enabled(c1 - c0 + 1 < table.cols, egui::Button::new(tr("Delete Columns"))).clicked() {
                     self.s.change_table("Delete Columns", |t, _| (c0..=c1).for_each(|_| t.delete_col(c0)));
                 }
                 if w::item(ui, "Delete Table") {
@@ -210,10 +211,10 @@ impl App {
             }
         });
         w::group(ui, &t, "Cell Size", None, |ui| {
-            if w::big(ui, &t, "Even\nRows", "insert_row", State::default(), false).on_hover_text("Make all rows equally high").clicked() {
+            if w::big(ui, &t, "Even\nRows", "insert_row", State::default(), false).on_hover_text(tr("Make all rows equally high")).clicked() {
                 self.whole_table("Even Rows", |t| t.layout.row_heights.clear());
             }
-            if w::big(ui, &t, "Even\nColumns", "insert_col", State::default(), false).on_hover_text("Make all columns equally wide").clicked() {
+            if w::big(ui, &t, "Even\nColumns", "insert_col", State::default(), false).on_hover_text(tr("Make all columns equally wide")).clicked() {
                 self.whole_table("Even Columns", |t| t.layout.col_widths.clear());
             }
             let grow = table.layout.grow_to_fit;

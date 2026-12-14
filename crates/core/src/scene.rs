@@ -7,7 +7,8 @@ use image::RgbaImage;
 use kurbo::{Affine, BezPath, Rect, Shape as _};
 
 use crate::layout::GlyphRun;
-use crate::props::{GradientStop, ImageBytes, PatternKind, Rgba};
+use crate::props::{GradientStop, ImageBytes, LineCap, LineJoin, PatternKind, Rgba};
+use crate::reading::Meaning;
 
 #[derive(Clone, Debug)]
 pub enum Paint {
@@ -35,7 +36,19 @@ pub struct Stroke {
     pub color: Rgba,
     pub width: f32,
     pub dash: Vec<f32>,
-    pub round: bool,
+    pub cap: LineCap,
+    pub join: LineJoin,
+}
+
+impl Stroke {
+    /// A plain unbroken line.
+    pub fn of(color: Rgba, width: f32) -> Self {
+        Self { color, width, dash: Vec::new(), cap: LineCap::Flat, join: LineJoin::Miter }
+    }
+
+    pub fn round(color: Rgba, width: f32) -> Self {
+        Self { cap: LineCap::Round, join: LineJoin::Round, ..Self::of(color, width) }
+    }
 }
 
 /// A decoded picture with the file it came from, so a PDF can embed the original.
@@ -72,18 +85,38 @@ pub struct Group {
     pub transform: Affine,
     pub opacity: f32,
     pub clip: Option<BezPath>,
-    /// Softens the group's edges, for shadows and glows. Points.
+    /// Blurs the group, for shadows and glows. Points.
     pub blur: f32,
+    /// How far its edges are moved out before that, for a tinted group. Points.
+    pub grow: f32,
+    /// How far its edges fade out, inwards. Points.
+    pub soft: f32,
+    /// From where it shows in full to where nothing is left of it, in its own coordinates.
+    pub fade: Option<([f32; 2], [f32; 2])>,
     /// Draw everything in this one colour, keeping only its shape.
     pub tint: Option<Rgba>,
     /// Marks for the printer, on the plate of every ink.
     pub registration: bool,
+    /// What it is, for those who cannot see it.
+    pub meaning: Option<Meaning>,
     pub nodes: Vec<Node>,
 }
 
 impl Default for Group {
     fn default() -> Self {
-        Self { transform: Affine::IDENTITY, opacity: 1.0, clip: None, blur: 0.0, tint: None, registration: false, nodes: Vec::new() }
+        Self {
+            transform: Affine::IDENTITY,
+            opacity: 1.0,
+            clip: None,
+            blur: 0.0,
+            grow: 0.0,
+            soft: 0.0,
+            fade: None,
+            tint: None,
+            registration: false,
+            meaning: None,
+            nodes: Vec::new(),
+        }
     }
 }
 
@@ -92,8 +125,18 @@ impl Group {
         Self { nodes, ..Self::default() }
     }
 
+    /// Whether its words are already somewhere else.
+    pub fn is_echo(&self) -> bool {
+        self.tint.is_some() || self.meaning == Some(Meaning::Echo)
+    }
+
     pub fn is_plain(&self) -> bool {
-        self.opacity >= 1.0 && self.blur <= 0.0 && self.tint.is_none()
+        self.opacity >= 1.0 && !self.is_effect()
+    }
+
+    /// Whether it can only be drawn as pixels.
+    pub fn is_effect(&self) -> bool {
+        self.blur > 0.0 || self.soft > 0.0 || self.fade.is_some() || self.tint.is_some()
     }
 }
 
@@ -116,7 +159,7 @@ impl Node {
         let mut p = BezPath::new();
         p.move_to((f64::from(a.0), f64::from(a.1)));
         p.line_to((f64::from(b.0), f64::from(b.1)));
-        Self::Path { path: p, fill: None, even_odd: false, stroke: Some(Stroke { color, width, dash: Vec::new(), round: false }) }
+        Self::Path { path: p, fill: None, even_odd: false, stroke: Some(Stroke::of(color, width)) }
     }
 }
 
@@ -139,7 +182,7 @@ impl Scene {
             for n in nodes {
                 match n {
                     Node::Glyphs(r) => out.push(r.text.clone()),
-                    Node::Group(g) if g.tint.is_none() => walk(&g.nodes, out),
+                    Node::Group(g) if !g.is_echo() => walk(&g.nodes, out),
                     _ => {}
                 }
             }

@@ -13,6 +13,7 @@ use pubcraft_core::store;
 
 use crate::app::App;
 use crate::dialogs::Dialog;
+use crate::lang::{tr, trf, trn};
 use crate::versions;
 
 /// What to do once the publication is saved, or left unsaved.
@@ -35,6 +36,8 @@ pub enum ExportAs {
         transparent: bool,
     },
     Html,
+    Xps,
+    PostScript,
     Word,
     Rtf,
     Text,
@@ -49,6 +52,7 @@ pub struct PdfOptionsChoice {
     pub pages: Option<Vec<usize>>,
     pub merge: bool,
     pub archive: bool,
+    pub lock: pdf::Lock,
     pub settings: PrintSettings,
 }
 
@@ -64,6 +68,8 @@ impl ExportAs {
                 ImageKind::Gif => ("GIF picture", vec!["gif"]),
             },
             Self::Html => ("Web page", vec!["html"]),
+            Self::Xps => ("XPS document", vec!["xps"]),
+            Self::PostScript => ("PostScript", vec!["ps"]),
             Self::Word => ("Word document", vec!["docx"]),
             Self::Rtf => ("Rich text", vec!["rtf"]),
             Self::Text => ("Plain text", vec!["txt"]),
@@ -81,6 +87,7 @@ pub enum Purpose {
     Picture,
     ChangePicture(u64),
     FillPicture,
+    BorderPicture,
     BackgroundPicture,
     TextFile,
     Recipients,
@@ -105,6 +112,7 @@ impl Jobs {
 fn beside<T: Send + 'static>(ctx: &egui::Context, on_window: bool, f: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
     let (tx, rx) = channel();
     let ctx = ctx.clone();
+    let f = crate::lang::carry(f);
     let run = move || {
         let _ = tx.send(f());
         ctx.request_repaint();
@@ -119,15 +127,22 @@ fn beside<T: Send + 'static>(ctx: &egui::Context, on_window: bool, f: impl FnOnc
 
 /// Write `bytes` without ever leaving a half-written file behind.
 pub fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    craft_atomic::atomic_write(path, bytes).map_err(|e| format!("{} could not be written: {e}", path.display()))
+    craft_atomic::atomic_write(path, bytes).map_err(|e| trf("{file} could not be written: {error}", &[("file", &path.display()), ("error", &e)]))
 }
 
 /// Make the file or files of an export; returns what to tell the user.
 pub fn export_to(doc: &Publication, how: &ExportAs, path: &Path) -> Result<String, String> {
-    let done = |p: &Path| Ok(format!("Exported to {}", p.display()));
+    let done = |p: &Path| Ok(trf("Exported to {file}", &[("file", &p.display())]));
     match how {
         ExportAs::Pdf(c) => {
-            let mut o = PdfOptions { pages: c.pages.clone(), merge: c.merge, settings: c.settings.clone(), archive: c.archive, ..Default::default() };
+            let mut o = PdfOptions {
+                pages: c.pages.clone(),
+                merge: c.merge,
+                settings: c.settings.clone(),
+                archive: c.archive,
+                lock: c.lock.clone(),
+                ..Default::default()
+            };
             if !c.merge {
                 o.render.record = doc.preview_record();
             }
@@ -139,17 +154,19 @@ pub fn export_to(doc: &Publication, how: &ExportAs, path: &Path) -> Result<Strin
                 let p = path.with_file_name(format!("{stem} {}.{}", i + 1, kind.extension()));
                 write(&p, &export::page_image(doc, i, *dpi, *kind, *transparent)?)?;
             }
-            return Ok(format!("Exported {} pictures beside {}", doc.pages.len(), path.display()));
+            return Ok(trf("Exported {n} pictures beside {file}", &[("n", &doc.pages.len()), ("file", &path.display())]));
         }
         ExportAs::Image { kind, dpi, transparent, .. } => write(path, &export::page_image(doc, doc.active_page, *dpi, *kind, *transparent)?)?,
         ExportAs::Html => write(path, export::html(doc)?.as_bytes())?,
+        ExportAs::Xps => write(path, &export::xps(doc, &doc.settings.print)?)?,
+        ExportAs::PostScript => write(path, &export::postscript(doc, &doc.settings.print))?,
         ExportAs::Word => write(path, &export::docx(doc)?)?,
         ExportAs::Rtf => write(path, &export::rtf(doc))?,
         ExportAs::Text => write(path, export::plain_text(doc).as_bytes())?,
         ExportAs::Pack => write(path, &export::pack_and_go(doc)?)?,
         ExportAs::Mail(o) => {
             write(path, &mail::message(doc, o, None)?)?;
-            return Ok(format!("{} opens in your mail program", path.display()));
+            return Ok(trf("{file} opens in your mail program", &[("file", &path.display())]));
         }
         ExportAs::Template => {
             let mut copy = doc.clone();
@@ -163,13 +180,13 @@ pub fn export_to(doc: &Publication, how: &ExportAs, path: &Path) -> Result<Strin
 fn mail_to_folder(doc: &Publication, o: &MailOptions, dir: &Path) -> Result<String, String> {
     let (made, left) = mail::merge(doc, o)?;
     if let Some((name, _)) = made.iter().find(|(n, _)| dir.join(n).exists()) {
-        return Err(format!("{} already has a file called {name}. Choose an empty folder.", dir.display()));
+        return Err(trf("{folder} already has a file called {name}. Choose an empty folder.", &[("folder", &dir.display()), ("name", &name)]));
     }
     for (name, bytes) in &made {
         write(&dir.join(name), bytes)?;
     }
-    let skipped = if left.is_empty() { String::new() } else { format!(". Left out, without an address: {}", left.len()) };
-    Ok(format!("{} messages are in {}{skipped}", made.len(), dir.display()))
+    let skipped = if left.is_empty() { String::new() } else { trf(". Left out, without an address: {n}", &[("n", &left.len())]) };
+    Ok(trf("{n} messages are in {folder}", &[("n", &made.len()), ("folder", &dir.display())]) + &skipped)
 }
 
 pub fn templates_dir() -> Option<PathBuf> {
@@ -196,17 +213,17 @@ impl App {
         let pictures = pubcraft_core::picture::EXTENSIONS;
         let mut save = false;
         d = match &purpose {
-            Purpose::Open => d.set_title("Open Publication").add_filter("Publications", &["pubx", "pub"]).add_filter("All files", &["*"]),
+            Purpose::Open => d.set_title(tr("Open Publication")).add_filter("Publications", &["pubx", "pub"]).add_filter("All files", &["*"]),
             Purpose::SaveAs(_) => {
                 save = true;
-                d.set_title("Save As").add_filter("Pubcraft publication", &["pubx"]).set_file_name(format!("{stem}.pubx"))
+                d.set_title(tr("Save As")).add_filter("Pubcraft publication", &["pubx"]).set_file_name(format!("{stem}.pubx"))
             }
-            Purpose::Picture | Purpose::ChangePicture(_) | Purpose::FillPicture | Purpose::BackgroundPicture => {
-                d.set_title("Insert Picture").add_filter("Pictures", &pictures)
+            Purpose::Picture | Purpose::ChangePicture(_) | Purpose::FillPicture | Purpose::BorderPicture | Purpose::BackgroundPicture => {
+                d.set_title(tr("Insert Picture")).add_filter("Pictures", &pictures)
             }
-            Purpose::TextFile => d.set_title("Insert Text File").add_filter("Word, rich text and text files", &import::TEXT_EXTENSIONS),
-            Purpose::Recipients => d.set_title("Recipient List").add_filter("Excel and text lists", &import::LIST_EXTENSIONS),
-            Purpose::MailFolder(_) => d.set_title("Folder for the Messages"),
+            Purpose::TextFile => d.set_title(tr("Insert Text File")).add_filter("Word, rich text and text files", &import::TEXT_EXTENSIONS),
+            Purpose::Recipients => d.set_title(tr("Recipient List")).add_filter("Excel and text lists", &import::LIST_EXTENSIONS),
+            Purpose::MailFolder(_) => d.set_title(tr("Folder for the Messages")),
             Purpose::Export(how) => {
                 save = true;
                 let (name, ext) = how.filter();
@@ -216,7 +233,7 @@ impl App {
                 } else {
                     d
                 };
-                d.set_title("Export").add_filter(name, &ext).set_file_name(format!("{stem}.{}", ext[0]))
+                d.set_title(tr("Export")).add_filter(name, &ext).set_file_name(format!("{stem}.{}", ext[0]))
             }
         };
         let many = purpose == Purpose::Picture;
@@ -287,7 +304,7 @@ impl App {
                 self.say("Writing the messages...");
                 self.jobs.work.push(beside(&self.ctx, false, move || mail_to_folder(&doc, &o, &dir)));
             }
-            Purpose::Picture | Purpose::ChangePicture(_) | Purpose::FillPicture | Purpose::BackgroundPicture => {
+            Purpose::Picture | Purpose::ChangePicture(_) | Purpose::FillPicture | Purpose::BorderPicture | Purpose::BackgroundPicture => {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 match import::read_capped(path) {
                     Ok(bytes) => self.use_picture(purpose, ImageBytes::new(bytes), &name),
@@ -322,8 +339,13 @@ impl App {
                     }
                 });
             }
-            Purpose::FillPicture => self.fill_with(Some(FillStyle::Picture { image: bytes, tile: false })),
-            Purpose::BackgroundPicture => self.set_background(PageBackground::default(), Some(FillStyle::Picture { image: bytes, tile: false })),
+            Purpose::BorderPicture => self.s.update("Border Art", |o| {
+                let size = o.props.border_art.as_ref().map_or(24.0, |b| b.size);
+                let pictures = Some(BorderPictures::one(name.to_owned(), bytes.clone()));
+                o.props.border_art = Some(BorderArt { size, pictures, ..BorderArt::default() });
+            }),
+            Purpose::FillPicture => self.fill_with(Some(FillStyle::picture(bytes, false))),
+            Purpose::BackgroundPicture => self.set_background(PageBackground::default(), Some(FillStyle::cover(bytes))),
             _ => {
                 // A picture put in while an empty frame is selected goes into the frame.
                 let frame = self.s.selected().filter(|o| matches!(&o.kind, PubObjectKind::Picture(p) if p.image_png.is_none())).map(|o| o.id);
@@ -362,17 +384,15 @@ impl App {
         if !self.s.doc.overflowing().is_empty() {
             self.dialogs.push(Dialog::Autoflow);
         }
-        for bytes in &story.pictures {
-            if let Ok(o) = self.s.doc.new_picture(bytes.clone(), "Picture from the text") {
-                self.add("Picture", vec![o]);
-            }
-        }
     }
 
     pub fn pictures_missing(&mut self, names: &[String]) {
         if let Some(first) = names.first() {
-            let more = if names.len() > 1 { format!(" and {} more", names.len() - 1) } else { String::new() };
-            self.fail("Picture Field", format!("{first}{more} could not be found beside the recipient list or the publication."));
+            let more = if names.len() > 1 { trf(" and {n} more", &[("n", &(names.len() - 1))]) } else { String::new() };
+            self.fail(
+                "Picture Field",
+                trf("{files} could not be found beside the recipient list or the publication.", &[("files", &format!("{first}{more}"))]),
+            );
         }
     }
 
@@ -389,7 +409,7 @@ impl App {
         });
         match loaded {
             Ok((n, missing)) => {
-                self.say(format!("{n} recipients"));
+                self.say(trn(n, "{n} recipient", "{n} recipients"));
                 self.pictures_missing(&missing);
                 self.dialogs.push(Dialog::recipients());
             }
@@ -459,7 +479,7 @@ impl App {
         match store::save(&mut self.s.doc, path) {
             Ok(()) => {
                 self.remember(path);
-                self.say(format!("Saved to {}", path.display()));
+                self.say(trf("Saved to {file}", &[("file", &path.display())]));
                 self.forget_recovery();
                 true
             }
@@ -520,7 +540,7 @@ impl App {
             let purpose = match ext.as_str() {
                 "pubx" | "pub" => Purpose::Open,
                 e if import::TEXT_EXTENSIONS.contains(&e) => Purpose::TextFile,
-                "csv" | "tsv" | "xlsx" | "xlsm" => Purpose::Recipients,
+                "csv" | "tsv" | "xlsx" | "xlsm" | "xls" => Purpose::Recipients,
                 _ => Purpose::Picture,
             };
             self.file_chosen(&purpose, &path);
@@ -583,8 +603,17 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let doc = Publication::from_template(TemplateKind::BusinessCard);
         let image = |kind| ExportAs::Image { kind, dpi: 72.0, all: false, transparent: false };
-        let mut all =
-            vec![ExportAs::Pdf(Box::default()), ExportAs::Html, ExportAs::Word, ExportAs::Rtf, ExportAs::Text, ExportAs::Pack, ExportAs::Template];
+        let mut all = vec![
+            ExportAs::Pdf(Box::default()),
+            ExportAs::Html,
+            ExportAs::Xps,
+            ExportAs::PostScript,
+            ExportAs::Word,
+            ExportAs::Rtf,
+            ExportAs::Text,
+            ExportAs::Pack,
+            ExportAs::Template,
+        ];
         all.extend(ImageKind::ALL.map(image));
         for how in all {
             let p = dir.join(format!("out.{}", how.filter().1[0]));

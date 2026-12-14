@@ -7,13 +7,13 @@ use image::RgbaImage;
 use kurbo::{Affine, BezPath, PathEl, Rect, Shape as _};
 use tiny_skia as ts;
 
-use crate::props::{GradientStop, PatternKind, Rgba};
+use crate::props::{GradientStop, LineCap, LineJoin, PatternKind, Rgba};
 use crate::scene::{Group, Node, Paint, Scene, Stroke, run_outline};
+use crate::{distance, patterns};
 
 /// Largest side of a rendered picture.
 pub const MAX_SIDE: u32 = 16_384;
-/// Size of one pattern tile in points, and how finely it is drawn.
-const TILE_PT: f32 = 8.0;
+/// How finely one pattern tile is drawn.
 const TILE_PX: u32 = 64;
 
 #[derive(Clone, Copy, Debug)]
@@ -154,7 +154,9 @@ fn group(g: &Group, map: &mut ts::Pixmap, m: Affine, mask: Option<&ts::Mask>) {
     // Draw apart from the page, then lay the result over it.
     let scale = inner.determinant().abs().sqrt() as f32;
     let sigma = g.blur.max(0.0) * scale / 2.0;
-    let pad = f64::from(sigma * 3.0 + 2.0);
+    let soft = g.soft.max(0.0) * scale;
+    let grow = if g.tint.is_some() { g.grow.max(0.0) * scale } else { 0.0 };
+    let pad = f64::from(sigma.max(soft * SOFT_BLUR) * 3.0 + grow + 2.0);
     let Some(b) = bounds(&g.nodes, inner) else { return };
     let b = b.inflate(pad, pad).intersect(Rect::new(-pad, -pad, f64::from(map.width()) + pad, f64::from(map.height()) + pad));
     if b.width() < 1.0 || b.height() < 1.0 {
@@ -165,29 +167,105 @@ fn group(g: &Group, map: &mut ts::Pixmap, m: Affine, mask: Option<&ts::Mask>) {
     let Some(mut layer) = ts::Pixmap::new(w.min(MAX_SIDE * 2), h.min(MAX_SIDE * 2)) else { return };
     draw(&g.nodes, &mut layer, Affine::translate((-x0, -y0)) * inner, None);
     if let Some(t) = g.tint {
-        tint(&mut layer, t, sigma);
+        tint(&mut layer, t, grow, sigma);
+    } else if sigma > 0.3 {
+        blur(&mut layer, sigma);
+    }
+    if soft > 0.1 {
+        soften(&mut layer, soft);
+    }
+    if let Some((from, to)) = g.fade {
+        fade(&mut layer, Affine::translate((-x0, -y0)) * inner, from, to);
     }
     let paint = ts::PixmapPaint { opacity: g.opacity.clamp(0.0, 1.0), ..Default::default() };
     map.draw_pixmap(x0 as i32, y0 as i32, layer.as_ref(), &paint, ts::Transform::identity(), mask);
 }
 
 /// Keep only the layer's coverage, softened, in one colour.
-fn tint(layer: &mut ts::Pixmap, c: Rgba, sigma: f32) {
+fn tint(layer: &mut ts::Pixmap, c: Rgba, grow: f32, sigma: f32) {
     let (w, h) = (layer.width() as usize, layer.height() as usize);
     let mut a: Vec<u8> = layer.pixels().iter().map(|p| p.alpha()).collect();
-    if sigma > 0.3 {
-        // Three box blurs come close to a Gaussian.
-        let r = ((sigma * 1.88 / 2.0).round() as usize).clamp(1, 400);
-        let mut tmp = vec![0u8; a.len()];
-        for _ in 0..3 {
-            box_blur(&a, &mut tmp, w, h, r);
-            // The pass transposes, so a second one blurs the other way and turns it back.
-            box_blur(&tmp, &mut a, h, w, r);
+    if grow > 0.2 {
+        let far = distance::field(&a, w, h, false);
+        for (a, far) in a.iter_mut().zip(far) {
+            *a = (*a).max(((grow + 0.5 - far).clamp(0.0, 1.0) * 255.0) as u8);
         }
+    }
+    if sigma > 0.3 {
+        spread(&mut a, w, h, sigma);
     }
     for (p, a) in layer.pixels_mut().iter_mut().zip(a) {
         let a = (u32::from(a) * u32::from(c[3]) + 127) / 255;
         *p = ts::ColorU8::from_rgba(c[0], c[1], c[2], a as u8).premultiply();
+    }
+}
+
+/// Blur one value of every pixel.
+fn spread(a: &mut [u8], w: usize, h: usize, sigma: f32) {
+    // Three box blurs come close to a Gaussian.
+    let r = ((sigma * 1.88 / 2.0).round() as usize).clamp(1, 400);
+    let mut tmp = vec![0u8; a.len()];
+    for _ in 0..3 {
+        box_blur(a, &mut tmp, w, h, r);
+        // The pass transposes, so a second one blurs the other way and turns it back.
+        box_blur(&tmp, a, h, w, r);
+    }
+}
+
+/// Blur the layer, its colours too.
+fn blur(layer: &mut ts::Pixmap, sigma: f32) {
+    let (w, h) = (layer.width() as usize, layer.height() as usize);
+    for i in 0..4 {
+        let mut one: Vec<u8> = layer.data().iter().skip(i).step_by(4).copied().collect();
+        spread(&mut one, w, h, sigma);
+        for (d, v) in layer.data_mut().iter_mut().skip(i).step_by(4).zip(one) {
+            *d = v;
+        }
+    }
+    // Rounding may leave a colour stronger than its opacity allows.
+    for p in layer.data_mut().as_chunks_mut::<4>().0 {
+        let a = p[3];
+        p[..3].iter_mut().for_each(|v| *v = (*v).min(a));
+    }
+}
+
+/// Multiply a pixel by a share of 255.
+fn thin(p: &mut [u8; 4], by: u32) {
+    for v in p {
+        *v = ((u32::from(*v) * by + 127) / 255) as u8;
+    }
+}
+
+/// Of how far soft edges reach: where they are half there, and how much that is blurred.
+const SOFT_HALF: f32 = 0.75;
+const SOFT_BLUR: f32 = 0.3;
+
+/// Let the layer's edges fade out inwards, over `reach` pixels.
+fn soften(layer: &mut ts::Pixmap, reach: f32) {
+    let (w, h) = (layer.width() as usize, layer.height() as usize);
+    let cover: Vec<u8> = layer.pixels().iter().map(|p| p.alpha()).collect();
+    let far = distance::field(&cover, w, h, true);
+    let mut a: Vec<u8> = far.iter().map(|d| ((d - reach * SOFT_HALF).clamp(0.0, 1.0) * 255.0) as u8).collect();
+    if reach * SOFT_BLUR > 0.3 {
+        spread(&mut a, w, h, reach * SOFT_BLUR);
+    }
+    for (p, a) in layer.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(a) {
+        thin(p, u32::from(a));
+    }
+}
+
+/// Let the layer fade from `from`, which `m` places, to nothing at `to`.
+fn fade(layer: &mut ts::Pixmap, m: Affine, from: [f32; 2], to: [f32; 2]) {
+    let at = |p: [f32; 2]| m * kurbo::Point::new(f64::from(p[0]), f64::from(p[1]));
+    let (a, b) = (at(from), at(to));
+    let d = b - a;
+    let len = d.hypot2().max(1e-9);
+    let w = layer.width() as usize;
+    for (i, p) in layer.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        if p[3] > 0 {
+            let q = kurbo::Point::new((i % w) as f64 + 0.5, (i / w) as f64 + 0.5) - a;
+            thin(p, ((1.0 - q.dot(d) / len).clamp(0.0, 1.0) * 255.0) as u32);
+        }
     }
 }
 
@@ -238,7 +316,7 @@ fn fill_path(map: &mut ts::Pixmap, p: &ts::Path, paint: &Paint, rule: ts::FillRu
         Paint::Pattern { kind, fore, back } => {
             let Some(t) = pattern_tile(*kind, *fore, *back) else { return };
             tile = t;
-            let k = TILE_PT / TILE_PX as f32;
+            let k = patterns::tile(*kind) / TILE_PX as f32;
             pt.shader = ts::Pattern::new(tile.as_ref(), ts::SpreadMode::Repeat, ts::FilterQuality::Bilinear, 1.0, ts::Transform::from_scale(k, k));
         }
     }
@@ -255,58 +333,21 @@ fn stroke_path(map: &mut ts::Pixmap, p: &ts::Path, s: &Stroke, m: Affine, mask: 
     let dash = if s.dash.len() >= 2 && s.dash.len().is_multiple_of(2) { ts::StrokeDash::new(s.dash.clone(), 0.0) } else { None };
     let st = ts::Stroke {
         width: s.width,
-        line_cap: if s.round { ts::LineCap::Round } else { ts::LineCap::Butt },
-        line_join: if s.round { ts::LineJoin::Round } else { ts::LineJoin::Miter },
+        line_cap: match s.cap {
+            LineCap::Flat => ts::LineCap::Butt,
+            LineCap::Round => ts::LineCap::Round,
+            LineCap::Square => ts::LineCap::Square,
+        },
+        line_join: match s.join {
+            LineJoin::Miter => ts::LineJoin::Miter,
+            LineJoin::Round => ts::LineJoin::Round,
+            LineJoin::Bevel => ts::LineJoin::Bevel,
+        },
         miter_limit: 8.0,
         dash,
     };
     map.stroke_path(p, &pt, &st, matrix(m), mask);
 }
-
-/// The lines or dots of a pattern, within one `TILE_PT` square. The PDF writer draws the same.
-pub fn pattern_paths(kind: PatternKind) -> BezPath {
-    let t = f64::from(TILE_PT);
-    let mut p = BezPath::new();
-    let bar = |p: &mut BezPath, r: Rect| p.extend(r.path_elements(0.1));
-    let slant = |p: &mut BezPath, up: bool| {
-        // One band through the tile, and the corners of its neighbours.
-        for k in [-1.0, 0.0, 1.0] {
-            let (d, w) = (k * t, 1.4);
-            let pts = [(d - 1.0, -1.0), (d - 1.0 + w, -1.0), (d + t + 1.0 + w, t + 1.0), (d + t + 1.0, t + 1.0)];
-            for (i, (x, y)) in pts.into_iter().enumerate() {
-                let y = if up { t - y } else { y };
-                if i == 0 { p.move_to((x, y)) } else { p.line_to((x, y)) }
-            }
-            p.close_path();
-        }
-    };
-    match kind {
-        PatternKind::Horizontal => bar(&mut p, Rect::new(0.0, 0.0, t, 1.0)),
-        PatternKind::Vertical => bar(&mut p, Rect::new(0.0, 0.0, 1.0, t)),
-        PatternKind::Grid => {
-            bar(&mut p, Rect::new(0.0, 0.0, t, 0.8));
-            bar(&mut p, Rect::new(0.0, 0.0, 0.8, t));
-        }
-        PatternKind::DiagonalUp => slant(&mut p, true),
-        PatternKind::DiagonalDown => slant(&mut p, false),
-        PatternKind::Trellis => {
-            slant(&mut p, true);
-            slant(&mut p, false);
-        }
-        PatternKind::Dots => {
-            for (x, y) in [(t * 0.25, t * 0.25), (t * 0.75, t * 0.75)] {
-                p.extend(kurbo::Circle::new((x, y), 1.1).path_elements(0.02));
-            }
-        }
-        PatternKind::Checker => {
-            bar(&mut p, Rect::new(0.0, 0.0, t / 2.0, t / 2.0));
-            bar(&mut p, Rect::new(t / 2.0, t / 2.0, t, t));
-        }
-    }
-    p
-}
-
-pub const PATTERN_TILE: f32 = TILE_PT;
 
 fn pattern_tile(kind: PatternKind, fore: Rgba, back: Rgba) -> Option<ts::Pixmap> {
     let mut map = ts::Pixmap::new(TILE_PX, TILE_PX)?;
@@ -315,8 +356,8 @@ fn pattern_tile(kind: PatternKind, fore: Rgba, back: Rgba) -> Option<ts::Pixmap>
     }
     let mut pt = ts::Paint { anti_alias: true, ..Default::default() };
     pt.set_color(color(fore));
-    let k = TILE_PX as f32 / TILE_PT;
-    map.fill_path(&to_path(&pattern_paths(kind))?, &pt, ts::FillRule::Winding, ts::Transform::from_scale(k, k), None);
+    let k = TILE_PX as f32 / patterns::tile(kind);
+    map.fill_path(&to_path(&patterns::paths(kind))?, &pt, ts::FillRule::Winding, ts::Transform::from_scale(k, k), None);
     Some(map)
 }
 
@@ -403,7 +444,7 @@ pub fn bounds(nodes: &[Node], m: Affine) -> Option<Rect> {
             Node::Image { rect, .. } => add(m.transform_rect_bbox(*rect)),
             Node::Group(g) => {
                 if let Some(b) = bounds(&g.nodes, m * g.transform) {
-                    let pad = f64::from(g.blur) * 2.0 * m.determinant().abs().sqrt();
+                    let pad = (f64::from(g.blur) * 2.0 + f64::from(g.grow)) * m.determinant().abs().sqrt();
                     add(b.inflate(pad, pad));
                 }
             }

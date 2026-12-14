@@ -12,12 +12,14 @@ mod dialogs;
 mod files;
 mod icons;
 mod keytips;
+mod lang;
 mod panes;
 mod pictures;
 mod proof;
 mod ribbon;
 #[cfg(test)]
 mod smoke;
+mod speak;
 mod theme;
 mod versions;
 mod widgets;

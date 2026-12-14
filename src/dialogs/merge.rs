@@ -11,6 +11,7 @@ use super::{Act, Dialog, RULES, answer, done, field, form, row};
 use crate::app::App;
 use crate::backstage::BackstageTab;
 use crate::files::{After, ExportAs, Purpose};
+use crate::lang::{tr, trf, trn};
 use crate::widgets as w;
 
 impl Dialog {
@@ -35,56 +36,56 @@ impl App {
                 let columns = self.s.doc.mail_merge.columns.clone();
                 *column = (*column).min(columns.len().saturating_sub(1));
                 ui.horizontal(|ui| {
-                    if ui.button("Add Recipient").clicked() {
+                    if ui.button(tr("Add Recipient")).clicked() {
                         self.s.change("Add Recipient", |m| {
                             let n = m.doc.mail_merge.columns.len();
                             m.doc.mail_merge.rows.push(MergeRow::new(vec![String::new(); n]));
                         });
                     }
-                    if ui.button("Use a File...").clicked() {
+                    if ui.button(tr("Use a File...")).clicked() {
                         self.ask_file(Purpose::Recipients);
                     }
-                    if ui.button("Find Duplicates").on_hover_text("Untick recipients that appear more than once").clicked() {
+                    if ui.button(tr("Find Duplicates")).on_hover_text(tr("Untick recipients that appear more than once")).clicked() {
                         let n = self.s.change("Find Duplicates", |m| m.doc.mail_merge.exclude_duplicates());
-                        self.say(format!("{n} duplicates were unticked."));
+                        self.say(trn(n, "{n} duplicate was unticked.", "{n} duplicates were unticked."));
                     }
-                    if ui.button("Tick All").clicked() {
+                    if ui.button(tr("Tick All")).clicked() {
                         self.s.change("Tick All", |m| m.doc.mail_merge.rows.iter_mut().for_each(|r| r.include = true));
                     }
                     let m = &self.s.doc.mail_merge;
-                    ui.label(format!("{} of {} ticked", m.included().len(), m.rows.len()));
+                    ui.label(trf("{n} of {all} ticked", &[("n", &m.included().len()), ("all", &m.rows.len())]));
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Column");
+                    ui.label(tr("Column"));
                     egui::ComboBox::from_id_salt("merge column").selected_text(columns.get(*column).map_or("", String::as_str)).show_ui(ui, |ui| {
                         for (i, c) in columns.iter().enumerate() {
                             ui.selectable_value(column, i, c);
                         }
                     });
                     for (label, down) in [("Sort A to Z", false), ("Sort Z to A", true)] {
-                        if ui.button(label).clicked() {
+                        if ui.button(tr(label)).clicked() {
                             self.s.change("Sort Recipients", |m| m.doc.mail_merge.sort_by(*column, down));
                         }
                     }
                     ui.separator();
-                    egui::ComboBox::from_id_salt("merge rule").selected_text(RULES[*rule].0).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("merge rule").selected_text(tr(RULES[*rule].0)).show_ui(ui, |ui| {
                         for (i, r) in RULES.iter().enumerate() {
-                            ui.selectable_value(rule, i, r.0);
+                            ui.selectable_value(rule, i, tr(r.0));
                         }
                     });
                     ui.add(egui::TextEdit::singleline(value).desired_width(110.0));
-                    if ui.button("Filter").on_hover_text("Tick only the recipients this is true for").clicked() {
+                    if ui.button(tr("Filter")).on_hover_text(tr("Tick only the recipients this is true for")).clicked() {
                         let r = RULES[*rule].1(value.clone());
                         self.s.change("Filter Recipients", |m| m.doc.mail_merge.filter(*column, &r));
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(name).hint_text("New column").desired_width(130.0));
-                    if ui.add_enabled(!name.trim().is_empty(), egui::Button::new("Add Column")).clicked() {
+                    ui.add(egui::TextEdit::singleline(name).hint_text(tr("New column")).desired_width(130.0));
+                    if ui.add_enabled(!name.trim().is_empty(), egui::Button::new(tr("Add Column"))).clicked() {
                         self.s.change("Add Column", |m| m.doc.mail_merge.add_column(name.trim()));
                         name.clear();
                     }
-                    if ui.add_enabled(columns.len() > 1, egui::Button::new("Delete Column")).clicked() {
+                    if ui.add_enabled(columns.len() > 1, egui::Button::new(tr("Delete Column"))).clicked() {
                         self.s.change("Delete Column", |m| m.doc.mail_merge.remove_column(*column));
                     }
                 });
@@ -92,12 +93,12 @@ impl App {
                 if done(ui, "Done") { Act::Close } else { Act::Keep }
             }
             Dialog::FinishMerge => {
-                ui.label(format!("{} recipients are ticked.", self.s.doc.mail_merge.included().len()));
+                ui.label(trn(self.s.doc.mail_merge.included().len(), "{n} recipient is ticked.", "{n} recipients are ticked."));
                 let mut act = Act::Keep;
                 for (label, to) in
                     [("Print", Some(BackstageTab::Print)), ("Save as PDF", Some(BackstageTab::Export)), ("Make a New Publication", None)]
                 {
-                    if ui.button(label).clicked() {
+                    if ui.button(tr(label)).clicked() {
                         match to {
                             Some(t) => {
                                 self.back.merge = true;
@@ -111,11 +112,11 @@ impl App {
                         act = Act::Close;
                     }
                 }
-                if ui.button("E-mail Messages").clicked() {
+                if ui.button(tr("E-mail Messages")).clicked() {
                     self.dialogs.push(Dialog::mail(&self.s.doc, true));
                     act = Act::Close;
                 }
-                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) { Act::Close } else { act }
+                if ui.button(tr("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) { Act::Close } else { act }
             }
             Dialog::Mail { options: o, merge } => {
                 form(ui, "mail", |ui| {
@@ -135,18 +136,21 @@ impl App {
                     }
                     row(ui, "Subject", |ui| ui.add(egui::TextEdit::singleline(&mut o.subject).desired_width(320.0)));
                     row(ui, "Publication", |ui| {
-                        ui.checkbox(&mut o.pages, "In the message");
-                        ui.checkbox(&mut o.pdf, "As a PDF attached to it");
+                        ui.checkbox(&mut o.pages, tr("In the message"));
+                        ui.checkbox(&mut o.pdf, tr("As a PDF attached to it"));
                     });
                 });
                 ui.add_space(6.0);
-                ui.add(egui::TextEdit::multiline(&mut o.text).hint_text("Words before the publication").desired_width(420.0).desired_rows(4));
+                ui.add(egui::TextEdit::multiline(&mut o.text).hint_text(tr("Words before the publication")).desired_width(420.0).desired_rows(4));
                 ui.add_space(4.0);
                 if *merge {
-                    ui.small("Fields such as <<First Name>> can be used in the subject and the text.");
-                    ui.small(format!("One message file is made for each of the {} ticked recipients.", self.s.doc.mail_merge.included().len()));
+                    ui.small(tr("Fields such as <<First Name>> can be used in the subject and the text."));
+                    ui.small(trf(
+                        "One message file is made for each of the {n} ticked recipients.",
+                        &[("n", &self.s.doc.mail_merge.included().len())],
+                    ));
                 }
-                ui.small("Pubcraft sends nothing itself: your mail program opens the file, and you send it there.");
+                ui.small(tr("Pubcraft sends nothing itself: your mail program opens the file, and you send it there."));
                 let ready = !o.subject.trim().is_empty() && (!*merge || !o.to.is_empty());
                 let a = answer(ui, if *merge { "Choose a Folder..." } else { "Save Message..." }, ready);
                 if a == Some(true) {
@@ -201,7 +205,7 @@ impl App {
                             });
                         }
                         line.col(|ui| {
-                            if ui.small_button("\u{d7}").on_hover_text("Delete this recipient").clicked() {
+                            if ui.small_button("\u{d7}").on_hover_text(tr("Delete this recipient")).clicked() {
                                 gone = Some(i);
                             }
                         });

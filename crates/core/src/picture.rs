@@ -116,6 +116,16 @@ fn shows_as_is(bytes: &ImageBytes) -> bool {
         .is_some_and(|o| o != image::metadata::Orientation::NoTransforms)
 }
 
+/// The picture as `edit` shows it, as a file of its own.
+pub fn baked(bytes: &ImageBytes, edit: &PictureEdit) -> Option<ImageBytes> {
+    if !is_adjusted(edit) {
+        return Some(bytes.clone());
+    }
+    let mut out = std::io::Cursor::new(Vec::new());
+    load(bytes, edit)?.pixels.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    Some(ImageBytes::new(out.into_inner()))
+}
+
 pub fn is_adjusted(e: &PictureEdit) -> bool {
     e.crop != [0.0; 4] || e.brightness != 0.0 || e.contrast != 0.0 || e.recolor != Recolor::None || e.transparent.is_some()
 }

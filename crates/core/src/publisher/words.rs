@@ -17,7 +17,7 @@ fn points(v: f32) -> f32 {
 }
 
 fn tracking(l: &CharLook) -> f32 {
-    points(l.tracking * l.size * TRACKED)
+    points(l.tracking * l.size * TRACKED + l.kerning)
 }
 
 /// What sets `look` apart from `base`.
@@ -39,7 +39,17 @@ pub fn difference(look: &CharLook, base: &CharLook) -> CharPatch {
         tracking: new(&tracking(look), &tracking(base)),
         scale: new(&look.scale, &base.scale),
         effect: new(&look.effect, &base.effect),
+        look: (look.look != base.look).then(|| look.look.clone().unwrap_or_default()),
         link: None,
+        underline_style: new(&look.underline_style, &base.underline_style),
+        ligatures: new(&look.ligatures, &base.ligatures),
+        figures: new(&look.figures, &base.figures),
+        style_set: new(&look.style_set, &base.style_set),
+        swash: new(&look.swash, &base.swash),
+        alternates: new(&look.alternates, &base.alternates),
+        kerning: None,
+        lang: new(&look.lang, &base.lang),
+        object: None,
     }
 }
 
@@ -62,13 +72,30 @@ pub fn usual(paras: &[Para]) -> Option<Rc<CharLook>> {
 /// `size`, `bold` and the like for a box whose words mostly look like `l`, beside what a text box
 /// has fields for.
 pub fn base(l: &CharLook) -> CharPatch {
-    let plain = CharLook { baseline: Baseline::Normal, caps: Caps::None, tracking: 0.0, scale: 1.0, effect: TextEffect::None, ..l.clone() };
+    let plain = CharLook {
+        baseline: Baseline::Normal,
+        caps: Caps::None,
+        tracking: 0.0,
+        kerning: 0.0,
+        scale: 1.0,
+        effect: TextEffect::None,
+        look: None,
+        underline_style: UnderlineStyle::Single,
+        ligatures: Ligatures::Standard,
+        figures: Figures::Default,
+        style_set: 0,
+        swash: false,
+        alternates: false,
+        lang: String::new(),
+        ..l.clone()
+    };
     difference(l, &plain)
 }
 
 /// The words of `paras`, a line to each.
 pub fn plain(paras: &[Para]) -> String {
-    let lines: Vec<String> = paras.iter().map(|p| p.pieces.iter().map(|x| x.text.as_str()).collect()).collect();
+    let lines: Vec<String> =
+        paras.iter().map(|p| p.pieces.iter().filter(|x| x.number.is_none() || x.object.is_some()).map(|x| x.text.as_str()).collect()).collect();
     lines.join("\n")
 }
 
@@ -87,8 +114,15 @@ fn paragraph(p: &Para, after: Option<&ParaLook>) -> ParaPatch {
         Leading::Points(v) => (v - natural * biggest.size).max(0.0),
     };
     let listed = l.list != ListKind::None;
-    // A list moves its words in by itself, as `layout` does it.
-    let own = if listed { (p.pieces.first().map_or(p.mark.size, |x| x.look.size) * 1.5).max(12.0) } else { 0.0 };
+    let size = p.pieces.first().map_or(p.mark.size, |x| x.look.size);
+    // A list moves its words in by itself, by as much as its first line hangs out.
+    let hang = points(-l.first_line).max(0.0);
+    let own = match listed {
+        true if hang >= 1.0 => hang,
+        true => (size * 1.5).max(12.0),
+        false => 0.0,
+    };
+    let yes = |b: bool| b.then_some(true);
     // Numbers start again after a bullet, and where the file says with which.
     let restarts = matches!(after, Some(ParaLook { list: ListKind::Bullet(_), .. }));
     let begins = after.is_none_or(|a| a.list != l.list);
@@ -105,7 +139,14 @@ fn paragraph(p: &Para, after: Option<&ParaLook>) -> ParaPatch {
         level: None,
         number_from: number_from.filter(|_| matches!(l.list, ListKind::Number(_)) && begins),
         tabs: Some(l.tabs.clone()),
-        on_baselines: None,
+        number_end: l.number_end.filter(|e| *e != NumberEnd::Period && matches!(l.list, ListKind::Number(_))),
+        list_indent: (listed && hang >= 1.0).then_some(hang),
+        bullet_scale: l.bullet_size.map(|b| points(b / size.max(0.5))).filter(|s| (*s - 1.0).abs() > 0.02 && matches!(l.list, ListKind::Bullet(_))),
+        on_baselines: yes(l.on_baselines),
+        keep_next: yes(l.keep_next),
+        keep_lines: yes(l.keep_lines),
+        widows: yes(l.widows),
+        next_box: yes(l.next_box),
     }
 }
 
@@ -114,7 +155,19 @@ fn beyond(p: ParaPatch, base: &ParaPatch) -> ParaPatch {
     fn cut<T: PartialEq>(a: Option<T>, b: &Option<T>) -> Option<T> {
         if a == *b { None } else { a }
     }
+    /// What only `base` sets is put back to `usual`.
+    fn back<T: PartialEq>(a: Option<T>, b: &Option<T>, usual: T) -> Option<T> {
+        if a == *b { None } else { Some(a.unwrap_or(usual)) }
+    }
     ParaPatch {
+        number_end: back(p.number_end, &base.number_end, NumberEnd::Period),
+        list_indent: back(p.list_indent, &base.list_indent, 0.0),
+        bullet_scale: back(p.bullet_scale, &base.bullet_scale, 1.0),
+        on_baselines: back(p.on_baselines, &base.on_baselines, false),
+        keep_next: back(p.keep_next, &base.keep_next, false),
+        keep_lines: back(p.keep_lines, &base.keep_lines, false),
+        widows: back(p.widows, &base.widows, false),
+        next_box: back(p.next_box, &base.next_box, false),
         align: cut(p.align, &base.align),
         line_spacing: cut(p.line_spacing, &base.line_spacing),
         space_before: cut(p.space_before, &base.space_before),
@@ -128,9 +181,31 @@ fn beyond(p: ParaPatch, base: &ParaPatch) -> ParaPatch {
     }
 }
 
-/// What a cell's paragraphs have in common: the look of the first.
-pub fn cell_paragraph(paras: &[Para]) -> ParaPatch {
-    paras.first().map(|p| beyond(paragraph(p, None), &ParaPatch { align: Some(p.look.align), ..nothing() })).unwrap_or_default()
+/// How the words of a cell look.
+pub struct CellWords {
+    pub text: CharPatch,
+    pub para: ParaPatch,
+    pub spans: Vec<TextSpan>,
+    pub paras: Vec<ParaPatch>,
+}
+
+/// The look of a cell in a table whose words mostly look like `table`.
+pub fn cell(own: &[Para], table: Option<&CharLook>) -> CellWords {
+    let most = usual(own);
+    let aligned = own.first().map(|p| p.look.align);
+    let plain = ParaPatch { align: aligned, ..nothing() };
+    let patches: Vec<ParaPatch> = own.iter().enumerate().map(|(i, p)| paragraph(p, i.checked_sub(1).map(|i| &own[i].look))).collect();
+    let para = patches.first().map(|p| beyond(p.clone(), &plain)).unwrap_or_default();
+    let mut paras: Vec<ParaPatch> = patches.iter().map(|p| beyond(p.clone(), &patches[0])).collect();
+    while paras.last().is_some_and(ParaPatch::is_empty) {
+        paras.pop();
+    }
+    CellWords {
+        text: most.as_deref().zip(table).map(|(l, t)| difference(l, t)).unwrap_or_default(),
+        para,
+        spans: most.map(|m| set(own, &m).1).unwrap_or_default(),
+        paras,
+    }
 }
 
 /// A paragraph with nothing set.
@@ -179,8 +254,13 @@ pub fn pour(paras: &[Para], tb: &mut TextBoxData) {
     while tb.rich.paras.last().is_some_and(ParaPatch::is_empty) {
         tb.rich.paras.pop();
     }
-    tb.rich.drop_cap = paras.first().and_then(|p| p.look.drop_cap);
+    tb.rich.drop_cap = paras.first().and_then(|p| p.look.drop_cap.clone());
 
+    (tb.text, tb.rich.spans) = set(paras, &most);
+}
+
+/// The words of `paras`, and where they look other than `most`.
+fn set(paras: &[Para], most: &CharLook) -> (String, Vec<TextSpan>) {
     let mut text = String::new();
     let mut spans: Vec<TextSpan> = Vec::new();
     for (i, p) in paras.iter().enumerate() {
@@ -190,7 +270,11 @@ pub fn pour(paras: &[Para], tb: &mut TextBoxData) {
         for x in &p.pieces {
             let start = text.len();
             text.push_str(&x.text);
-            let fmt = CharPatch { link: x.link.clone(), ..difference(&x.look, &most) };
+            if x.number.is_some() && x.object.is_none() {
+                // What stood here is not known.
+                continue;
+            }
+            let fmt = CharPatch { link: x.link.clone(), object: x.object.clone(), ..difference(&x.look, most) };
             if fmt.is_empty() || start == text.len() {
                 continue;
             }
@@ -200,5 +284,5 @@ pub fn pour(paras: &[Para], tb: &mut TextBoxData) {
             }
         }
     }
-    (tb.text, tb.rich.spans) = (text, spans);
+    (text, spans)
 }

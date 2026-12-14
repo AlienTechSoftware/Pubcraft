@@ -4,6 +4,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
+
+use craft_math::symbol_fonts::symbol_char;
 
 use super::Colors;
 use super::tagged::{Fields, index, sized, u16_at, u32_at, utf16};
@@ -33,6 +36,17 @@ pub struct CharLook {
     pub tracking: f32,
     pub scale: f32,
     pub effect: TextEffect,
+    pub look: Option<Arc<TextLook>>,
+    pub underline_style: UnderlineStyle,
+    pub ligatures: Ligatures,
+    pub figures: Figures,
+    pub style_set: u8,
+    pub swash: bool,
+    pub alternates: bool,
+    /// As `de` or `pt-BR`; empty for English, or where the file does not say.
+    pub lang: String,
+    /// Points added after each character, beside `tracking`.
+    pub kerning: f32,
 }
 
 /// Space between the lines of a paragraph.
@@ -56,6 +70,14 @@ pub struct ParaLook {
     pub number_from: Option<u32>,
     pub tabs: Vec<TabStop>,
     pub drop_cap: Option<DropCap>,
+    pub number_end: Option<NumberEnd>,
+    /// Points a bullet is high, where it is not as the text.
+    pub bullet_size: Option<f32>,
+    pub on_baselines: bool,
+    pub keep_next: bool,
+    pub keep_lines: bool,
+    pub widows: bool,
+    pub next_box: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -63,6 +85,9 @@ pub struct Piece {
     pub text: String,
     pub look: Rc<CharLook>,
     pub link: Option<String>,
+    /// The number of the object that stands here, and the object once it is found.
+    pub number: Option<u32>,
+    pub object: Option<Inline>,
 }
 
 #[derive(Clone, Debug)]
@@ -114,6 +139,8 @@ pub struct Quill<'a> {
     /// Where the cells end, for the stories of tables, by the story's place.
     cells: HashMap<usize, Vec<u32>>,
     tokens: HashMap<usize, Vec<(Range<u32>, Token)>>,
+    /// Where objects stand in the stories, and their numbers.
+    objects: HashMap<usize, Vec<(u32, u32)>>,
 }
 
 impl<'a> Quill<'a> {
@@ -178,6 +205,13 @@ impl<'a> Quill<'a> {
         for p in named(b"TCD ") {
             q.cells.insert(usize::from(p.1), numbers(p.3, 12, u32_at(p.3, 0).map(|n| n.saturating_add(1))));
         }
+        for p in named(b"EOBJ") {
+            let n = u32_at(p.3, 0).unwrap_or(0);
+            // Their places and the story's end, then their numbers.
+            let at = numbers(p.3, 12, Some(n));
+            let names = numbers(p.3, 16 + at.len() * 4, Some(n));
+            q.objects.insert(usize::from(p.1), at.into_iter().zip(names).collect());
+        }
         for p in named(b"TOKN") {
             q.tokens.insert(usize::from(p.1), tokens(p.3));
         }
@@ -190,11 +224,13 @@ impl<'a> Quill<'a> {
     }
 
     pub fn story(&self, id: u32) -> Option<Story> {
+        static NONE: Vec<(u32, u32)> = Vec::new();
         let (place, range) = self.stories.get(&id)?;
         let mut out = Story::default();
         let none = Vec::new();
         let tokens = self.tokens.get(place).unwrap_or(&none);
         let ends = self.cells.get(place);
+        let objects = self.objects.get(place).unwrap_or(&NONE);
         let mut cell_paras = 0;
 
         // The formatting in force, read again only where it changes.
@@ -206,7 +242,13 @@ impl<'a> Quill<'a> {
         let mut linked: Option<String> = None;
         fn flush(units: &mut Vec<u16>, pieces: &mut Vec<Piece>, look: &Rc<CharLook>, link: &Option<String>) {
             if !units.is_empty() {
-                pieces.push(Piece { text: tidy(&String::from_utf16_lossy(units)), look: look.clone(), link: link.clone() });
+                pieces.push(Piece {
+                    text: tidy(&String::from_utf16_lossy(units)),
+                    look: look.clone(),
+                    link: link.clone(),
+                    number: None,
+                    object: None,
+                });
                 units.clear();
             }
         }
@@ -234,6 +276,11 @@ impl<'a> Quill<'a> {
                 if r.start == local {
                     units.extend(format!("<<{}>>", crate::fields::PAGE_NUMBER).encode_utf16());
                 }
+                continue;
+            }
+            if let Some(o) = objects.iter().find(|o| o.0 == local && unit == 0xfffc) {
+                flush(&mut units, &mut pieces, &look, &linked);
+                pieces.push(Piece { text: OBJECT.into(), look: look.clone(), link: linked.clone(), number: Some(o.1), object: None });
                 continue;
             }
             match unit {
@@ -281,6 +328,15 @@ impl<'a> Quill<'a> {
             tracking: 0.0,
             scale: 1.0,
             effect: TextEffect::None,
+            look: None,
+            underline_style: UnderlineStyle::Single,
+            ligatures: Ligatures::Standard,
+            figures: Figures::Default,
+            style_set: 0,
+            swash: false,
+            alternates: false,
+            lang: String::new(),
+            kerning: 0.0,
         };
         for f in layers.iter().map(|d| Fields::read(d)) {
             let set = |id, to: &mut bool| {
@@ -293,6 +349,39 @@ impl<'a> Quill<'a> {
             set(0x10, &mut l.strike);
             if let Some(v) = f.num(0x1e) {
                 l.underline = v & 0xff != 0;
+                l.underline_style = underline(v & 0xff);
+            }
+            if let Some(v) = f.num(0x12) {
+                l.lang = language(v);
+            }
+            if let Some(v) = f.int(0x1b) {
+                l.kerning = (v as f32 / EMU).clamp(-100.0, 100.0);
+            }
+            let on = |id| f.on(id).unwrap_or(false);
+            // Each of these is there only where it is on.
+            match (on(0x4b), on(0x4d), on(0x4e)) {
+                (true, ..) => l.ligatures = Ligatures::None,
+                (_, true, true) => l.ligatures = Ligatures::All,
+                (_, true, _) => l.ligatures = Ligatures::Discretionary,
+                (_, _, true) => l.ligatures = Ligatures::Historical,
+                _ => {}
+            }
+            match (on(0x51), on(0x52), on(0x56), on(0x57)) {
+                (true, _, _, true) => l.figures = Figures::TabularOldStyle,
+                (true, ..) => l.figures = Figures::ProportionalOldStyle,
+                (_, _, _, true) => l.figures = Figures::TabularLining,
+                (_, true, ..) | (_, _, true, _) => l.figures = Figures::ProportionalLining,
+                _ => {}
+            }
+            if let Some(v) = f.on(0x53) {
+                l.swash = v;
+            }
+            if let Some(v) = f.num(0x50) {
+                l.alternates = v != 0;
+            }
+            if let Some(v) = f.num(0x55) {
+                // A bit for each set; Publisher turns on one at a time.
+                l.style_set = if v == 0 { 0 } else { (v.trailing_zeros() + 1).min(20) as u8 };
             }
             if let Some(v) = f.num(0x0c) {
                 l.size = (v as f32 / EMU).clamp(0.5, 1000.0);
@@ -327,21 +416,86 @@ impl<'a> Quill<'a> {
             let color = fill.as_ref().and_then(|b| b.num(1)).or_else(|| f.block(0x44).and_then(|b| b.num(0)));
             if let Some(c) = color.and_then(|n| self.colors.get(index(n))).copied().flatten() {
                 l.color = c;
-                if let Some(solid) = fill.and_then(|b| b.num(2)) {
-                    l.color[3] = (solid.min(100_000) as f32 / 100_000.0 * 255.0).round() as u8;
-                }
             }
-            let outline = f.block(0x59).and_then(|b| b.num(7)).is_some_and(|w| w > 0);
-            let shadow = f.block(0x5c);
-            match (outline, shadow) {
-                // The light comes from the other side.
-                (true, Some(s)) => l.effect = if s.num(4).unwrap_or(0) >= 1800 { TextEffect::Emboss } else { TextEffect::Engrave },
-                (true, None) => l.effect = TextEffect::Outline,
-                (false, Some(s)) if s.num(1).unwrap_or(0) > 0 => l.effect = TextEffect::Shadow,
-                _ => {}
+            // See-through letters need not say their colour.
+            if let Some(solid) = fill.and_then(|b| b.num(2)) {
+                l.color[3] = (solid.min(100_000) as f32 / 100_000.0 * 255.0).round() as u8;
             }
+            self.effects(&f, &mut l);
         }
         l
+    }
+
+    /// A colour of the list, and how solid it is.
+    fn solid(&self, color: Option<u32>, opacity: Option<u32>) -> Rgba {
+        let mut c = color.and_then(|n| self.colors.get(index(n))).copied().flatten().unwrap_or([0, 0, 0, 255]);
+        c[3] = (opacity.unwrap_or(100_000).min(100_000) as f32 / 100_000.0 * 255.0).round() as u8;
+        c
+    }
+
+    fn effects(&self, f: &Fields<'_>, l: &mut CharLook) {
+        let points = |v: Option<u32>| v.map_or(0.0, |v| (v.cast_signed() as f32 / EMU).clamp(-500.0, 500.0));
+        let share = |v: Option<u32>| v.unwrap_or(0).min(100_000) as f32 / 100_000.0;
+        let mut look = l.look.as_deref().cloned().unwrap_or_default();
+        let fill = f.block(0x58);
+        let hollow = fill.as_ref().and_then(|b| b.num(0)).is_some_and(|v| v & 3 == 0);
+        if let Some(b) = &fill {
+            look.hollow = hollow;
+            look.fill = (b.num(0).unwrap_or(0) & 3 == 2).then(|| self.gradient(b)).flatten();
+        }
+        let outline = f.block(0x59).filter(|b| b.num(0).is_none_or(|v| v & 1 == 1)).filter(|b| points(b.num(7)) > 0.0);
+        let shadow = f.block(0x5c).filter(|b| b.num(1).unwrap_or(0) > 0);
+        let thin = outline.as_ref().is_some_and(|b| points(b.num(7)) < 0.8);
+        // Embossed, engraved and outlined letters, and those with the plain shadow, are looks of
+        // their own here.
+        match (&outline, &shadow) {
+            // The light comes from the other side.
+            (Some(_), Some(s)) if thin => {
+                l.effect = if s.num(4).unwrap_or(0) >= 1800 { TextEffect::Emboss } else { TextEffect::Engrave };
+            }
+            (Some(o), None) if thin && hollow && o.num(1).unwrap_or(0) == 0 => {
+                (l.effect, look.hollow) = (TextEffect::Outline, false);
+            }
+            _ => {
+                if let Some(o) = &outline {
+                    look.outline = Some((self.solid(o.num(1), o.num(2)), points(o.num(7))));
+                }
+                if let Some(s) = &shadow {
+                    let (far, way) = (points(s.num(3)), (s.num(4).unwrap_or(0) as f32 / 10.0).to_radians());
+                    if s.num(2).unwrap_or(0) == 0 && (far - 2.0).abs() < 0.01 && s.num(4) == Some(450) {
+                        l.effect = TextEffect::Shadow;
+                    } else {
+                        look.shadow = Some(Shadow::of(self.solid(s.num(0), s.num(1)), far * way.cos(), far * way.sin(), points(s.num(2))));
+                    }
+                }
+            }
+        }
+        if let Some(b) = f.block(0x5b) {
+            look.glow = Some(Glow { color: self.solid(b.num(0), b.num(1)), radius: points(b.num(2)) }).filter(|g| g.radius > 0.0);
+        }
+        if let Some(b) = f.block(0x5d) {
+            let fade = Reflection { size: share(b.num(3)), distance: points(b.num(5)), blur: points(b.num(4)) };
+            look.reflection = Some((share(b.num(0)), fade)).filter(|r| r.0 > 0.0);
+        }
+        if let Some(b) = f.block(0x5e) {
+            look.bevel = bevel(b.num(0).unwrap_or(0) & 0x0f).map(|kind| Bevel { kind, width: points(b.num(1)), height: points(b.num(2)) });
+        }
+        l.look = (!look.is_plain()).then(|| Arc::new(look));
+    }
+
+    /// A gradient over letters: a list of colours, each with how solid it is and where it is.
+    fn gradient(&self, b: &Fields<'_>) -> Option<FillStyle> {
+        const ONE: usize = 9;
+        let list = b.bytes(6)?;
+        let stops: Vec<GradientStop> = list
+            .get(1..)?
+            .as_chunks::<ONE>()
+            .0
+            .iter()
+            .take(usize::from(*list.first()?))
+            .map(|s| GradientStop { at: f32::from(s[8]).min(100.0) / 100.0, color: self.solid(u32_at(s, 0), u32_at(s, 4)) })
+            .collect();
+        (stops.len() > 1).then(|| FillStyle::Linear { angle: b.num(4).unwrap_or(0) as f32 / 10.0, stops })
     }
 
     fn para_look(&self, layers: &[&[u8]]) -> ParaLook {
@@ -357,6 +511,13 @@ impl<'a> Quill<'a> {
             number_from: None,
             tabs: Vec::new(),
             drop_cap: None,
+            number_end: None,
+            bullet_size: None,
+            on_baselines: false,
+            keep_next: false,
+            keep_lines: false,
+            widows: false,
+            next_box: false,
         };
         for f in layers.iter().map(|d| Fields::read(d)) {
             if let Some(v) = f.num(0x04) {
@@ -383,18 +544,44 @@ impl<'a> Quill<'a> {
             }
             if let Some(b) = f.block(0x57) {
                 let kind = b.num(0);
-                let paren = f.num(0x58) == Some(0);
                 l.list = match kind {
-                    Some(23) => ListKind::Bullet(bullet(b.num(1))),
-                    None | Some(0 | 5) if paren && kind.is_some() => ListKind::Number(NumberStyle::DecimalParen),
-                    Some(0 | 5) => ListKind::Number(NumberStyle::Decimal),
+                    Some(23) => ListKind::Bullet(bullet(b.num(1), f.num(0x03).and_then(|n| self.fonts.get(index(n))))),
+                    Some(0) => ListKind::Number(NumberStyle::Decimal),
                     Some(1) => ListKind::Number(NumberStyle::UpperRoman),
                     Some(2) => ListKind::Number(NumberStyle::LowerRoman),
                     Some(3) => ListKind::Number(NumberStyle::UpperAlpha),
                     Some(4) => ListKind::Number(NumberStyle::LowerAlpha),
+                    Some(5) => ListKind::Number(NumberStyle::Ordinal),
+                    Some(6) => ListKind::Number(NumberStyle::Words),
+                    Some(7) => ListKind::Number(NumberStyle::OrdinalWords),
+                    Some(22) => ListKind::Number(NumberStyle::LeadingZero),
+                    // The counting of scripts Pubcraft has no numbers for.
+                    Some(8..=59) => ListKind::Number(NumberStyle::Decimal),
                     _ => ListKind::None,
                 };
+                // Left out, there is nothing around the number.
+                l.number_end = Some(match f.num(0x58).map(|v| v >> 16) {
+                    Some(0) => NumberEnd::Paren,
+                    Some(1) => NumberEnd::Parens,
+                    Some(2) => NumberEnd::Period,
+                    Some(4) => NumberEnd::Square,
+                    Some(5) => NumberEnd::Colon,
+                    Some(6) => NumberEnd::DoubleSquare,
+                    Some(7) => NumberEnd::Hyphens,
+                    _ => NumberEnd::Plain,
+                });
+                l.bullet_size = f.num(0x02).map(|v| v as f32 / EMU).filter(|v| (0.5..=1000.0).contains(v));
             }
+            let flag = |id, to: &mut bool| {
+                if let Some(v) = f.on(id) {
+                    *to = v;
+                }
+            };
+            flag(0x0a, &mut l.next_box);
+            flag(0x17, &mut l.keep_lines);
+            flag(0x18, &mut l.keep_next);
+            flag(0x1d, &mut l.widows);
+            flag(0x5d, &mut l.on_baselines);
             if let Some(v) = f.num(0x15) {
                 l.number_from = Some(v);
             }
@@ -404,7 +591,15 @@ impl<'a> Quill<'a> {
             }
             if let Some(lines) = f.num(0x08).filter(|n| (2..=30).contains(n)) {
                 let letters = f.num(0x2d).unwrap_or(1).clamp(1, 30);
-                l.drop_cap = Some(DropCap { lines: lines as u8, letters: letters as u8 });
+                l.drop_cap = Some(DropCap {
+                    lines: lines as u8,
+                    letters: letters as u8,
+                    raised: f.num(0x2c).unwrap_or(0).min(lines - 1) as u8,
+                    font: f.num(0x53).and_then(|n| self.fonts.get(index(n))).filter(|n| !n.is_empty()).cloned(),
+                    bold: f.on(0x54),
+                    italic: f.on(0x55),
+                    color: f.block(0x56).and_then(|b| b.num(0)).and_then(|n| self.colors.get(index(n))).copied().flatten(),
+                });
             }
         }
         l
@@ -429,19 +624,85 @@ fn tab(f: &Fields<'_>) -> TabStop {
     }
 }
 
-/// The bullet nearest to a character, which may be one of a symbol font's.
-fn bullet(c: Option<u32>) -> BulletStyle {
-    let c = c.unwrap_or(0);
-    match char::from_u32(if (0xf020..0xf100).contains(&c) { c - 0xf000 } else { c }) {
-        Some('o' | '\u{25cb}' | '\u{a1}') => BulletStyle::Circle,
-        Some('\u{a7}' | 'n' | '\u{25a0}' | '\u{25aa}') => BulletStyle::Square,
-        Some('-' | '\u{2013}' | '\u{2014}') => BulletStyle::Dash,
-        Some('\u{d8}' | '\u{25ba}' | '>') => BulletStyle::Arrow,
-        Some('\u{fc}' | '\u{221a}' | '\u{2713}') => BulletStyle::Check,
-        Some('*' | '\u{2605}') => BulletStyle::Star,
-        Some('v' | 'u' | '\u{25c6}' | '\u{25ca}') => BulletStyle::Diamond,
-        _ => BulletStyle::Disc,
+/// A bullet, which may be one of a font that has signs in place of letters.
+fn bullet(c: Option<u32>, font: Option<&String>) -> BulletStyle {
+    let c = c.and_then(char::from_u32).unwrap_or('\u{2022}');
+    let shown = font.and_then(|f| symbol_char(f, c)).unwrap_or(c);
+    BulletStyle::of_char(shown)
+}
+
+/// Underlines by the numbers the file has for them.
+fn underline(kind: u32) -> UnderlineStyle {
+    match kind {
+        2 => UnderlineStyle::Words,
+        3 => UnderlineStyle::Double,
+        4 => UnderlineStyle::Dotted,
+        6 => UnderlineStyle::Thick,
+        7 => UnderlineStyle::Dash,
+        9 => UnderlineStyle::DotDash,
+        10 => UnderlineStyle::DotDotDash,
+        11 => UnderlineStyle::Wavy,
+        16 => UnderlineStyle::WavyHeavy,
+        17 => UnderlineStyle::DottedHeavy,
+        18 => UnderlineStyle::DashHeavy,
+        19 => UnderlineStyle::DotDashHeavy,
+        20 => UnderlineStyle::DotDotDashHeavy,
+        21 => UnderlineStyle::DashLong,
+        22 => UnderlineStyle::DashLongHeavy,
+        23 => UnderlineStyle::WavyDouble,
+        _ => UnderlineStyle::Single,
     }
+}
+
+/// The language of a Windows language number; empty for English and for those not listed.
+fn language(n: u32) -> String {
+    const PRIMARY: [(u32, &str); 38] = [
+        (0x01, "ar"),
+        (0x02, "bg"),
+        (0x03, "ca"),
+        (0x05, "cs"),
+        (0x06, "da"),
+        (0x07, "de"),
+        (0x08, "el"),
+        (0x0a, "es"),
+        (0x0b, "fi"),
+        (0x0c, "fr"),
+        (0x0d, "he"),
+        (0x0e, "hu"),
+        (0x0f, "is"),
+        (0x10, "it"),
+        (0x13, "nl"),
+        (0x14, "nb"),
+        (0x15, "pl"),
+        (0x16, "pt"),
+        (0x18, "ro"),
+        (0x19, "ru"),
+        (0x1a, "hr"),
+        (0x1b, "sk"),
+        (0x1c, "sq"),
+        (0x1d, "sv"),
+        (0x1f, "tr"),
+        (0x22, "uk"),
+        (0x23, "be"),
+        (0x24, "sl"),
+        (0x25, "et"),
+        (0x26, "lv"),
+        (0x27, "lt"),
+        (0x2a, "vi"),
+        (0x2d, "eu"),
+        (0x36, "af"),
+        (0x37, "ka"),
+        (0x39, "hi"),
+        (0x52, "cy"),
+        (0x56, "gl"),
+    ];
+    match n {
+        0x0416 => "pt-BR",
+        0x0814 => "nn",
+        0x0c1a | 0x1c1a | 0x281a | 0x301a => "sr",
+        _ => PRIMARY.iter().find(|p| p.0 == n & 0x3ff).map_or("", |p| p.1),
+    }
+    .to_owned()
 }
 
 /// Text without what only a file needs.
@@ -517,4 +778,23 @@ fn tokens(d: &[u8]) -> Vec<(Range<u32>, Token)> {
     }
     out.sort_by_key(|t| t.0.start);
     out
+}
+
+/// A bevel by its number in a file.
+pub fn bevel(v: u32) -> Option<BevelKind> {
+    Some(match v {
+        1 => BevelKind::RelaxedInset,
+        2 => BevelKind::Circle,
+        3 => BevelKind::Slope,
+        4 => BevelKind::Cross,
+        5 => BevelKind::Angle,
+        6 => BevelKind::SoftRound,
+        7 => BevelKind::Convex,
+        8 => BevelKind::CoolSlant,
+        9 => BevelKind::Divot,
+        10 => BevelKind::Riblet,
+        11 => BevelKind::HardEdge,
+        12 => BevelKind::ArtDeco,
+        _ => return None,
+    })
 }

@@ -55,7 +55,7 @@ All text, page after page (reads)
 
 ### `publication.export`
 
-Write it in another format, chosen by the file's ending: pdf, png, jpg, tif, bmp, gif, html, docx, rtf, txt, zip (Pack and Go) or pubx (a copy) (writes files)
+Write it in another format, chosen by the file's ending: pdf, xps, ps, png, jpg, tif, bmp, gif, html, docx, rtf, txt, zip (Pack and Go) or pubx (a copy) (writes files)
 
 | Parameter | Holds | Meaning |
 |---|---|---|
@@ -65,7 +65,7 @@ Write it in another format, chosen by the file's ending: pdf, png, jpg, tif, bmp
 | `dpi` | number | resolution of pictures; 150 when left out |
 | `transparent` | true or false | png without the white paper |
 | `merge` | true or false | pdf with a copy of the pages for every included recipient |
-| `layout` | text | pdf sheets: page, booklet, copies, multiple or tiled |
+| `layout` | text | pdf, xps and ps sheets: page, booklet, copies, multiple or tiled |
 | `paper` | text | paper for the sheets, such as Letter or A4 |
 | `crop_marks` | true or false | pdf with crop marks |
 | `bleed` | length | pdf with objects running this far past the edge |
@@ -74,6 +74,10 @@ Write it in another format, chosen by the file's ending: pdf, png, jpg, tif, bmp
 | `spots` | text | the spot inks, such as `Gold #b48c28, Navy #0a1e6e`; the publication's own when left out |
 | `separations` | true or false | pdf with a sheet for every ink |
 | `archive` | true or false | pdf for keeping: PDF/A-2b |
+| `password` | text | pdf that opens with this password only |
+| `change_password` | text | pdf that can be changed with this password only |
+| `allow_printing` | true or false | no: printing takes the password for changing |
+| `allow_copying` | true or false | no: copying takes the password for changing |
 
 ### `publication.mail`
 
@@ -184,13 +188,19 @@ Start a section at a page, with page numbers of its own, or end one (changes the
 
 ### `page.background`
 
-Colour a page's background (changes the publication)
+Put a colour or a picture behind a page; white when nothing is given (changes the publication)
 
 | Parameter | Holds | Meaning |
 |---|---|---|
 | `page` | number | the page; the open one when left out |
-| `color` | colour, required | the colour |
+| `color` | colour | the colour |
 | `to` | colour | a second colour to fade into, from top to bottom |
+| `picture` | text | path of a picture |
+| `texture` | text | one of `list.textures` |
+| `fit` | text | for a picture: fill (cut off what does not fit), stretch or tile; fill when left out |
+| `transparency` | number | of the picture or texture, in percent |
+| `all` | true or false | on every page |
+| `master` | true or false | on the page's master, for all pages that have nothing of their own |
 
 ### `page.setup`
 
@@ -244,7 +254,64 @@ Move, resize, turn or restyle an object; what is left out stays (changes the pub
 | `fill` | colour | fill colour |
 | `line` | colour | outline colour |
 | `line_width` | length | outline width |
-| `wrap` | text | how text runs around it: none, square, tight or top-and-bottom |
+| `wrap` | text | how text runs around it: none, square, tight, through or top-and-bottom |
+| `wrap_side` | text | where text goes on beside it: both, left, right or largest |
+| `wrap_gaps` | text | room around it: one length, or `left, top, right, bottom` |
+
+### `object.look`
+
+Give an object fills, lines and effects; what is left out stays (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `id` | number, required | the object's id, from `publication.outline` |
+| `gradient` | text | linear, radial or rectangular, from `color` to `color2` |
+| `gradient_angle` | number | degrees, for a linear gradient: 0 to the right, 90 down |
+| `gradient_from` | text | middle, or the corner a radial or rectangular gradient begins at: top-left, top-right, bottom-left or bottom-right |
+| `pattern` | text | one of `list.patterns`, in `color` on `color2` |
+| `texture` | text | one of `list.textures` |
+| `color` | colour | first colour of a gradient, or a pattern's lines; the fill colour when left out |
+| `color2` | colour | second colour, white when left out |
+| `dash` | text | solid, dash, dot, dash-dot, dash-dot-dot, long-dash, long-dash-dot, long-dash-dot-dot, square-dot, round-dot, short-dash, short-dash-dot or short-dash-dot-dot |
+| `compound` | text | what the outline is made of: single, double, thick-thin, thin-thick or triple |
+| `cap` | text | ends of lines and dashes: flat, round or square |
+| `join` | text | corners of the outline: miter, round or bevel |
+| `arrow_start` | text | none, triangle, stealth, open, diamond or oval |
+| `arrow_end` | text | as arrow_start |
+| `arrow_size` | text | small, medium or large |
+| `border_art` | text | a shape to repeat as a border, such as star5; none for none |
+| `border_size` | length | how big those shapes are |
+| `shadow` | text | none or one of `list.shadows` |
+| `shadow_color` | colour | colour of the shadow |
+| `glow` | colour | colour of a glow |
+| `glow_size` | length | how far the glow reaches; 0 for none |
+| `reflection` | number | how much is mirrored below, in percent; 0 for none |
+| `reflection_distance` | length | from the object to its reflection |
+| `soft_edge` | length | how far the edges fade; 0 for none |
+| `bevel` | text | none, circle, relaxed-inset, cross, cool-slant, angle, soft-round, convex, slope, divot, riblet, hard-edge or art-deco |
+| `bevel_size` | length | how wide and high the bevel is |
+| `turn` | text | degrees about the line across and the line down, such as `20, -30`, or one of `list.turns` |
+| `depth` | length | how far back its body goes; 0 for none |
+| `depth_color` | colour | colour of the body |
+
+### `object.into_text`
+
+Put an object into a text, to move with its words (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `id` | number, required | the object's id, from `publication.outline` |
+| `to` | number, required | id of the text box |
+| `before` | text | the words it goes in front of; at the end when left out |
+| `place` | text | line, left or right; line when left out |
+
+### `object.out_of_text`
+
+Put the objects in a text back on the page (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `id` | number, required | the object's id, from `publication.outline` |
 
 ### `object.delete`
 
@@ -499,6 +566,27 @@ Format text; what is left out stays (changes the publication)
 | `italic` | true or false | italic |
 | `underline` | true or false | underlined |
 | `strike` | true or false | struck through |
+| `underline_style` | text | single, words, double, dotted, thick, dash, dot-dash, dot-dot-dash, wavy, wavy-double, dash-long, and most with -heavy |
+| `spacing` | number | points between letters |
+| `scaling` | number | width of the letters in percent |
+| `caps` | text | none, small-caps or all-caps |
+| `ligatures` | text | none, standard, discretionary, historical or all |
+| `figures` | text | default, proportional-lining, tabular-lining, proportional-old-style or tabular-old-style |
+| `style_set` | number | a stylistic set of the font, 1 to 20; 0 for none |
+| `swash` | true or false | the font's swashes |
+| `alternates` | true or false | the font's alternate letters |
+| `kerning` | true or false | closer letter pairs, as the font has them |
+| `outline` | colour | colour of a line around the letters |
+| `outline_width` | length | its width |
+| `hollow` | true or false | only the outline of the letters |
+| `gradient_to` | colour | letters that go from `color` at the top to this |
+| `glow` | colour | colour of a glow around the letters |
+| `glow_size` | length | how far the glow reaches |
+| `shadow` | text | one of `list.shadows` |
+| `reflection` | number | how much is mirrored below, in percent |
+| `bevel_size` | length | how wide the rounded edge of the letters is |
+| `plain` | true or false | without the outline, gradient, glow, shadow, reflection and bevel there were; setting any of them replaces them all |
+| `language` | text | the language the words are in, such as de-DE; empty for the publication's |
 | `link` | text | a web address the words lead to |
 | `align` | text | left, center, right or justify |
 | `line_spacing` | number | 1 for single |
@@ -506,6 +594,20 @@ Format text; what is left out stays (changes the publication)
 | `space_after` | length | space below each paragraph |
 | `tabs` | text | tab stops, such as `2in, 6in right dots`: left, center, right or decimal, then dots, dashes or line; `none` for none |
 | `on_baselines` | true or false | stand lines on the page's baseline guides |
+| `list` | text | none, a bullet such as disc, circle, square, dash, arrow, check, star or diamond, any one character, or a number style such as decimal, lower-alpha, upper-roman, ordinal or words |
+| `number_end` | text | the sign with a number: period, plain, paren, parens, colon, square, double-square or hyphens |
+| `number_from` | number | the first number of the list |
+| `level` | number | how deep in the list, from 1 |
+| `list_indent` | length | from the bullet or number to the words |
+| `indent_left` | length | indent from the left |
+| `indent_right` | length | indent from the right |
+| `first_line` | length | indent of the first line; less than 0 hangs it |
+| `keep_next` | true or false | keep a paragraph with the next one |
+| `keep_lines` | true or false | keep the lines of a paragraph together |
+| `widows` | true or false | leave no single first or last line alone |
+| `next_box` | true or false | start in the next text box |
+| `drop_cap` | number | lines the first letter is high; 0 for none |
+| `drop_cap_raised` | number | how many of those lines stand above the text |
 
 ### `text.style`
 
@@ -729,6 +831,22 @@ The text styles (reads)
 ### `list.shapes`
 
 The AutoShapes (reads)
+
+### `list.patterns`
+
+The patterns to fill with (reads)
+
+### `list.textures`
+
+The textures to fill with (reads)
+
+### `list.shadows`
+
+The ready-made shadows (reads)
+
+### `list.turns`
+
+The ready-made turns in space (reads)
 
 ### `list.parts`
 

@@ -5,6 +5,7 @@ use egui::{Align2, Color32, CornerRadius, FontId, Popup, PopupCloseBehavior, Rec
 use pubcraft_core::props::Rgba;
 
 use crate::icons::icon_source;
+use crate::lang::tr;
 use crate::theme::ThemeTokens;
 
 pub fn color(c: Rgba) -> Color32 {
@@ -18,6 +19,7 @@ pub fn icon(ui: &Ui, name: &str, r: Rect, tint: Color32) {
 /// A labelled ribbon group. Returns whether its corner button was pressed, if it has one.
 pub fn group(ui: &mut Ui, theme: &ThemeTokens, title: &str, launcher: Option<&str>, contents: impl FnOnce(&mut Ui)) -> bool {
     let mut pressed = false;
+    let shown = tr(title);
     let inner = ui.vertical(|ui| {
         ui.set_min_height(62.0);
         ui.horizontal(|ui| {
@@ -28,10 +30,10 @@ pub fn group(ui: &mut Ui, theme: &ThemeTokens, title: &str, launcher: Option<&st
     });
     let r = inner.response.rect;
     let y = r.top() + 72.0;
-    ui.painter().text(pos2(r.center().x, y), Align2::CENTER_CENTER, title, FontId::proportional(10.0), theme.muted_text);
+    ui.painter().text(pos2(r.center().x, y), Align2::CENTER_CENTER, shown, FontId::proportional(10.0), theme.muted_text);
     if let Some(tip) = launcher {
         let b = Rect::from_center_size(pos2(r.right() - 4.0, y), vec2(13.0, 12.0));
-        let resp = ui.interact(b, ui.scope_id().with(("launcher", title)), Sense::click()).on_hover_text(tip);
+        let resp = ui.interact(b, ui.scope_id().with(("launcher", title)), Sense::click()).on_hover_text(tr(tip));
         if resp.hovered() {
             ui.painter().rect_filled(b, 1.0, theme.accent_soft);
         }
@@ -97,6 +99,7 @@ fn sense(st: State) -> Sense {
 
 /// The tall buttons: an icon over one or two lines. `menu` adds the little arrow.
 pub fn big(ui: &mut Ui, theme: &ThemeTokens, label: &str, icon_name: &str, st: State, menu: bool) -> Response {
+    let label = &two_lines(tr(label));
     let font = FontId::proportional(10.5);
     let wide = label.lines().map(|l| ui.painter().layout_no_wrap(l.to_owned(), font.clone(), theme.text).size().x).fold(0.0_f32, f32::max);
     let (r, resp) = ui.allocate_exact_size(vec2((wide + 10.0).max(44.0), 62.0), sense(st));
@@ -110,8 +113,19 @@ pub fn big(ui: &mut Ui, theme: &ThemeTokens, label: &str, icon_name: &str, st: S
     describe(ui, resp, label, st)
 }
 
+/// A long label over two lines, broken at the space nearest its middle.
+fn two_lines(label: &str) -> String {
+    let middle = label.len() / 2;
+    let space = label.match_indices(' ').map(|s| s.0).min_by_key(|i| i.abs_diff(middle));
+    match space {
+        Some(i) if label.chars().count() > 14 && !label.contains('\n') => format!("{}\n{}", &label[..i], &label[i + 1..]),
+        _ => label.to_owned(),
+    }
+}
+
 /// The one-line buttons stacked three high.
 pub fn small(ui: &mut Ui, theme: &ThemeTokens, label: &str, icon_name: &str, st: State, menu: bool) -> Response {
+    let label = tr(label);
     let font = FontId::proportional(10.5);
     let wide = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), theme.text).size().x;
     let (r, resp) = ui.allocate_exact_size(vec2(wide + if menu { 36.0 } else { 26.0 }, 19.0), sense(st));
@@ -126,6 +140,7 @@ pub fn small(ui: &mut Ui, theme: &ThemeTokens, label: &str, icon_name: &str, st:
 }
 
 pub fn tool(ui: &mut Ui, style: &IconButtonStyle, tip: &str, icon_name: &str, st: State) -> Response {
+    let tip = tr(tip);
     ui.add_enabled_ui(!st.off, |ui| {
         let resp = IconButton::new(tip, vec2(23.0, 21.0), style)
             .selected(st.on)
@@ -139,6 +154,7 @@ pub fn tool(ui: &mut Ui, style: &IconButtonStyle, tip: &str, icon_name: &str, st
 
 /// Only the little arrow, beside a control it belongs to.
 pub fn drop_arrow(ui: &mut Ui, theme: &ThemeTokens, tip: &str) -> Response {
+    let tip = tr(tip);
     let (r, resp) = ui.allocate_exact_size(vec2(13.0, 21.0), Sense::click());
     let tint = face(ui, theme, r, &resp, State::default());
     let tint = if ui.is_enabled() { tint } else { tint.gamma_multiply(0.35) };
@@ -157,6 +173,7 @@ pub fn swatches(ui: &Ui, theme: &ThemeTokens, r: Rect, all: &[Color32]) {
 
 /// A letter in place of an icon, for what letters say best (x², ab, Aa).
 pub fn letter(ui: &mut Ui, theme: &ThemeTokens, tip: &str, text: egui::RichText, st: State) -> Response {
+    let tip = tr(tip);
     let (r, resp) = ui.allocate_exact_size(vec2(23.0, 21.0), sense(st));
     let tint = face(ui, theme, r, &resp, st);
     let g = egui::WidgetText::from(text.color(tint)).into_galley(ui, Some(egui::TextWrapMode::Extend), 40.0, egui::TextStyle::Button);
@@ -172,19 +189,20 @@ pub fn menu<R>(resp: &Response, stay: bool, contents: impl FnOnce(&mut Ui) -> R)
 
 pub fn heading(ui: &mut Ui, theme: &ThemeTokens, text: &str) {
     ui.add_space(3.0);
-    ui.label(egui::RichText::new(text).size(11.0).strong().color(theme.muted_text));
+    ui.label(egui::RichText::new(tr(text)).size(11.0).strong().color(theme.muted_text));
 }
 
 pub fn item(ui: &mut Ui, label: &str) -> bool {
-    ui.button(label).clicked()
+    ui.button(tr(label)).clicked()
 }
 
 pub fn check(ui: &mut Ui, label: &str, on: bool) -> bool {
-    ui.selectable_label(on, label).clicked()
+    ui.selectable_label(on, tr(label)).clicked()
 }
 
 /// A picture tile in a gallery, with its name below when `label` has one.
 pub fn tile(ui: &mut Ui, theme: &ThemeTokens, size: egui::Vec2, label: &str, tip: &str, on: bool, paint: impl FnOnce(&Ui, Rect)) -> Response {
+    let (label, tip) = (tr(label), tr(tip));
     let text = if label.is_empty() { 0.0 } else { 15.0 };
     let (r, resp) = ui.allocate_exact_size(size + vec2(0.0, text), Sense::click());
     if resp.hovered() || on || resp.has_focus() {
@@ -264,7 +282,7 @@ pub fn colors(ui: &mut Ui, theme: &ThemeTokens, p: &pubcraft_core::model::ColorP
         ui.horizontal(|ui| {
             for (name, c) in base {
                 let c = if k > 0.0 { mix(c, to, k) } else { c };
-                if swatch(ui, c, now == Some(c), &format!("{name}{shade}")) {
+                if swatch(ui, c, now == Some(c), &format!("{}{}", tr(name), tr(shade))) {
                     out = Some(c);
                 }
             }
@@ -288,7 +306,7 @@ pub fn colors(ui: &mut Ui, theme: &ThemeTokens, p: &pubcraft_core::model::ColorP
         ui.close();
     }
     ui.horizontal(|ui| {
-        ui.label("Other:");
+        ui.label(tr("Other:"));
         let mut c = color(now.filter(|c| c[3] > 0).unwrap_or([90, 90, 90, 255]));
         if ui.color_edit_button_srgba(&mut c).changed() {
             out = Some(c.to_srgba_unmultiplied());
@@ -306,6 +324,7 @@ pub fn color_menu(
     now: Option<Rgba>,
     none: Option<&str>,
 ) -> Option<Rgba> {
+    let tip = tr(tip);
     let (r, resp) = ui.allocate_exact_size(vec2(32.0, 21.0), Sense::click());
     let tint = face(ui, theme, r, &resp, State::default());
     icon(ui, icon_name, Rect::from_min_size(r.min + vec2(4.0, 1.0), vec2(14.0, 14.0)), tint);
@@ -318,5 +337,5 @@ pub fn color_menu(
 
 /// A number with its unit. The change counts when the value settles on something new.
 pub fn number(ui: &mut Ui, v: &mut f32, range: std::ops::RangeInclusive<f32>, speed: f32, suffix: &str, digits: usize) -> bool {
-    ui.add(egui::DragValue::new(v).range(range).speed(speed).suffix(suffix).fixed_decimals(digits)).changed()
+    ui.add(egui::DragValue::new(v).range(range).speed(speed).suffix(tr(suffix)).fixed_decimals(digits)).changed()
 }

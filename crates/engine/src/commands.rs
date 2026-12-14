@@ -6,6 +6,7 @@ use pubcraft_core::checker::{IssueSeverity, run_design_checker};
 use pubcraft_core::export::{self, ImageKind};
 use pubcraft_core::gallery::{self, PARTS};
 use pubcraft_core::import;
+use pubcraft_core::looks;
 use pubcraft_core::mail::{self, MailOptions};
 use pubcraft_core::merge::FilterRule;
 use pubcraft_core::model::*;
@@ -14,7 +15,7 @@ use pubcraft_core::outline::{self, Glue, PathNode, Route};
 use pubcraft_core::pdf::{self, PdfOptions};
 use pubcraft_core::render::{RenderOptions, Renderer};
 use pubcraft_core::session::Session;
-use pubcraft_core::{sheets, store};
+use pubcraft_core::{sheets, store, textures};
 use serde_json::{Value, json};
 
 use crate::describe::{hex, object_json, outline, text};
@@ -64,14 +65,14 @@ commands! {
     "publication.check" Reads "What the Design Checker finds" [] |s, _| Ok(findings(&s.doc));
     "publication.fix" Changes "Put right what the Design Checker can put right by itself, except by deleting" [] fix;
     "publication.text" Reads "All text, page after page" [] |s, _| Ok(export::plain_text(&s.doc).into());
-    "publication.export" Writes "Write it in another format, chosen by the file's ending: pdf, png, jpg, tif, bmp, gif, html, docx, rtf, txt, zip (Pack and Go) or pubx (a copy)" [
+    "publication.export" Writes "Write it in another format, chosen by the file's ending: pdf, xps, ps, png, jpg, tif, bmp, gif, html, docx, rtf, txt, zip (Pack and Go) or pubx (a copy)" [
         PATH,
         OVERWRITE,
         opt("pages", Text, "such as 1-3,5; all of them when left out. For pdf and pictures"),
         opt("dpi", Number, "resolution of pictures; 150 when left out"),
         opt("transparent", Flag, "png without the white paper"),
         opt("merge", Flag, "pdf with a copy of the pages for every included recipient"),
-        opt("layout", Text, "pdf sheets: page, booklet, copies, multiple or tiled"),
+        opt("layout", Text, "pdf, xps and ps sheets: page, booklet, copies, multiple or tiled"),
         opt("paper", Text, "paper for the sheets, such as Letter or A4"),
         opt("crop_marks", Flag, "pdf with crop marks"),
         opt("bleed", Length, "pdf with objects running this far past the edge"),
@@ -80,6 +81,10 @@ commands! {
         opt("spots", Text, "the spot inks, such as `Gold #b48c28, Navy #0a1e6e`; the publication's own when left out"),
         opt("separations", Flag, "pdf with a sheet for every ink"),
         opt("archive", Flag, "pdf for keeping: PDF/A-2b"),
+        opt("password", Text, "pdf that opens with this password only"),
+        opt("change_password", Text, "pdf that can be changed with this password only"),
+        opt("allow_printing", Flag, "no: printing takes the password for changing"),
+        opt("allow_copying", Flag, "no: copying takes the password for changing"),
     ] export_file;
     "publication.mail" Writes "Write it as an e-mail message (.eml) that a mail program opens; nothing is sent" [
         need("path", Text, "the message file, or with merge an existing folder"),
@@ -137,8 +142,12 @@ commands! {
         s.change("Section", |m| m.doc.pages[at].section = on.then_some(section));
         Ok(json!({ "label": s.doc.page_label(at) }))
     };
-    "page.background" Changes "Colour a page's background" [
-        PAGE, need("color", Color, "the colour"), opt("to", Color, "a second colour to fade into, from top to bottom"),
+    "page.background" Changes "Put a colour or a picture behind a page; white when nothing is given" [
+        PAGE, opt("color", Color, "the colour"), opt("to", Color, "a second colour to fade into, from top to bottom"),
+        opt("picture", Text, "path of a picture"), opt("texture", Text, "one of `list.textures`"),
+        opt("fit", Text, "for a picture: fill (cut off what does not fit), stretch or tile; fill when left out"),
+        opt("transparency", Number, "of the picture or texture, in percent"),
+        opt("all", Flag, "on every page"), opt("master", Flag, "on the page's master, for all pages that have nothing of their own"),
     ] background;
     "page.setup" Changes "Change the size, direction and margins of all pages" [
         opt("size", Text, "one of `list.sizes`"),
@@ -167,8 +176,48 @@ commands! {
         opt("fill", Color, "fill colour"),
         opt("line", Color, "outline colour"),
         opt("line_width", Length, "outline width"),
-        opt("wrap", Text, "how text runs around it: none, square, tight or top-and-bottom"),
+        opt("wrap", Text, "how text runs around it: none, square, tight, through or top-and-bottom"),
+        opt("wrap_side", Text, "where text goes on beside it: both, left, right or largest"),
+        opt("wrap_gaps", Text, "room around it: one length, or `left, top, right, bottom`"),
     ] object_set;
+    "object.look" Changes "Give an object fills, lines and effects; what is left out stays" [
+        ID,
+        opt("gradient", Text, "linear, radial or rectangular, from `color` to `color2`"),
+        opt("gradient_angle", Number, "degrees, for a linear gradient: 0 to the right, 90 down"),
+        opt("gradient_from", Text, "middle, or the corner a radial or rectangular gradient begins at: top-left, top-right, bottom-left or bottom-right"),
+        opt("pattern", Text, "one of `list.patterns`, in `color` on `color2`"),
+        opt("texture", Text, "one of `list.textures`"),
+        opt("color", Color, "first colour of a gradient, or a pattern's lines; the fill colour when left out"),
+        opt("color2", Color, "second colour, white when left out"),
+        opt("dash", Text, "solid, dash, dot, dash-dot, dash-dot-dot, long-dash, long-dash-dot, long-dash-dot-dot, square-dot, round-dot, short-dash, short-dash-dot or short-dash-dot-dot"),
+        opt("compound", Text, "what the outline is made of: single, double, thick-thin, thin-thick or triple"),
+        opt("cap", Text, "ends of lines and dashes: flat, round or square"),
+        opt("join", Text, "corners of the outline: miter, round or bevel"),
+        opt("arrow_start", Text, "none, triangle, stealth, open, diamond or oval"),
+        opt("arrow_end", Text, "as arrow_start"),
+        opt("arrow_size", Text, "small, medium or large"),
+        opt("border_art", Text, "a shape to repeat as a border, such as star5; none for none"),
+        opt("border_size", Length, "how big those shapes are"),
+        opt("shadow", Text, "none or one of `list.shadows`"),
+        opt("shadow_color", Color, "colour of the shadow"),
+        opt("glow", Color, "colour of a glow"),
+        opt("glow_size", Length, "how far the glow reaches; 0 for none"),
+        opt("reflection", Number, "how much is mirrored below, in percent; 0 for none"),
+        opt("reflection_distance", Length, "from the object to its reflection"),
+        opt("soft_edge", Length, "how far the edges fade; 0 for none"),
+        opt("bevel", Text, "none, circle, relaxed-inset, cross, cool-slant, angle, soft-round, convex, slope, divot, riblet, hard-edge or art-deco"),
+        opt("bevel_size", Length, "how wide and high the bevel is"),
+        opt("turn", Text, "degrees about the line across and the line down, such as `20, -30`, or one of `list.turns`"),
+        opt("depth", Length, "how far back its body goes; 0 for none"),
+        opt("depth_color", Color, "colour of the body"),
+    ] object_look;
+    "object.into_text" Changes "Put an object into a text, to move with its words" [
+        ID,
+        need("to", Number, "id of the text box"),
+        opt("before", Text, "the words it goes in front of; at the end when left out"),
+        opt("place", Text, "line, left or right; line when left out"),
+    ] into_text;
+    "object.out_of_text" Changes "Put the objects in a text back on the page" [ID] out_of_text;
     "object.delete" Changes "Delete objects" [IDS] |s, a| {
         let ids = ids(s, a)?;
         s.change("Delete", |m| m.doc.delete_objects(&ids));
@@ -304,6 +353,27 @@ commands! {
         opt("italic", Flag, "italic"),
         opt("underline", Flag, "underlined"),
         opt("strike", Flag, "struck through"),
+        opt("underline_style", Text, "single, words, double, dotted, thick, dash, dot-dash, dot-dot-dash, wavy, wavy-double, dash-long, and most with -heavy"),
+        opt("spacing", Number, "points between letters"),
+        opt("scaling", Number, "width of the letters in percent"),
+        opt("caps", Text, "none, small-caps or all-caps"),
+        opt("ligatures", Text, "none, standard, discretionary, historical or all"),
+        opt("figures", Text, "default, proportional-lining, tabular-lining, proportional-old-style or tabular-old-style"),
+        opt("style_set", Number, "a stylistic set of the font, 1 to 20; 0 for none"),
+        opt("swash", Flag, "the font's swashes"),
+        opt("alternates", Flag, "the font's alternate letters"),
+        opt("kerning", Flag, "closer letter pairs, as the font has them"),
+        opt("outline", Color, "colour of a line around the letters"),
+        opt("outline_width", Length, "its width"),
+        opt("hollow", Flag, "only the outline of the letters"),
+        opt("gradient_to", Color, "letters that go from `color` at the top to this"),
+        opt("glow", Color, "colour of a glow around the letters"),
+        opt("glow_size", Length, "how far the glow reaches"),
+        opt("shadow", Text, "one of `list.shadows`"),
+        opt("reflection", Number, "how much is mirrored below, in percent"),
+        opt("bevel_size", Length, "how wide the rounded edge of the letters is"),
+        opt("plain", Flag, "without the outline, gradient, glow, shadow, reflection and bevel there were; setting any of them replaces them all"),
+        opt("language", Text, "the language the words are in, such as de-DE; empty for the publication's"),
         opt("link", Text, "a web address the words lead to"),
         opt("align", Text, "left, center, right or justify"),
         opt("line_spacing", Number, "1 for single"),
@@ -311,6 +381,20 @@ commands! {
         opt("space_after", Length, "space below each paragraph"),
         opt("tabs", Text, "tab stops, such as `2in, 6in right dots`: left, center, right or decimal, then dots, dashes or line; `none` for none"),
         opt("on_baselines", Flag, "stand lines on the page's baseline guides"),
+        opt("list", Text, "none, a bullet such as disc, circle, square, dash, arrow, check, star or diamond, any one character, or a number style such as decimal, lower-alpha, upper-roman, ordinal or words"),
+        opt("number_end", Text, "the sign with a number: period, plain, paren, parens, colon, square, double-square or hyphens"),
+        opt("number_from", Number, "the first number of the list"),
+        opt("level", Number, "how deep in the list, from 1"),
+        opt("list_indent", Length, "from the bullet or number to the words"),
+        opt("indent_left", Length, "indent from the left"),
+        opt("indent_right", Length, "indent from the right"),
+        opt("first_line", Length, "indent of the first line; less than 0 hangs it"),
+        opt("keep_next", Flag, "keep a paragraph with the next one"),
+        opt("keep_lines", Flag, "keep the lines of a paragraph together"),
+        opt("widows", Flag, "leave no single first or last line alone"),
+        opt("next_box", Flag, "start in the next text box"),
+        opt("drop_cap", Number, "lines the first letter is high; 0 for none"),
+        opt("drop_cap_raised", Number, "how many of those lines stand above the text"),
     ] text_format;
     "text.style" Changes "Give a text box one of the publication's styles" [ID, need("style", Text, "one of `list.styles`")] |s, a| {
         let (id, want) = (id(s, a)?, a.text("style")?);
@@ -493,6 +577,10 @@ commands! {
         Ok(s.doc.settings.styles.iter().cloned().chain(built_in_styles(&s.doc)).map(|n| n.name).collect())
     };
     "list.shapes" Reads "The AutoShapes" [] |_, _| Ok(gallery::SHAPES.iter().map(|i| json!({ "name": i.name, "about": i.label })).collect());
+    "list.patterns" Reads "The patterns to fill with" [] |_, _| Ok(PatternKind::ALL.iter().map(|p| json!({ "name": word(p), "about": p.label() })).collect());
+    "list.textures" Reads "The textures to fill with" [] |_, _| Ok(textures::NAMES.iter().copied().collect());
+    "list.shadows" Reads "The ready-made shadows" [] |_, _| Ok(looks::SHADOWS.iter().flat_map(|g| g.1).map(|s| s.0).collect());
+    "list.turns" Reads "The ready-made turns in space" [] |_, _| Ok(looks::TURNS.iter().map(|t| t.0).collect());
     "list.parts" Reads "The page parts" [] |_, _| Ok(PARTS.iter().map(|p| format!("{}/{}", p.category.label(), p.name)).collect());
 }
 
@@ -750,6 +838,27 @@ fn mail_file(s: &mut Session, a: &Args) -> Done {
     Ok(json!({ "files": made.iter().map(|(p, _)| p.display().to_string()).collect::<Vec<_>>(), "left_out": left }))
 }
 
+/// How the pages go on sheets of paper.
+fn sheet_settings(doc: &Publication, a: &Args) -> Result<PrintSettings, String> {
+    let layout = match a.get("layout").unwrap_or("page") {
+        "page" => SheetLayout::OnePage,
+        "booklet" => SheetLayout::Booklet,
+        "copies" => SheetLayout::CopiesPerSheet,
+        "multiple" => SheetLayout::MultiplePages,
+        "tiled" => SheetLayout::Tiled,
+        other => return Err(format!("layout must be page, booklet, copies, multiple or tiled, not {other}")),
+    };
+    Ok(PrintSettings {
+        layout,
+        paper: a.get("paper").map(size).transpose()?.map(PageSizePreset::size_pt),
+        crop_marks: a.flag("crop_marks")?.unwrap_or(false),
+        bleed: a.length("bleed")?.unwrap_or(0.0).clamp(0.0, 72.0),
+        grayscale: a.flag("grayscale")?.unwrap_or(false),
+        spots: doc.settings.print.spots.clone(),
+        ..Default::default()
+    })
+}
+
 fn export_file(s: &mut Session, a: &Args) -> Done {
     let path = Path::new(a.text("path")?).to_path_buf();
     let doc = &s.doc;
@@ -779,20 +888,7 @@ fn export_file(s: &mut Session, a: &Args) -> Done {
             if merge && doc.mail_merge.included().is_empty() {
                 return Err("no recipients are included".to_owned());
             }
-            let layout = match a.get("layout").unwrap_or("page") {
-                "page" => SheetLayout::OnePage,
-                "booklet" => SheetLayout::Booklet,
-                "copies" => SheetLayout::CopiesPerSheet,
-                "multiple" => SheetLayout::MultiplePages,
-                "tiled" => SheetLayout::Tiled,
-                other => return Err(format!("layout must be page, booklet, copies, multiple or tiled, not {other}")),
-            };
             let settings = PrintSettings {
-                layout,
-                paper: a.get("paper").map(size).transpose()?.map(PageSizePreset::size_pt),
-                crop_marks: a.flag("crop_marks")?.unwrap_or(false),
-                bleed: a.length("bleed")?.unwrap_or(0.0).clamp(0.0, 72.0),
-                grayscale: a.flag("grayscale")?.unwrap_or(false),
                 inks: match a.get("inks").unwrap_or("rgb") {
                     "rgb" => InkMode::Rgb,
                     "process" | "cmyk" => InkMode::Process,
@@ -805,15 +901,29 @@ fn export_file(s: &mut Session, a: &Args) -> Done {
                     None => doc.settings.print.spots.clone(),
                 },
                 separations: a.flag("separations")?.unwrap_or(false),
-                ..Default::default()
+                ..sheet_settings(doc, a)?
             };
             if settings.inks.has_spots() && settings.spots.is_empty() {
                 return Err("spots: name at least one ink, such as `Gold #b48c28`".to_owned());
             }
             let render = RenderOptions::print(if merge { None } else { doc.preview_record() });
-            pdf::export_with(doc, &PdfOptions { pages, merge, settings, render, archive: a.flag("archive")?.unwrap_or(false) })
-                .map_err(|e| e.to_string())?
+            let archive = a.flag("archive")?.unwrap_or(false);
+            let lock = pdf::Lock {
+                open: a.get("password").unwrap_or_default().to_owned(),
+                change: a.get("change_password").unwrap_or_default().to_owned(),
+                no_printing: a.flag("allow_printing")? == Some(false),
+                no_copying: a.flag("allow_copying")? == Some(false),
+            };
+            if archive && !lock.is_open() {
+                return Err("a pdf for keeping cannot have a password".to_owned());
+            }
+            if (lock.no_printing || lock.no_copying) && lock.change.is_empty() {
+                return Err("allow_printing=no and allow_copying=no need a change_password".to_owned());
+            }
+            pdf::export_with(doc, &PdfOptions { pages, merge, settings, render, archive, lock }).map_err(|e| e.to_string())?
         }
+        "ps" => export::postscript(doc, &sheet_settings(doc, a)?),
+        "xps" => export::xps(doc, &sheet_settings(doc, a)?)?,
         "html" | "htm" => export::html(doc)?.into_bytes(),
         "docx" => export::docx(doc)?,
         "rtf" => export::rtf(doc),
@@ -880,10 +990,37 @@ fn background(s: &mut Session, a: &Args) -> Done {
     let p = s.doc.palette();
     let (from, to) = (a.color("color", &p)?.unwrap_or([255; 4]), a.color("to", &p)?);
     let at = page(s, a)?;
+    let mut fill =
+        a.get("texture").map(|n| textures::fill(n.trim()).ok_or_else(|| format!("there is no texture called {n}; see list.textures"))).transpose()?;
+    if let Some(path) = a.get("picture") {
+        let image = ImageBytes::new(import::read_capped(Path::new(path))?);
+        pubcraft_core::picture::decode(&image)?;
+        fill = Some(match a.get("fit").unwrap_or("fill") {
+            "fill" => FillStyle::cover(image),
+            "stretch" => FillStyle::picture(image, false),
+            "tile" => FillStyle::picture(image, true),
+            other => return Err(format!("fit must be fill, stretch or tile, not {other}")),
+        });
+    }
+    if let (Some(FillStyle::Picture { opacity, .. }), Some(t)) = (&mut fill, a.number("transparency")?) {
+        *opacity = (1.0 - t / 100.0).clamp(0.0, 1.0);
+    }
+    let color = to.map_or(PageBackground::Solid(from), |to| PageBackground::TopGradient(from, to));
+    let (all, master) = (a.flag("all")?.unwrap_or(false), a.flag("master")?.unwrap_or(false));
+    let id = s.doc.pages[at].master_id;
+    if master && !s.doc.masters.iter().any(|m| Some(m.id) == id) {
+        return Err("the page has no master page".to_owned());
+    }
     s.change("Background", |m| {
-        let page = &mut m.doc.pages[at];
-        page.background = to.map_or(PageBackground::Solid(from), |to| PageBackground::TopGradient(from, to));
-        page.background_fill = None;
+        if master {
+            for m in m.doc.masters.iter_mut().filter(|m| Some(m.id) == id) {
+                (m.background, m.background_fill) = (color, fill.clone());
+            }
+        } else {
+            for (_, p) in m.doc.pages.iter_mut().enumerate().filter(|(i, _)| all || *i == at) {
+                (p.background, p.background_fill) = (color, fill.clone());
+            }
+        }
     });
     done()
 }
@@ -945,9 +1082,11 @@ fn object_set(s: &mut Session, a: &Args) -> Done {
         None => None,
         Some(v) => {
             let mode = WrapMode::ALL.into_iter().find(|m| same(m.label(), v) || same(&format!("{m:?}"), v));
-            Some(mode.ok_or_else(|| format!("wrap must be none, square, tight or top-and-bottom, not {v}"))?)
+            Some(mode.ok_or_else(|| format!("wrap must be none, square, tight, through or top-and-bottom, not {v}"))?)
         }
     };
+    let side = a.one_of("wrap_side", &WrapSide::ALL.map(|s| (word(s), s)))?;
+    let gaps = a.get("wrap_gaps").map(|v| sides("wrap_gaps", v)).transpose()?;
     if width.is_some_and(|w| !(0.0..=500.0).contains(&w)) {
         return Err("line_width must be between 0 and 500 points".to_owned());
     }
@@ -976,9 +1115,213 @@ fn object_set(s: &mut Session, a: &Args) -> Done {
             o.props.link = Some(l.trim().to_owned()).filter(|l| !l.is_empty());
         }
         o.props.wrap = wrap.unwrap_or(o.props.wrap);
+        o.props.wrap_side = side.unwrap_or(o.props.wrap_side);
+        o.props.wrap_gaps = gaps.or(o.props.wrap_gaps);
         paint(o, fill, line, width);
     });
     Ok(s.doc.find_object(id).map_or(Value::Null, |o| object_json(o, false)))
+}
+
+/// The fill the parameters ask for.
+fn look_fill(a: &Args, p: &ColorPalette, now: Option<Rgba>) -> Result<Option<FillStyle>, String> {
+    let first = a.color("color", p)?.or(now.filter(|c| c[3] > 0)).unwrap_or(p.primary);
+    let second = a.color("color2", p)?.unwrap_or([255; 4]);
+    let stops = vec![GradientStop { at: 0.0, color: first }, GradientStop { at: 1.0, color: second }];
+    let from = match a.get("gradient_from") {
+        None | Some("middle") => [0.5, 0.5],
+        Some("top-left") => [0.0, 0.0],
+        Some("top-right") => [1.0, 0.0],
+        Some("bottom-left") => [0.0, 1.0],
+        Some("bottom-right") => [1.0, 1.0],
+        Some(v) => return Err(format!("gradient_from must be middle or a corner such as top-left, not {v}")),
+    };
+    let angle = a.number("gradient_angle")?.unwrap_or(90.0).rem_euclid(360.0);
+    let gradient = match a.get("gradient") {
+        None => None,
+        Some("linear") => Some(FillStyle::Linear { angle, stops }),
+        Some("radial") => Some(FillStyle::Radial { stops, from }),
+        Some("rectangular") => Some(FillStyle::Rectangular { stops, from }),
+        Some(v) => return Err(format!("gradient must be linear, radial or rectangular, not {v}")),
+    };
+    let pattern = a.one_of("pattern", &PatternKind::ALL.map(|k| (word(k), k)))?;
+    let texture =
+        a.get("texture").map(|n| textures::fill(n.trim()).ok_or_else(|| format!("there is no texture called {n}; see list.textures"))).transpose()?;
+    Ok(texture.or(pattern.map(|kind| FillStyle::Pattern { kind, fore: first, back: second })).or(gradient))
+}
+
+fn object_look(s: &mut Session, a: &Args) -> Done {
+    let target = id(s, a)?;
+    let p = s.doc.palette();
+    let o = object(s, a)?;
+    let now = match &o.kind {
+        PubObjectKind::Shape(s) => Some(s.fill),
+        PubObjectKind::TextBox(t) => Some(t.fill),
+        PubObjectKind::WordArt(w) => Some(w.fill),
+        _ => None,
+    };
+    let fill = look_fill(a, &p, now)?;
+    if fill.is_some() && now.is_none() {
+        return Err("only shapes, text boxes and WordArt have a fill".to_owned());
+    }
+    let dash = a.one_of("dash", &DashKind::ALL.map(|d| (word(d), d)))?;
+    let compound = a.one_of("compound", &Compound::ALL.map(|d| (word(d), d)))?;
+    let cap = a.one_of("cap", &LineCap::ALL.map(|d| (word(d), d)))?;
+    let join = a.one_of("join", &LineJoin::ALL.map(|d| (word(d), d)))?;
+    let heads = ArrowHead::ALL.map(|d| (word(d), d));
+    let (arrow_start, arrow_end) = (a.one_of("arrow_start", &heads)?, a.one_of("arrow_end", &heads)?);
+    let arrow_size = a.one_of("arrow_size", &Extent::ALL.map(|d| (word(d), d)))?;
+    let border = a.get("border_art").map(|n| if n == "none" { Ok(None) } else { shape_info(n).map(|i| Some(i.name.to_owned())) }).transpose()?;
+    let border_size = a.length("border_size")?.map(|v| v.clamp(2.0, 250.0));
+    let shadow = match a.get("shadow") {
+        None => None,
+        Some("none") => Some(None),
+        Some(n) => Some(Some(looks::shadow(n.trim()).ok_or_else(|| format!("there is no shadow called {n}; see list.shadows"))?)),
+    };
+    let shadow_color = a.color("shadow_color", &p)?;
+    let (glow, glow_size) = (a.color("glow", &p)?, a.length("glow_size")?.map(|v| v.clamp(0.0, 200.0)));
+    let reflection = a.number("reflection")?.map(|v| (v / 100.0).clamp(0.0, 1.0));
+    let away = a.length("reflection_distance")?.map(|v| v.clamp(0.0, 500.0));
+    let soft = a.length("soft_edge")?.map(|v| v.clamp(0.0, 200.0));
+    let mut kinds: Vec<(String, Option<BevelKind>)> = BevelKind::ALL.iter().map(|k| (word(k), Some(*k))).collect();
+    kinds.push(("none".to_owned(), None));
+    let (bevel, bevel_size) = (a.one_of("bevel", &kinds)?, a.length("bevel_size")?.map(|v| v.clamp(0.0, 200.0)));
+    let turn = a.get("turn").map(turned).transpose()?;
+    let (depth, depth_color) = (a.length("depth")?.map(|v| v.clamp(0.0, 10_000.0)), a.color("depth_color", &p)?);
+    s.reveal(target);
+    s.change("Format Object", |m| {
+        let Some(o) = m.doc.find_object_mut(target) else { return };
+        match &mut o.kind {
+            PubObjectKind::Shape(s) => {
+                if fill.is_some() {
+                    (s.style.fill, s.fill_end) = (fill, None);
+                }
+                (s.style.dash, s.dashed) = (dash.unwrap_or(s.style.dash), s.dashed && dash.is_none());
+                s.style.arrow_start = arrow_start.unwrap_or(s.style.arrow_start);
+                s.style.arrow_end = arrow_end.unwrap_or(s.style.arrow_end);
+                if let Some(e) = arrow_size {
+                    let size = HeadSize { width: e, length: e };
+                    (s.style.start_size, s.style.end_size) = (size, size);
+                }
+            }
+            PubObjectKind::WordArt(w) if fill.is_some() => w.style.fill = fill,
+            _ => {
+                o.props.fill = fill.or(o.props.fill.take());
+                o.props.dash = dash.unwrap_or(o.props.dash);
+            }
+        }
+        let props = &mut o.props;
+        let line = &mut props.line;
+        *line = LineLook { compound: compound.unwrap_or(line.compound), cap: cap.unwrap_or(line.cap), join: join.unwrap_or(line.join) };
+        if let Some(b) = border {
+            props.border_art = b.map(|shape| BorderArt { shape, size: 12.0, color: p.primary, ..BorderArt::default() });
+        }
+        if let (Some(b), Some(size)) = (&mut props.border_art, border_size) {
+            b.size = size;
+        }
+        if let Some(new) = shadow {
+            (props.shadow, o.shadow) = (new, false);
+        }
+        if let (Some(s), Some(c)) = (&mut props.shadow, shadow_color) {
+            s.color = c;
+        }
+        if glow.or(glow_size.map(|_| p.primary)).is_some() {
+            let was = props.glow.unwrap_or(Glow { color: p.primary, radius: 8.0 });
+            props.glow = Some(Glow { color: glow.unwrap_or(was.color), radius: glow_size.unwrap_or(was.radius) }).filter(|g| g.radius > 0.0);
+        }
+        if reflection.or(away).is_some() {
+            let was = props.reflection_fade.unwrap_or_default();
+            let size = reflection.unwrap_or(was.size);
+            props.reflection = if size > 0.0 { props.reflection.max(0.5) } else { 0.0 };
+            props.reflection_fade = (size > 0.0).then(|| Reflection { size, distance: away.unwrap_or(was.distance), ..was });
+        }
+        props.soft_edge = soft.unwrap_or(props.soft_edge);
+        if let Some(b) = bevel {
+            props.bevel = b.map(|kind| props.bevel.map_or(Bevel::of(kind), |was| Bevel { kind, ..was }));
+        }
+        if let (Some(b), Some(size)) = (&mut props.bevel, bevel_size) {
+            (b.width, b.height) = (size, size);
+        }
+        if let Some(d) = depth {
+            props.deepen(d);
+        }
+        if let Some((to, eye)) = turn {
+            props.turn_in_space(to, eye);
+        }
+        if let (Some(s), Some(c)) = (&mut props.solid, depth_color) {
+            s.color = Some(c);
+        }
+    });
+    Ok(s.doc.find_object(target).map_or(Value::Null, |o| object_json(o, false)))
+}
+
+fn turned(v: &str) -> Result<([f32; 2], f32), String> {
+    if let Some(t) = looks::turn(v.trim()) {
+        return Ok(t);
+    }
+    let both = v.split_once(',').and_then(|(x, y)| Some([x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?]));
+    let fine = both
+        .filter(|t| t.iter().all(|v| v.is_finite()))
+        .ok_or_else(|| format!("turn must be two angles such as `20, -30`, or one of list.turns, not {v}"))?;
+    Ok((fine.map(|v| v.rem_euclid(360.0)), 0.0))
+}
+
+/// One length for every side, or four from the left around.
+fn sides(name: &str, v: &str) -> Result<[f32; 4], String> {
+    let all = v.split(',').map(|p| crate::args::length(name, p)).collect::<Result<Vec<f32>, _>>()?;
+    let four = match all[..] {
+        [one] => [one; 4],
+        [l, t, r, b] => [l, t, r, b],
+        _ => return Err(format!("{name} takes one length or four")),
+    };
+    Ok(four.map(|g| g.clamp(0.0, 720.0)))
+}
+
+fn into_text(s: &mut Session, a: &Args) -> Done {
+    let id = id(s, a)?;
+    let home = a.whole("to")?.unwrap_or(0) as u64;
+    let place = a.one_of("place", &InlinePlace::ALL.map(|p| (word(p), p)))?.unwrap_or_default();
+    let head = s.doc.story_head(home);
+    let text = s.doc.find_object(head).and_then(text_of).map(|t| t.text.clone()).unwrap_or_default();
+    let at = match a.get("before") {
+        None => text.len(),
+        Some(w) => text.find(w).filter(|_| !w.is_empty()).ok_or_else(|| format!("the text does not say \u{201c}{w}\u{201d}"))?,
+    };
+    s.stop_editing();
+    s.put_object(id, home, at, place)?;
+    done()
+}
+
+fn out_of_text(s: &mut Session, a: &Args) -> Done {
+    let head = s.doc.story_head(id(s, a)?);
+    let mut ids = Vec::new();
+    while let Some(at) = s.doc.find_object(head).and_then(text_of).and_then(|t| t.text.find(OBJECT)) {
+        s.stop_editing();
+        s.reveal(head);
+        if ids.len() > 1000 || !s.start_editing(head, None) {
+            break;
+        }
+        if let Some(e) = &mut s.edit {
+            e.ed.place(at, false);
+        }
+        match s.move_out_of_text() {
+            Some(id) => ids.push(id),
+            None => break,
+        }
+    }
+    s.stop_editing();
+    if ids.is_empty() { Err("there is no object in that text".to_owned()) } else { Ok(json!({ "ids": ids })) }
+}
+
+/// A choice as scripts write it: its name in small letters with hyphens.
+fn word(v: impl std::fmt::Debug) -> String {
+    let mut out = String::new();
+    for c in format!("{v:?}").chars() {
+        if c.is_uppercase() && !out.is_empty() {
+            out.push('-');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
 }
 
 fn paint(o: &mut PubObject, fill: Option<Rgba>, line: Option<Rgba>, width: Option<f32>) {
@@ -1053,10 +1396,15 @@ fn align(s: &mut Session, a: &Args) -> Done {
     done()
 }
 
+/// The shape called `want`, however it is written.
+fn shape_info(want: &str) -> Result<&'static gallery::PresetInfo, String> {
+    let exact = gallery::SHAPES.iter().find(|i| i.name == want);
+    let info = exact.or_else(|| gallery::SHAPES.iter().find(|i| same(i.name, want) || same(i.label, want)));
+    info.ok_or_else(|| format!("there is no shape called {want}; see list.shapes"))
+}
+
 fn insert_shape(s: &mut Session, a: &Args) -> Done {
-    let want = a.text("shape")?;
-    let info = gallery::SHAPES.iter().find(|i| i.name == want).or_else(|| gallery::SHAPES.iter().find(|i| same(i.name, want) || same(i.label, want)));
-    let info = info.ok_or_else(|| format!("there is no shape called {want}; see list.shapes"))?;
+    let info = shape_info(a.text("shape")?)?;
     let p = s.doc.palette();
     let (fill, line) = (a.color("fill", &p)?, a.color("line", &p)?);
     let mut o = s.doc.new_shape(info.name, [0.0, 0.0, 108.0, 108.0]);
@@ -1256,6 +1604,49 @@ fn tab_stops(list: &str) -> Result<Vec<TabStop>, String> {
     Ok(TabStop::tidy(&out))
 }
 
+fn list_kind(v: &str) -> Result<ListKind, String> {
+    let v = v.trim();
+    if same(v, "none") {
+        return Ok(ListKind::None);
+    }
+    if let Some(b) = BulletStyle::ALL.into_iter().find(|b| same(&word(b), v)) {
+        return Ok(ListKind::Bullet(b));
+    }
+    if let Some(n) = NumberStyle::ALL.into_iter().find(|n| same(&word(n), v)) {
+        return Ok(ListKind::Number(n));
+    }
+    let mut chars = v.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if !c.is_alphanumeric() && !c.is_control() => Ok(ListKind::Bullet(BulletStyle::of_char(c))),
+        _ => {
+            let names = BulletStyle::ALL.iter().map(word).chain(NumberStyle::ALL.iter().map(word)).collect::<Vec<_>>().join(", ");
+            Err(format!("list must be none, one sign, or one of {names}; not {v}"))
+        }
+    }
+}
+
+/// The effects on letters the parameters ask for, or `None` when they ask for none of it.
+fn letter_look(a: &Args, p: &ColorPalette) -> Result<Option<TextLook>, String> {
+    let width = a.length("outline_width")?.map_or(0.75, |w| w.clamp(0.05, 50.0));
+    let shadow =
+        a.get("shadow").map(|n| looks::shadow(n.trim()).ok_or_else(|| format!("there is no shadow called {n}; see list.shadows"))).transpose()?;
+    let glow_size = a.length("glow_size")?.map_or(8.0, |v| v.clamp(0.0, 200.0));
+    let first = a.color("color", p)?.unwrap_or(p.primary);
+    let mirror = a.number("reflection")?.map(|v| (v / 100.0).clamp(0.0, 1.0)).filter(|v| *v > 0.0);
+    let hollow = a.flag("hollow")?.unwrap_or(false);
+    let look = TextLook {
+        fill: a.color("gradient_to", p)?.map(|to| FillStyle::two_color(90.0, first, to)),
+        hollow,
+        // Letters without both would not be there.
+        outline: a.color("outline", p)?.or(hollow.then_some(first)).map(|c| (c, width)),
+        glow: a.color("glow", p)?.map(|color| Glow { color, radius: glow_size }),
+        shadow,
+        reflection: mirror.map(|size| (0.5, Reflection { size, ..Reflection::default() })),
+        bevel: a.length("bevel_size")?.filter(|v| *v > 0.0).map(|v| Bevel { kind: BevelKind::Circle, width: v.min(50.0), height: v.min(50.0) }),
+    };
+    Ok((!look.is_plain() || a.flag("plain")? == Some(true)).then_some(look))
+}
+
 fn text_format(s: &mut Session, a: &Args) -> Done {
     let target = id(s, a)?;
     let p = s.doc.palette();
@@ -1269,8 +1660,27 @@ fn text_format(s: &mut Session, a: &Args) -> Done {
         underline: a.flag("underline")?,
         strike: a.flag("strike")?,
         link: a.get("link").map(str::to_owned),
+        underline_style: a.one_of("underline_style", &UnderlineStyle::ALL.map(|u| (word(u), u)))?,
+        tracking: a.number("spacing")?.map(|n| n.clamp(-50.0, 200.0)),
+        scale: a.number("scaling")?.map(|n| (n / 100.0).clamp(0.1, 6.0)),
+        caps: a.one_of("caps", &[Caps::None, Caps::SmallCaps, Caps::AllCaps].map(|c| (word(c), c)))?,
+        ligatures: a.one_of("ligatures", &Ligatures::ALL.map(|l| (word(l), l)))?,
+        figures: a.one_of("figures", &Figures::ALL.map(|f| (word(f), f)))?,
+        style_set: a.whole("style_set")?.map(|n| n.min(20) as u8),
+        swash: a.flag("swash")?,
+        alternates: a.flag("alternates")?,
+        kerning: a.flag("kerning")?,
+        lang: a.get("language").map(|l| l.trim().chars().take(20).collect()),
+        look: letter_look(a, &p)?.map(std::sync::Arc::new),
         ..Default::default()
     };
+    let chars = if chars.underline_style.is_some() && chars.underline.is_none() { CharPatch { underline: Some(true), ..chars } } else { chars };
+    let list = match a.get("list") {
+        None => None,
+        Some(v) => Some(list_kind(v)?),
+    };
+    let cap = a.whole("drop_cap")?;
+    let raised = a.whole("drop_cap_raised")?;
     let align = match a.get("align") {
         None => None,
         Some("left") => Some(TextAlign::Left),
@@ -1286,8 +1696,38 @@ fn text_format(s: &mut Session, a: &Args) -> Done {
         space_after: a.length("space_after")?.map(|n| n.clamp(0.0, 500.0)),
         tabs: a.get("tabs").map(tab_stops).transpose()?,
         on_baselines: a.flag("on_baselines")?,
+        list,
+        number_end: a.one_of("number_end", &NumberEnd::ALL.map(|e| (word(e), e)))?,
+        number_from: a.whole("number_from")?.map(|n| n.clamp(1, 1_000_000) as u32),
+        level: a.whole("level")?.map(|n| n.clamp(1, 9) as u8 - 1),
+        list_indent: a.length("list_indent")?.map(|n| n.clamp(0.0, 1000.0)),
+        indent_left: a.length("indent_left")?.map(|n| n.clamp(0.0, 5000.0)),
+        indent_right: a.length("indent_right")?.map(|n| n.clamp(0.0, 5000.0)),
+        first_line: a.length("first_line")?.map(|n| n.clamp(-5000.0, 5000.0)),
+        keep_next: a.flag("keep_next")?,
+        keep_lines: a.flag("keep_lines")?,
+        widows: a.flag("widows")?,
+        next_box: a.flag("next_box")?,
         ..Default::default()
     };
+    if cap.or(raised).is_some() {
+        let head = s.doc.story_head(target);
+        s.doc.find_object(head).and_then(text_of).ok_or("drop_cap works in text boxes and shapes")?;
+        s.reveal(head);
+        s.change("Drop Cap", |m| {
+            let Some(t) = m.doc.find_object_mut(head).and_then(pubcraft_core::ops::text_of_mut) else { return };
+            let old = t.rich.drop_cap.clone();
+            let lines = cap.map_or_else(|| old.as_ref().map_or(3, |d| d.lines), |n| n.min(30) as u8);
+            t.rich.drop_cap = (lines > 0).then(|| {
+                let new = DropCap { lines, letters: 1, ..DropCap::default() }.like(old.as_ref());
+                DropCap { raised: raised.map_or(new.raised, |r| r.min(usize::from(lines)) as u8), ..new }
+            });
+            m.doc.settle(head);
+        });
+        if chars.is_empty() && paras.is_empty() {
+            return done();
+        }
+    }
     if chars.is_empty() && paras.is_empty() {
         return Err("say what to change, such as bold=true".to_owned());
     }

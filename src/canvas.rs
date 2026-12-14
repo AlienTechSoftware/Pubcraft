@@ -22,6 +22,7 @@ use pubcraft_core::render::{RenderOptions, Renderer, object_bounds, object_outli
 use crate::app::App;
 use crate::commands as cmd;
 use crate::files::Purpose;
+use crate::lang::{tr, trf};
 use crate::pictures::image_of;
 use crate::theme::ThemeTokens;
 pub use pen::{Pen, PointEdit};
@@ -71,7 +72,7 @@ impl Map {
         let v = (p - self.origin) / self.z;
         [v.x, v.y]
     }
-    fn rect(&self, r: [f32; 4]) -> Rect {
+    pub fn rect(&self, r: [f32; 4]) -> Rect {
         Rect::from_min_size(self.screen([r[0], r[1]]), vec2(r[2], r[3]) * self.z)
     }
 }
@@ -144,6 +145,8 @@ pub struct Misspelled {
     pub range: (usize, usize),
     pub word: String,
     pub suggestions: Vec<String>,
+    /// The language it was checked in.
+    pub lang: String,
 }
 
 pub struct View {
@@ -482,6 +485,7 @@ impl App {
         }
         self.view.place(&self.s.doc);
         self.paint(ui, area);
+        self.announce(ui, canvas_id(), area);
         if self.prefs.show_rulers {
             paint_rulers(
                 &ui.painter().with_clip_rect(full),
@@ -1285,11 +1289,13 @@ impl App {
             let Some((t, ed)) = self.s.editing_story() else { return };
             let caret = ed.caret;
             let doc = &self.s.doc;
-            let wrong = self.proof.wrong(doc, &t.text).into_iter().find(|(a, b)| (*a..=*b).contains(&caret));
+            let marked = pubcraft_core::ops::languages(&t.text, &t.rich);
+            let wrong = self.proof.wrong(doc, &t.text, &marked).into_iter().find(|(a, b)| (*a..=*b).contains(&caret));
             if let Some(range) = wrong {
                 let word = t.text[range.0..range.1].to_owned();
-                let suggestions = self.proof.proofer(doc).suggest(&word, 6);
-                self.view.misspelled = Some(Misspelled { range, word, suggestions });
+                let lang = self.proof.language_at(doc, &marked, range.0);
+                let suggestions = self.proof.proofer(&lang).suggest(&word, 6);
+                self.view.misspelled = Some(Misspelled { range, word, suggestions, lang });
             }
         } else if !self.s.selection.contains(&o.id) {
             self.s.click(o.id, false);
@@ -1311,15 +1317,15 @@ impl App {
                     }
                 }
                 if m.suggestions.is_empty() {
-                    ui.label("No suggestions");
+                    ui.label(tr("No suggestions"));
                 }
-                if ui.button("Ignore All").clicked() {
-                    self.proof.ignore(&self.s.doc, &m.word);
+                if ui.button(tr("Ignore All")).clicked() {
+                    self.proof.ignore(&m.lang, &m.word);
                     used = true;
                 }
-                if ui.button("Add to Dictionary").clicked() {
-                    if let Err(e) = self.proof.learn(&self.s.doc, &m.word) {
-                        self.fail("Spelling", format!("The word could not be added: {e}"));
+                if ui.button(tr("Add to Dictionary")).clicked() {
+                    if let Err(e) = self.proof.learn(&m.lang, &m.word) {
+                        self.fail("Spelling", trf("The word could not be added: {error}", &[("error", &e)]));
                     }
                     used = true;
                 }
@@ -1340,37 +1346,53 @@ impl App {
                 for id in [cmd::FONT, cmd::PARAGRAPH, cmd::HYPERLINK, cmd::SYMBOL, cmd::THESAURUS] {
                     self.menu_cmd(ui, id);
                 }
+                if self.s.object_in_text().is_some() {
+                    ui.separator();
+                    self.in_text_menu(ui);
+                }
             } else if picked {
                 for id in [cmd::DUPLICATE, cmd::DELETE] {
                     self.menu_cmd(ui, id);
                 }
                 if let Some(PubObjectKind::Picture(_)) = self.s.selected().map(|o| &o.kind)
                     && let Some(id) = self.s.selected().map(|o| o.id)
-                    && ui.button("Change Picture...").clicked()
+                    && ui.button(tr("Change Picture...")).clicked()
                 {
                     self.ask_file(Purpose::ChangePicture(id));
                     ui.close();
                 }
+                if let Some(PubObjectKind::Picture(_)) = self.s.selected().map(|o| &o.kind) {
+                    ui.menu_button(tr("Apply to Background"), |ui| {
+                        for (label, id) in [("Fill", cmd::PICTURE_BEHIND), ("Tile", cmd::PICTURE_TILED)] {
+                            if ui.button(tr(label)).clicked() {
+                                self.run(id);
+                                ui.close();
+                            }
+                        }
+                    });
+                }
                 ui.separator();
-                ui.menu_button("Order", |ui| {
+                ui.menu_button(tr("Order"), |ui| {
                     for id in [cmd::BRING_FRONT, cmd::SEND_BACK, cmd::BRING_FORWARD, cmd::SEND_BACKWARD] {
                         self.menu_cmd(ui, id);
                     }
                 });
                 if self.view.points.is_some_and(|p| p.which == Points::Outline && p.node.is_some()) {
                     for (label, on) in [("Smooth Point", true), ("Corner Point", false)] {
-                        if ui.button(label).clicked() {
+                        if ui.button(tr(label)).clicked() {
                             self.smooth_point(on);
                             ui.close();
                         }
                     }
                 }
-                for id in [cmd::EDIT_POINTS, cmd::EDIT_WRAP, cmd::GROUP, cmd::UNGROUP, cmd::LOCK, cmd::HYPERLINK, cmd::KEEP_BLOCK] {
+                for id in
+                    [cmd::MOVE_INTO_TEXT, cmd::EDIT_POINTS, cmd::EDIT_WRAP, cmd::GROUP, cmd::UNGROUP, cmd::LOCK, cmd::HYPERLINK, cmd::KEEP_BLOCK]
+                {
                     self.menu_cmd(ui, id);
                 }
                 ui.separator();
             } else {
-                for id in [cmd::SELECT_ALL, cmd::INSERT_PAGE, cmd::PAGE_SETUP, cmd::LAYOUT_GUIDES] {
+                for id in [cmd::SELECT_ALL, cmd::INSERT_PAGE, cmd::PAGE_SETUP, cmd::LAYOUT_GUIDES, cmd::BACKGROUND_PICTURE] {
                     self.menu_cmd(ui, id);
                 }
             }
@@ -1492,7 +1514,7 @@ impl App {
             let name = self.s.doc.pages.get(self.s.doc.active_page).and_then(|p| p.master_id);
             let name = self.s.doc.masters.iter().find(|m| Some(m.id) == name).map_or("Master", |m| m.name.as_str());
             let at = area.right_top() + vec2(-10.0, 8.0);
-            let g = painter.layout_no_wrap(format!("Editing {name}"), FontId::proportional(12.0), Color32::WHITE);
+            let g = painter.layout_no_wrap(trf("Editing {name}", &[("name", &name)]), FontId::proportional(12.0), Color32::WHITE);
             let r = Rect::from_min_size(at - vec2(g.size().x + 16.0, 0.0), g.size() + vec2(16.0, 8.0));
             painter.rect_filled(r, 3.0, theme.accent);
             painter.galley(r.min + vec2(8.0, 4.0), g, Color32::WHITE);
@@ -1549,7 +1571,7 @@ impl App {
         let raw = self.s.edit.as_ref().map(|e| e.id);
         for id in ids {
             let Some(v) = self.s.view_of(id, None, raw.filter(|r| *r == id)) else { continue };
-            let wrong = self.proof.wrong(&self.s.doc, &v.chain.text);
+            let wrong = self.proof.wrong(&self.s.doc, &v.chain.text, &v.chain.languages);
             for (a, b) in wrong {
                 for [p, q] in v.underlines(a..b) {
                     let (p, q) = (map.screen(p), map.screen(q));

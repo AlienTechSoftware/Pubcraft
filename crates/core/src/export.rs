@@ -1,12 +1,19 @@
 //! Pictures of pages, web pages, plain text and the Pack and Go archive.
 
+mod flat;
+mod postscript;
+mod word;
+mod xps;
+
+pub use postscript::postscript;
+pub use xps::xps;
+
 use std::io::Write as _;
 
 use base64::Engine as _;
 
-use crate::model::{Publication, TextAlign};
+use crate::model::Publication;
 use crate::pdf::{self, PdfOptions};
-use crate::props::{TabAlign, TabLeader, TabStop};
 use crate::raster;
 use crate::render::{RenderOptions, Renderer};
 use crate::scene::{Node, Scene};
@@ -106,6 +113,10 @@ fn png_with_dpi(mut png: Vec<u8>, dpi: f32) -> Vec<u8> {
     png
 }
 
+fn failed_to_write(e: &impl std::fmt::Display) -> String {
+    format!("The file could not be written: {e}")
+}
+
 pub(crate) fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
@@ -123,7 +134,7 @@ pub(crate) fn scene_text(scene: &Scene) -> String {
                     *last = y;
                     out.push_str(&run.text);
                 }
-                Node::Group(g) if g.tint.is_none() => walk(&g.nodes, out, last),
+                Node::Group(g) if !g.is_echo() => walk(&g.nodes, out, last),
                 _ => {}
             }
         }
@@ -222,12 +233,12 @@ pub fn plain_text(doc: &Publication) -> String {
         if i > 0 {
             out.push('\n');
         }
-        for o in &p.objects {
+        for o in crate::reading::order(&p.objects).into_iter().map(|i| &p.objects[i]) {
             let text = match &o.kind {
                 K::WordArt(w) => w.text.clone(),
                 K::Table(t) => t.cells.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"),
                 K::BuildingBlock(b) => [b.title.as_str(), b.body.as_str()].join("\n"),
-                _ => crate::ops::text_of(o).map(|t| t.text.clone()).unwrap_or_default(),
+                _ => crate::ops::text_of(o).map(|t| crate::ops::words_only(&t.text)).unwrap_or_default(),
             };
             if !text.trim().is_empty() {
                 out.push_str(text.trim());
@@ -240,102 +251,11 @@ pub fn plain_text(doc: &Publication) -> String {
 
 /// The publication's text as a Word document.
 pub fn docx(doc: &Publication) -> Result<Vec<u8>, String> {
-    craft_docx::write(&word(doc)).map_err(|e| format!("The document could not be written: {e}"))
+    craft_docx::write(&word::document(doc)).map_err(|e| format!("The document could not be written: {e}"))
 }
 
 pub fn rtf(doc: &Publication) -> Vec<u8> {
-    craft_rtf::doc::export_with_generator(&word(doc), "Pubcraft").into_bytes()
-}
-
-fn word(doc: &Publication) -> craft_wordmodel::Document {
-    use crate::props::{Baseline, Caps};
-    use craft_wordmodel as w;
-    use craft_wordmodel::props::{TextColor, Underline, VertAlign};
-    let mut out = w::Document::default();
-    let mut styles = w::StyleSheet::builtin();
-    styles.add_default_gallery();
-    out.styles = std::sync::Arc::new(styles);
-    out.body.clear();
-    for o in doc.pages.iter().flat_map(|p| &p.objects) {
-        let Some(t) = crate::ops::text_of(o) else {
-            if let crate::model::PubObjectKind::WordArt(a) = &o.kind {
-                let para = w::Paragraph::with_text(&a.text, w::CharProps { size: Some(a.font_size), ..Default::default() });
-                out.body.push(std::sync::Arc::new(w::Block::Para(para)));
-            }
-            continue;
-        };
-        if t.text.trim().is_empty() {
-            continue;
-        }
-        let story = crate::layout::Story::of_box(t);
-        let mut at = 0;
-        for (i, line) in t.text.split('\n').enumerate() {
-            let mut p = w::Paragraph::new();
-            let st = story.para_style(i);
-            p.props.align = Some(match st.align {
-                TextAlign::Left => w::Align::Left,
-                TextAlign::Center => w::Align::Center,
-                TextAlign::Right => w::Align::Right,
-                TextAlign::Justify => w::Align::Justify,
-            });
-            (p.props.space_before, p.props.space_after) = (Some(st.space_before), Some(st.space_after));
-            (p.props.indent_left, p.props.indent_right) = (Some(st.indent_left), Some(st.indent_right));
-            p.props.indent_first = Some(st.first_line);
-            p.props.tabs = (!st.tabs.is_empty()).then(|| {
-                use w::props::{TabAlign as A, TabLeader as L};
-                let stop = |t: &TabStop| w::props::TabStop {
-                    pos: t.at,
-                    align: match t.align {
-                        TabAlign::Left => A::Left,
-                        TabAlign::Center => A::Center,
-                        TabAlign::Right => A::Right,
-                        TabAlign::Decimal => A::Decimal,
-                    },
-                    leader: match t.leader {
-                        TabLeader::None => L::None,
-                        TabLeader::Dots => L::Dot,
-                        TabLeader::Dashes => L::Hyphen,
-                        TabLeader::Line => L::Underscore,
-                    },
-                };
-                st.tabs.iter().map(stop).collect()
-            });
-            // Runs change where a span begins or ends.
-            let mut cuts = vec![at, at + line.len()];
-            cuts.extend(t.rich.spans.iter().flat_map(|s| [s.start, s.end]).filter(|c| *c > at && *c < at + line.len()));
-            cuts.sort_unstable();
-            cuts.dedup();
-            for c in cuts.windows(2) {
-                let Some(piece) = t.text.get(c[0]..c[1]) else { continue };
-                let cs = story.style_at(c[0]);
-                let text = piece.replace('\u{2028}', "\n").replace(w::para::OBJ, "");
-                let on = |b: bool| b.then_some(true);
-                let props = w::CharProps {
-                    font: Some(crate::layout::resolve_face(&cs.font, false, false).family.clone()).filter(|f| !f.is_empty()),
-                    size: Some(cs.size),
-                    bold: on(cs.bold),
-                    italic: on(cs.italic),
-                    underline: cs.underline.then_some(Underline::Single),
-                    strike: on(cs.strike),
-                    color: Some(TextColor::Rgb(w::Rgb(cs.color[0], cs.color[1], cs.color[2]))),
-                    vert_align: match cs.baseline {
-                        Baseline::Normal => None,
-                        Baseline::Superscript => Some(VertAlign::Superscript),
-                        Baseline::Subscript => Some(VertAlign::Subscript),
-                    },
-                    caps: on(cs.caps == Caps::AllCaps),
-                    small_caps: on(cs.caps == Caps::SmallCaps),
-                    ..Default::default()
-                };
-                p.runs.push(w::Run { len: text.len(), props });
-                p.text.push_str(&text);
-            }
-            at += line.len() + 1;
-            out.body.push(std::sync::Arc::new(w::Block::Para(p)));
-        }
-    }
-    out.core.title = doc.title.trim_end_matches(".pubx").to_owned();
-    out
+    craft_rtf::doc::export_with_generator(&word::document(doc), "Pubcraft").into_bytes()
 }
 
 /// Pack and Go: the publication, a PDF for the printer, its linked pictures and the fonts'
@@ -405,8 +325,7 @@ pub fn file_stem(title: &str) -> String {
 mod tests {
     use super::*;
     use crate::blocks;
-    use crate::model::{TemplateKind, VAlign};
-    use crate::props::CharPatch;
+    use crate::model::*;
 
     fn doc(text: &str) -> Publication {
         let mut d = Publication::from_template(TemplateKind::BlankLetter);
@@ -455,6 +374,34 @@ mod tests {
             }
             assert_eq!((s.rich.patch_at(11).bold, s.rich.patch_at(0).bold, s.size), (Some(true), None, Some(14.0)));
         }
+    }
+
+    #[test]
+    fn word_export_keeps_lists_tables_and_objects_in_text() {
+        let mut d = doc("one\ntwo\nthree");
+        let o = blocks::rectangle([0.0, 0.0, 40.0, 30.0], [9, 9, 9, 255], [0, 0, 0, 255], 1.0);
+        let t = crate::ops::text_of_mut(&mut d.pages[0].objects[0]).unwrap();
+        t.rich.format(0..3, &CharPatch { underline: Some(true), underline_style: Some(UnderlineStyle::Double), ..Default::default() });
+        let list = ParaPatch { list: Some(ListKind::Number(NumberStyle::Words)), number_end: Some(NumberEnd::Paren), ..Default::default() };
+        t.rich.format_paras(0..2, &ParaPatch { keep_next: Some(true), ..list });
+        t.rich.format_paras(2..3, &ParaPatch { list: Some(ListKind::Bullet(BulletStyle::Own('\u{2665}'))), ..Default::default() });
+        crate::ops::put_in_text(t, 5, InlinePlace::Right, o);
+        let mut table = d.new_table(2, 3, [72.0, 400.0, 300.0, 80.0]);
+        if let PubObjectKind::Table(t) = &mut table.kind {
+            t.cells[0][0] = "wide".into();
+            t.cells[1][2] = "last".into();
+            t.layout.merges.push(CellMerge { row: 0, col: 0, rows: 1, cols: 2 });
+        }
+        d.insert(table);
+        let s = crate::import::story_from_bytes(&docx(&d).unwrap()).unwrap();
+        assert_eq!(s.text.replace(OBJECT, ""), "one\ntwo\nthree\nwide\t\n\t\tlast\n");
+        assert_eq!(s.rich.patch_at(0).underline_style, Some(UnderlineStyle::Double));
+        let (a, b) = (s.rich.para(0), s.rich.para(2));
+        assert_eq!((a.list, a.number_end, a.keep_next), (Some(ListKind::Number(NumberStyle::Words)), Some(NumberEnd::Paren), Some(true)));
+        assert_eq!(b.list, Some(ListKind::Bullet(BulletStyle::Own('\u{2665}'))));
+        let o = s.rich.patch_at(s.text.find(OBJECT).unwrap()).object.unwrap();
+        assert_eq!((o.place, o.size()), (InlinePlace::Right, [41.0, 31.0]));
+        assert!(!rtf(&d).is_empty() && !plain_text(&d).contains(OBJECT));
     }
 
     #[test]

@@ -1,5 +1,7 @@
 //! PDF export: the pages' [`Scene`]s written with their fonts, vector shapes, pictures and links.
 
+mod tags;
+
 use std::collections::HashMap;
 
 use craft_pdf::write::backend::action::{Action, LinkAction};
@@ -14,6 +16,7 @@ use craft_pdf::write::backend::num::NormalizedF32;
 use craft_pdf::write::backend::outline::{Outline, OutlineNode};
 use craft_pdf::write::backend::page::PageSettings;
 use craft_pdf::write::backend::paint::{Fill, FillRule, LineCap, LineJoin, LinearGradient, Pattern, RadialGradient, SpreadMethod, Stop, StrokeDash};
+use craft_pdf::write::backend::pdf::PdfDocument;
 use craft_pdf::write::backend::surface::Surface;
 use craft_pdf::write::backend::text::{Font, GlyphId, KrillaGlyph};
 use craft_pdf::write::backend::{GroupColorSpace, OutputIntent};
@@ -43,6 +46,56 @@ pub struct PdfOptions {
     pub render: RenderOptions,
     /// For keeping: PDF/A-2b, with everything it needs to look the same in many years.
     pub archive: bool,
+    pub lock: Lock,
+}
+
+/// Who may open the file, and what those may do who have no more than the password for that.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Lock {
+    /// To open it. Empty: anyone can.
+    pub open: String,
+    /// To change it and what may be done with it. Empty: nothing is kept from anyone who can open it.
+    pub change: String,
+    pub no_printing: bool,
+    pub no_copying: bool,
+}
+
+impl Lock {
+    pub fn is_open(&self) -> bool {
+        self.open.is_empty() && self.change.is_empty()
+    }
+
+    /// The PDF, encrypted with AES-256.
+    fn close(&self, pdf: Vec<u8>) -> Result<Vec<u8>, String> {
+        use craft_pdf::cos::{Algorithm, Document, NewEncryption, SaveOptions, write_full};
+        let mut seed = [0u8; 32];
+        getrandom::fill(&mut seed).map_err(|e| format!("This computer gave no random numbers: {e}"))?;
+        // ISO 32000, table 22: print, change, copy, annotate, fill in, for a screen reader, put together, print well.
+        const ALL: i32 = 0b1111_0011_1100;
+        let mut may = ALL;
+        if !self.change.is_empty() {
+            may &= !(1 << 3 | 1 << 5 | 1 << 10);
+            if self.no_printing {
+                may &= !(1 << 2 | 1 << 11);
+            }
+            if self.no_copying {
+                may &= !(1 << 4);
+            }
+        }
+        let owner = if self.change.is_empty() { &self.open } else { &self.change };
+        let failed = |e: String| format!("The PDF could not be locked: {e}");
+        let mut doc = Document::open(std::sync::Arc::new(pdf)).map_err(|e| failed(e.to_string()))?;
+        doc.set_encryption(&NewEncryption {
+            algorithm: Algorithm::Aes256,
+            user_password: &self.open,
+            owner_password: owner,
+            permissions: may | !0xf3f,
+            encrypt_metadata: true,
+            seed,
+        })
+        .map_err(|e| failed(e.to_string()))?;
+        write_full(&doc, &SaveOptions::default()).map_err(|e| failed(e.to_string()))
+    }
 }
 
 /// The publication as its own pages, for reading on screen.
@@ -52,10 +105,8 @@ pub fn export(doc: &Publication) -> Result<Vec<u8>, WriteError> {
 }
 
 pub fn export_with(doc: &Publication, opts: &PdfOptions) -> Result<Vec<u8>, WriteError> {
-    if opts.settings.separations {
-        return separated(doc, opts);
-    }
-    composite(doc, opts)
+    let pdf = if opts.settings.separations { separated(doc, opts) } else { composite(doc, opts) }?;
+    if opts.lock.is_open() { Ok(pdf) } else { opts.lock.close(pdf).map_err(WriteError::BackendPanic) }
 }
 
 fn metadata(doc: &Publication) -> Metadata {
@@ -200,6 +251,8 @@ fn composite(doc: &Publication, opts: &PdfOptions) -> Result<Vec<u8>, WriteError
         let mut writer = Writer::new_with_language(settings, metadata, some(&doc.settings.language));
         let mut sheets = SheetRenderer::new(doc, opts.settings.clone(), opts.render.clone());
         let mut ink = Ink::new(&opts.settings, opts.archive);
+        // A press reads nothing.
+        ink.tags = (!press).then(|| tags::Tags::new(doc));
         let targets = Targets::new(doc, &plan);
         for sheet in &plan {
             let scene = sheets.sheet(sheet);
@@ -217,14 +270,27 @@ fn composite(doc: &Publication, opts: &PdfOptions) -> Result<Vec<u8>, WriteError
             let mut page = writer.document_mut().start_page_with(page_settings);
             let mut surface = page.surface();
             ink.draw(&mut surface, &scene.nodes)?;
+            if let Some(t) = &mut ink.tags {
+                t.end_page(&mut surface);
+            }
             surface.finish();
             let mut links = Vec::new();
             collect_links(&scene.nodes, Affine::IDENTITY, &mut links);
             for (rect, target) in links {
                 let r = PdfRect::from_ltrb(rect.x0 as f32, rect.y0 as f32, rect.x1 as f32, rect.y1 as f32);
                 if let (Some(r), Some(t)) = (r, targets.find(&target)) {
-                    page.add_annotation(Annotation::new_link(LinkAnnotation::new(r, t), Some(target)));
+                    let note = Annotation::new_link(LinkAnnotation::new(r, t), Some(target.clone()));
+                    match &mut ink.tags {
+                        Some(tags) => {
+                            let id = page.add_tagged_annotation(note);
+                            tags.link(&target, id);
+                        }
+                        None => page.add_annotation(note),
+                    }
                 }
+            }
+            if let Some(t) = &mut ink.tags {
+                t.finish_page();
             }
             page.finish();
         }
@@ -233,6 +299,9 @@ fn composite(doc: &Publication, opts: &PdfOptions) -> Result<Vec<u8>, WriteError
             outline.push_child(OutlineNode::new(name, dest));
         }
         writer.document_mut().set_outline(outline);
+        if let Some(t) = ink.tags.take() {
+            writer.document_mut().set_tag_tree(t.tree(some(&doc.settings.language)));
+        }
         writer.finish()
     })
 }
@@ -282,7 +351,7 @@ fn collect_links(nodes: &[Node], m: Affine, out: &mut Vec<(Rect, String)>) {
     for n in nodes {
         match n {
             Node::Link { rect, target } => out.push((m.transform_rect_bbox(*rect), target.clone())),
-            Node::Group(g) if g.tint.is_none() => collect_links(&g.nodes, m * g.transform, out),
+            Node::Group(g) if !g.is_echo() => collect_links(&g.nodes, m * g.transform, out),
             _ => {}
         }
     }
@@ -320,6 +389,8 @@ struct Ink {
     marks: bool,
     fonts: HashMap<u32, Font>,
     images: HashMap<usize, (Picture, Image)>,
+    tags: Option<tags::Tags>,
+    drawings: HashMap<usize, Option<PdfDocument>>,
 }
 
 impl Ink {
@@ -327,7 +398,7 @@ impl Ink {
         // Mixing inks takes a little program, which PDF/A does not allow.
         let inks = if archive && settings.inks.has_spots() { InkMode::Process } else { settings.inks };
         let press = Press::new(inks, &settings.spots);
-        Self { press, archive, marks: false, fonts: HashMap::new(), images: HashMap::new() }
+        Self { press, archive, marks: false, fonts: HashMap::new(), images: HashMap::new(), tags: None, drawings: HashMap::new() }
     }
 
     fn color(&self, c: Rgba) -> Color {
@@ -341,6 +412,9 @@ impl Ink {
 
     fn draw(&mut self, s: &mut Surface<'_>, nodes: &[Node]) -> Result<(), WriteError> {
         for n in nodes {
+            if let Some(t) = self.tags.as_mut().filter(|_| !matches!(n, Node::Link { .. } | Node::Group(_))) {
+                t.mark(s, if let Node::Glyphs(r) = n { r.link.as_deref() } else { None });
+            }
             match n {
                 Node::Link { .. } => {}
                 Node::Path { path, fill, even_odd, stroke } => {
@@ -365,7 +439,19 @@ impl Ink {
         if g.opacity <= 0.0 {
             return Ok(());
         }
-        if g.tint.is_some() || g.blur > 0.0 {
+        let was = self.tags.as_mut().map(|t| t.enter(s, g));
+        let done = self.group_inside(s, g);
+        if let (Some(t), Some(was)) = (&mut self.tags, was) {
+            t.leave(s, was);
+        }
+        done
+    }
+
+    fn group_inside(&mut self, s: &mut Surface<'_>, g: &Group) -> Result<(), WriteError> {
+        if g.is_effect() {
+            if let Some(t) = &mut self.tags {
+                t.mark(s, None);
+            }
             self.effect(s, g);
             return Ok(());
         }
@@ -387,6 +473,9 @@ impl Ink {
         self.marks |= g.registration;
         let drawn = self.draw(s, &g.nodes);
         self.marks = was;
+        if let Some(t) = &mut self.tags {
+            t.pause(s);
+        }
         for _ in 0..pushed {
             s.pop();
         }
@@ -434,6 +523,20 @@ impl Ink {
     fn picture(&mut self, s: &mut Surface<'_>, p: &Picture, r: Rect) {
         let Some(size) = Size::from_wh(r.width() as f32, r.height() as f32) else { return };
         let key = std::sync::Arc::as_ptr(&p.pixels) as usize;
+        // A drawing goes in as it is. For a press its colours have to become inks first, and what is
+        // kept for long must not depend on it.
+        if self.press.is_rgb()
+            && !self.archive
+            && let Some(b) = p.source.as_ref().filter(|b| b.starts_with(b"%PDF"))
+        {
+            let doc = self.drawings.entry(key).or_insert_with(|| craft_pdf::open_slice(b, None).ok().map(|d| PdfDocument::new(d.into())));
+            if let Some(doc) = doc {
+                s.push_transform(&Transform::from_translate(r.x0 as f32, r.y0 as f32));
+                s.draw_pdf_page(doc, size, 0);
+                s.pop();
+                return;
+            }
+        }
         let (_, image) = self.images.entry(key).or_insert_with(|| {
             if let Some(i) = Some(&self.press).filter(|p| !p.is_rgb()).and_then(|press| press.picture(&p.pixels)) {
                 return (p.clone(), i);
@@ -454,12 +557,14 @@ impl Ink {
 }
 
 impl Ink {
-    /// A shadow or glow, drawn as a picture.
+    /// A shadow, a glow or another effect, drawn as a picture.
     fn effect(&self, s: &mut Surface<'_>, g: &Group) {
-        let pad = f64::from(g.blur) * 2.0 + 1.0;
+        let pad = f64::from(g.blur) * 2.0 + f64::from(g.grow) + 1.0;
         let Some(b) = raster::bounds(&g.nodes, g.transform) else { return };
         let b = b.inflate(pad, pad);
-        let k = (EFFECT_DPI / 72.0).min(4000.0 / b.width().max(b.height()).max(1.0) as f32);
+        // What keeps its own colours shows its details.
+        let dpi = if g.tint.is_some() { EFFECT_DPI } else { EFFECT_DPI * 1.5 };
+        let k = (dpi / 72.0).min(4000.0 / b.width().max(b.height()).max(1.0) as f32);
         let scene = Scene { size: [0.0; 2], nodes: vec![Node::Group(g.clone())] };
         let region = [b.x0 as f32, b.y0 as f32, b.width() as f32, b.height() as f32];
         let Some(map) = raster::render(&scene, &raster::Target { region, scale: k, paper: None, clip_to_page: false }) else { return };
@@ -511,7 +616,7 @@ impl Ink {
                     s.set_fill(Some(Fill { paint: self.color(*back).into(), opacity: alpha(f32::from(back[3]) / 255.0), rule }));
                     s.draw_path(p);
                 }
-                let Some(lines) = to_path(&raster::pattern_paths(*kind)) else { return };
+                let Some(lines) = to_path(&crate::patterns::paths(*kind)) else { return };
                 let mut sb = s.stream_builder();
                 {
                     let mut tile = sb.surface();
@@ -519,7 +624,7 @@ impl Ink {
                     tile.draw_path(&lines);
                     tile.finish();
                 }
-                let t = raster::PATTERN_TILE;
+                let t = crate::patterns::tile(*kind);
                 let pattern = Pattern { stream: sb.finish(), transform: Transform::identity(), width: t, height: t };
                 (pattern.into(), f32::from(fore[3]) / 255.0)
             }
@@ -538,8 +643,16 @@ impl Ink {
             paint: self.color(st.color).into(),
             width: st.width,
             miter_limit: 8.0,
-            line_cap: if st.round { LineCap::Round } else { LineCap::Butt },
-            line_join: if st.round { LineJoin::Round } else { LineJoin::Miter },
+            line_cap: match st.cap {
+                crate::props::LineCap::Flat => LineCap::Butt,
+                crate::props::LineCap::Round => LineCap::Round,
+                crate::props::LineCap::Square => LineCap::Square,
+            },
+            line_join: match st.join {
+                crate::props::LineJoin::Miter => LineJoin::Miter,
+                crate::props::LineJoin::Round => LineJoin::Round,
+                crate::props::LineJoin::Bevel => LineJoin::Bevel,
+            },
             opacity: alpha(f32::from(st.color[3]) / 255.0),
             dash: (!st.dash.is_empty()).then(|| StrokeDash { array: st.dash.clone(), offset: 0.0 }),
         }));

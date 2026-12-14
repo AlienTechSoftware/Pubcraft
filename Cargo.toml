@@ -37,18 +37,19 @@ winresource = "0.1"
 # The interface shell and its platform services. This is the newest craft-libs revision with the
 # craft-ui 0.1 API the app is written against; every crate that touches egui stays on it.
 craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["serde", "system_fonts"] }
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
 craft-window = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
 craft-menu = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
 craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["ui"] }
-craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c", default-features = false, features = ["write-pdf", "write-simple-text"] }
+craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c", default-features = false, features = ["write-pdf", "write-simple-text", "cos", "crypt", "read", "raster"] }
 craft-prepress = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-cms = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-print = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
 craft-settings = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
 craft-quit = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
 craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
-# Hyphenation, line-break opportunities and bidi for the text composer.
-craft-typeset = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", package = "craft-text" }
+# Hyphenation in some fifty languages, line-break opportunities and bidi for the text composer.
+craft-typeset = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", package = "craft-text", features = ["all-languages"] }
 
 # File formats and data with no interface code, from a newer craft-libs revision (the one
 # DesignCraft ships on). None of these may depend on egui: `cargo xtask layers` checks it.
@@ -66,6 +67,11 @@ craft-flow = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0
 craft-mime = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-metafile = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-eps = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-ps = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c", features = ["read", "write"] }
+# What the signs of Symbol, Wingdings and Webdings are in Unicode.
+craft-doc-binary = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-xls = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-math = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-markdown = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 
 [package]
@@ -102,6 +108,7 @@ serde_json = { workspace = true }
 chrono = { workspace = true }
 rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
 craft-ui = { workspace = true }
+craft-i18n = { workspace = true }
 craft-window = { workspace = true }
 craft-menu = { workspace = true }
 craft-keymap = { workspace = true }

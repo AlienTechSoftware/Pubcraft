@@ -138,6 +138,14 @@ pub fn feature(tag: &str) -> Option<Feature> {
     Some(Feature::new(Tag::new(&[b[0], b[1], b[2], b[3]]), on as u32, ..))
 }
 
+/// The letter features a font has beyond its usual letters: `"ss01"`, `"swsh"`, `"onum"`.
+pub fn features_of(face: &FontFace) -> std::collections::BTreeSet<String> {
+    use skrifa::raw::TableProvider as _;
+    let Some(font) = face.skrifa() else { return Default::default() };
+    let Ok(list) = font.gsub().and_then(|t| t.feature_list()) else { return Default::default() };
+    list.feature_records().iter().map(|r| r.feature_tag().to_string()).collect()
+}
+
 /// A strong right-to-left character (Hebrew, Arabic, …)?
 pub fn is_rtl(c: char) -> bool {
     use unicode_bidi::BidiClass::{AL, R};

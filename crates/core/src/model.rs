@@ -967,6 +967,8 @@ pub struct BuildingBlockData {
     pub text_color: [u8; 4],
 }
 
+// Most objects are text boxes, so a box around the largest variant would save little.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum PubObjectKind {
     TextBox(TextBoxData),
@@ -1008,10 +1010,30 @@ pub struct PubObject {
     pub props: ObjectProps,
 }
 
+impl PubObject {
+    /// How far its outline reaches out of its box: half the line's width.
+    pub fn half_outline(&self) -> f32 {
+        let (width, color) = match &self.kind {
+            PubObjectKind::TextBox(t) => (t.stroke_width, t.stroke),
+            PubObjectKind::Shape(s) => (s.stroke_width, s.stroke),
+            PubObjectKind::Picture(p) => (p.border_width, p.border_color),
+            _ => return 0.0,
+        };
+        if width.is_finite() && color[3] > 0 { width.clamp(0.0, 200.0) / 2.0 } else { 0.0 }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PageBackground {
     Solid([u8; 4]),
     TopGradient([u8; 4], [u8; 4]),
+}
+
+impl PageBackground {
+    /// Whether nothing is drawn for it.
+    pub fn is_paper(&self) -> bool {
+        matches!(self, Self::Solid([255, 255, 255, _] | [_, _, _, 0]))
+    }
 }
 
 impl Default for PageBackground {
@@ -1213,6 +1235,11 @@ pub struct MasterPage {
     pub show_page_number: bool,
     pub accent: [u8; 4],
     pub objects: Vec<PubObject>,
+    /// What is behind the pages that have no background of their own.
+    #[serde(default, skip_serializing_if = "PageBackground::is_paper")]
+    pub background: PageBackground,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_fill: Option<FillStyle>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1549,6 +1576,8 @@ fn build_blank_template(title: &str, page_size: PageSizePreset, orientation: Ori
         business_info: BusinessInfo::default(),
         mail_merge: MailMergeState::default(),
         masters: vec![MasterPage {
+            background: PageBackground::default(),
+            background_fill: None,
             id: 1,
             name: "Master A".to_owned(),
             header_text: String::new(),
@@ -1577,6 +1606,8 @@ fn build_blank_template(title: &str, page_size: PageSizePreset, orientation: Ori
 fn build_newsletter_template() -> Publication {
     let pal = ColorSchemeId::Metro.palette();
     let master = MasterPage {
+        background: PageBackground::default(),
+        background_fill: None,
         id: 1,
         name: "Master A".to_owned(),
         header_text: "NORTHWOOD COMMUNITY QUARTERLY".to_owned(),

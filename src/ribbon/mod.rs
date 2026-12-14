@@ -3,6 +3,7 @@
 mod format;
 mod home;
 mod insert;
+mod looks;
 mod page;
 mod table;
 
@@ -15,6 +16,7 @@ use pubcraft_core::model::*;
 use crate::app::App;
 use crate::canvas::{Pen, Tool, Zoom};
 use crate::commands as cmd;
+use crate::lang::{tr, trf};
 use crate::widgets::{self as w, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +161,7 @@ impl App {
     /// A command as a menu entry, with its tick and shortcut.
     pub fn menu_cmd(&mut self, ui: &mut Ui, id: &str) {
         let (enabled, on) = self.state_of(id);
-        let title = cmd::COMMANDS.iter().find(|c| c.0 == id).map_or("", |c| c.1);
+        let title = cmd::COMMANDS.iter().find(|c| c.0 == id).map_or("", |c| tr(c.1));
         let b = egui::Button::selectable(on == Some(true), title).shortcut_text(self.keys_of(id).unwrap_or_default());
         if ui.add_enabled(enabled, b).clicked() {
             self.run(id);
@@ -183,7 +185,7 @@ impl App {
                             _ => None,
                         };
                         if let Some(l) = step {
-                            tip = tip.replacen(" (", &format!(" {l} ("), 1);
+                            tip = tip.replacen(" (", &format!(" {} (", tr(l)), 1);
                         }
                         let on = self.state_of(id).0;
                         let b = ui.add_enabled_ui(on, |ui| {
@@ -195,13 +197,13 @@ impl App {
                             self.run(id);
                         }
                     }
-                    let b = IconButton::new("Customize this bar", vec2(20.0, 20.0), &style);
+                    let b = IconButton::new(tr("Customize this bar"), vec2(20.0, 20.0), &style);
                     let b = b.show(ui, |ui, r, tint| {
                         let c = r.center();
                         let pts = vec![pos2(c.x - 3.5, c.y - 1.5), pos2(c.x + 3.5, c.y - 1.5), pos2(c.x, c.y + 3.0)];
                         ui.painter().add(egui::Shape::convex_polygon(pts, tint, Stroke::NONE));
                     });
-                    let b = b.on_hover_text("Customize this bar");
+                    let b = b.on_hover_text(tr("Customize this bar"));
                     w::menu(&b, true, |ui| self.quick_menu(ui));
                     if self.prefs.show_classic_menu {
                         let bar = self.menu_bar();
@@ -252,7 +254,7 @@ impl App {
             let title = cmd::COMMANDS.iter().find(|c| c.0 == *id).map_or("", |c| c.1);
             let at = self.prefs.quick.iter().position(|q| q == id);
             let mut on = at.is_some();
-            if ui.checkbox(&mut on, title.trim_end_matches("...")).clicked() {
+            if ui.checkbox(&mut on, tr(title).trim_end_matches("...")).clicked() {
                 match at {
                     Some(i) => drop(self.prefs.quick.remove(i)),
                     None => self.prefs.quick.push((*id).to_owned()),
@@ -260,7 +262,7 @@ impl App {
             }
         }
         ui.separator();
-        ui.checkbox(&mut self.prefs.show_classic_menu, "Menu bar");
+        ui.checkbox(&mut self.prefs.show_classic_menu, tr("Menu bar"));
         if was != self.prefs {
             self.save_prefs();
         }
@@ -287,12 +289,13 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(4.0);
-            let file = ui.add(flat("  File  ", theme.title_fg, Color32::TRANSPARENT, 52.0));
+            let file = ui.add(flat(&format!("  {}  ", tr("File")), theme.title_fg, Color32::TRANSPARENT, 52.0));
             self.tab_tip(ui, file.rect, 'F');
             if file.clicked() {
                 self.backstage = Some(crate::backstage::BackstageTab::Info);
             }
-            let widths: Vec<f32> = tabs.iter().map(|t| t.label().len() as f32 * 7.0 + 22.0).collect();
+            let widths: Vec<f32> =
+                tabs.iter().map(|t| tr(t.label()).chars().map(|c| if c > '\u{2e80}' { 2 } else { 1 }).sum::<usize>() as f32 * 7.0 + 22.0).collect();
             let at = tabs.iter().position(|t| *t == self.tab).unwrap_or(0);
             let fit = fit_whole(&widths, at, (ui.available_width() - 24.0).max(160.0), 32.0);
             for (i, width) in fit.shown {
@@ -308,15 +311,15 @@ impl App {
                     Color32::TRANSPARENT
                 };
                 let fg = if on { theme.accent } else { theme.title_fg };
-                let b = ui.add(flat(t.label(), fg, bg, width));
-                b.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, t.label()));
+                let b = ui.add(flat(tr(t.label()), fg, bg, width));
+                b.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, tr(t.label())));
                 self.tab_tip(ui, b.rect, t.key());
                 if b.clicked() {
                     self.tab = t;
                 }
             }
             if !fit.overflow.is_empty() {
-                let b = ui.add(flat("\u{bb}", theme.title_fg, Color32::TRANSPARENT, 28.0)).on_hover_text("More tabs");
+                let b = ui.add(flat("\u{bb}", theme.title_fg, Color32::TRANSPARENT, 28.0)).on_hover_text(tr("More tabs"));
                 w::menu(&b, false, |ui| {
                     for i in fit.overflow {
                         if w::item(ui, tabs[i].label()) {
@@ -338,8 +341,11 @@ impl App {
                 let d = &self.s.doc;
                 let mut go = false;
                 go |= ui
-                    .add(egui::Label::new(text(format!("Page: {} of {}", d.active_page + 1, d.pages.len()))).sense(egui::Sense::click()))
-                    .on_hover_text("Go to page")
+                    .add(
+                        egui::Label::new(text(trf("Page: {n} of {all}", &[("n", &(d.active_page + 1)), ("all", &d.pages.len())])))
+                            .sense(egui::Sense::click()),
+                    )
+                    .on_hover_text(tr("Go to page"))
                     .clicked();
                 ui.separator();
                 if let Some([x, y]) = self.view.cursor {
@@ -348,13 +354,13 @@ impl App {
                 }
                 if let Some(o) = self.s.selected() {
                     let [_, _, ow, oh] = o.rect_pt;
-                    let l = text(format!("{}  ({} \u{d7} {})", o.name, unit.format(ow), unit.format(oh)));
-                    if ui.add(egui::Label::new(l).sense(egui::Sense::click())).on_hover_text("Size and position").clicked() {
+                    let l = text(format!("{}  ({} \u{d7} {})", tr(&o.name), unit.format(ow), unit.format(oh)));
+                    if ui.add(egui::Label::new(l).sense(egui::Sense::click())).on_hover_text(tr("Size and position")).clicked() {
                         self.run(cmd::OBJECT);
                     }
                     ui.separator();
                 } else if self.s.selection.len() > 1 {
-                    ui.label(text(format!("{} objects", self.s.selection.len())));
+                    ui.label(text(trf("{n} objects", &[("n", &self.s.selection.len())])));
                     ui.separator();
                 }
                 if go {
@@ -377,7 +383,7 @@ impl App {
                     }
                     _ => Some("Drag on the page to draw it. Esc cancels."),
                 };
-                let say = self.toast().map(str::to_owned).or(hint.map(str::to_owned));
+                let say = self.toast().map(str::to_owned).or(hint.map(|h| tr(h).to_owned()));
                 if let Some(t) = say {
                     ui.label(RichText::new(t).color(if theme.dark { theme.status_fg } else { theme.accent }).size(11.0));
                 }
@@ -393,8 +399,8 @@ impl App {
         self.status_tool(ui, &style, "zoom_fit", cmd::ZOOM_FIT, false);
         let pct = format!("{:.0}%", self.view.percent());
         let b = ui.add(egui::Button::new(RichText::new(pct).size(11.0).color(theme.status_fg)).frame(false).min_size(vec2(38.0, 16.0)));
-        w::menu(&b.on_hover_text("Zoom"), false, |ui| self.zoom_menu(ui));
-        if ui.small_button("+").on_hover_text("Zoom in").clicked() {
+        w::menu(&b.on_hover_text(tr("Zoom")), false, |ui| self.zoom_menu(ui));
+        if ui.small_button("+").on_hover_text(tr("Zoom in")).clicked() {
             self.run(cmd::ZOOM_IN);
         }
         let mut z = self.view.percent().log2();
@@ -403,7 +409,7 @@ impl App {
         if ui.add(slider).changed() {
             self.view.zoom_to(Zoom::Percent(z.exp2()));
         }
-        if ui.small_button("\u{2212}").on_hover_text("Zoom out").clicked() {
+        if ui.small_button("\u{2212}").on_hover_text(tr("Zoom out")).clicked() {
             self.run(cmd::ZOOM_OUT);
         }
         ui.separator();
@@ -463,7 +469,7 @@ impl App {
                 ui.vertical(|ui| {
                     for (label, id) in set {
                         let mut on = self.state_of(id).1 == Some(true);
-                        let b = ui.checkbox(&mut on, RichText::new(*label).size(11.0)).on_hover_text(self.tip(id));
+                        let b = ui.checkbox(&mut on, RichText::new(tr(label)).size(11.0)).on_hover_text(self.tip(id));
                         crate::keytips::offer(ui, &b, label);
                         if b.changed() {
                             self.run(id);
@@ -511,7 +517,10 @@ impl App {
             self.big_cmd(ui, "Thesaurus", "thesaurus", cmd::THESAURUS);
             self.big_cmd(ui, "Word\nCount", "count", cmd::WORD_COUNT);
             let on = self.prefs.check_spelling;
-            if w::big(ui, &t, "Mark\nMistakes", "underline", State::on(on), false).on_hover_text("Underline misspelled words as you type").clicked() {
+            if w::big(ui, &t, "Mark\nMistakes", "underline", State::on(on), false)
+                .on_hover_text(tr("Underline misspelled words as you type"))
+                .clicked()
+            {
                 self.prefs.check_spelling = !on;
                 self.save_prefs();
             }
@@ -521,6 +530,7 @@ impl App {
             w::menu(&b, true, |ui| {
                 let now = self.s.doc.settings.language.clone();
                 let all = self.proof.languages();
+                w::heading(ui, &t, "The publication");
                 w::gallery(ui, 220.0, 320.0, |ui| {
                     if w::check(ui, "Automatic", now.is_empty()) {
                         self.s.change("Language", |m| m.doc.settings.language.clear());
@@ -531,9 +541,37 @@ impl App {
                         }
                     }
                     if all.is_empty() {
-                        ui.label("No dictionaries were found on this computer.");
+                        ui.label(tr("No dictionaries were found on this computer."));
                     }
                 });
+            });
+            let here = self.s.text_style().map(|s| s.0.lang);
+            let b = w::big(ui, &t, "Selected\nText", "language", State::enabled(here.is_some()), true);
+            let b = b.on_hover_text(tr("The language the selected text is in, for spelling and hyphenation"));
+            w::menu(&b, false, |ui| {
+                let here = here.unwrap_or_default();
+                let mut to = None;
+                if w::check(ui, "As the publication", here.is_empty()) {
+                    to = Some(String::new());
+                }
+                if w::check(ui, "Do not check", here == crate::proof::NO_LANGUAGE) {
+                    to = Some(crate::proof::NO_LANGUAGE.to_owned());
+                }
+                let mut all: Vec<String> = self.proof.languages();
+                let more = pubcraft_core::layout::HYPHENATED.iter().filter(|h| !all.iter().any(|a| pubcraft_proofing::primary(a) == **h));
+                let more: Vec<String> = more.map(|h| (*h).to_owned()).collect();
+                all.extend(more);
+                all.sort_by_key(|tag| pubcraft_proofing::display_name(tag));
+                w::gallery(ui, 220.0, 320.0, |ui| {
+                    for tag in &all {
+                        if w::check(ui, &pubcraft_proofing::display_name(tag), here == *tag) {
+                            to = Some(tag.clone());
+                        }
+                    }
+                });
+                if let Some(lang) = to {
+                    self.s.format("Language", &CharPatch { lang: Some(lang), ..Default::default() });
+                }
             });
         });
         w::group(ui, &t, "Checks", None, |ui| {
@@ -548,7 +586,7 @@ impl App {
                 self.dialogs.push(crate::dialogs::Dialog::Shortcuts(Box::default()));
             }
             if w::big(ui, &t, "About\nPubcraft", "template", State::default(), false).clicked() {
-                let text = format!("Pubcraft {}\n\nDesktop publishing in pure Rust.", env!("CARGO_PKG_VERSION"));
+                let text = format!("Pubcraft {}\n\n{}", env!("CARGO_PKG_VERSION"), tr("Desktop publishing in pure Rust."));
                 self.dialogs.push(crate::dialogs::Dialog::Message { title: "About Pubcraft".into(), text });
             }
         });

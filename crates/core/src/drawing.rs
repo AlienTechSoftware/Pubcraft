@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::io::Read as _;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use craft_metafile::{Cap, ClipPath, HAlign, Item, Text, Tile, VAlign, bez_path};
+use craft_metafile::{Cap, ClipPath, HAlign, Item, Join, Text, Tile, VAlign, bez_path};
 use image::RgbaImage;
 use kurbo::{Affine, BezPath, Rect, Shape as _};
 
 use crate::layout::{CharStyle, GlyphRun, resolve_face, simple_run};
-use crate::props::{ImageBytes, Rgba};
+use crate::props::{ImageBytes, LineCap, LineJoin, Rgba};
 use crate::scene::{Group, Node, Paint, Picture, Scene, Stroke, rect_path};
 
 /// Most a packed drawing may unpack to.
@@ -81,8 +81,12 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
     Ok(Drawing { size: [pic.width, pic.height], nodes: nodes(&pic) })
 }
 
-/// The preview an EPS file carries. Its program is not run.
+/// What an EPS file draws, or the preview it carries when its program cannot be run.
 fn eps(bytes: &[u8]) -> Result<Drawing, String> {
+    let limits = craft_ps::read::Limits { fallback_font: Some(font_like), ..craft_ps::read::Limits::default() };
+    if let Some(d) = craft_ps::read::eps_to_pdf(bytes, limits).ok().and_then(|made| of_pdf(made.pdf)) {
+        return Ok(d);
+    }
     let parts = craft_eps::sections(bytes).map_err(|e| e.to_string())?;
     let frame = craft_eps::Comments::read(parts.postscript).page_box().map(|[x0, y0, x1, y1]| [(x1 - x0) as f32, (y1 - y0) as f32]);
     let frame = frame.filter(|s| s.iter().all(|v| v.is_finite() && *v >= 1.0 && *v <= 20_000.0));
@@ -100,10 +104,60 @@ fn eps(bytes: &[u8]) -> Result<Drawing, String> {
             RgbaImage::from_raw(b.width, b.height, raw)
         }),
     };
-    let pixels = pixels.ok_or("this EPS file has no preview picture in it; export it as PDF, EMF or PNG from the program that made it")?;
+    let pixels = pixels.ok_or("this EPS file could not be drawn and has no preview picture in it")?;
     let size = frame.unwrap_or([pixels.width() as f32, pixels.height() as f32]);
     let rect = Rect::new(0.0, 0.0, f64::from(size[0]), f64::from(size[1]));
     Ok(Drawing { size, nodes: vec![Node::Image { picture: Picture { pixels: Arc::new(pixels), source: None }, rect }] })
+}
+
+/// A font for an EPS file that uses `name` without bringing it.
+fn font_like(name: &[u8]) -> Option<&'static [u8]> {
+    /// Few are ever missing, and the files ask for them again and again.
+    const KEPT: usize = 24;
+    static FONTS: OnceLock<Mutex<HashMap<String, &'static [u8]>>> = OnceLock::new();
+    let name = std::str::from_utf8(name).ok().filter(|n| n.len() < 100)?.to_owned();
+    let mut fonts = FONTS.get_or_init(Mutex::default).lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(known) = fonts.get(&name) {
+        return Some(known);
+    }
+    let (family, look) = name.split_once(['-', ',']).unwrap_or((&name, ""));
+    let look = look.to_lowercase();
+    let face = resolve_face(family, look.contains("bold") || look.contains("black"), look.contains("italic") || look.contains("oblique"));
+    if fonts.len() >= KEPT || !face.coords.is_empty() || face.index() != 0 {
+        return None;
+    }
+    let data: &'static [u8] = Box::leak(face.data().to_vec().into_boxed_slice());
+    fonts.insert(name, data);
+    Some(data)
+}
+
+/// The page of a PDF. It goes into other PDFs as it is, and is drawn as a fine picture elsewhere.
+fn of_pdf(pdf: Vec<u8>) -> Option<Drawing> {
+    use craft_pdf::raster;
+    let data = ImageBytes::new(pdf);
+    let doc = craft_pdf::open_slice(&data, None).ok()?;
+    let page = doc.pages().first()?;
+    let (w, h) = page.render_dimensions();
+    if !(w >= 0.1 && h >= 0.1 && w <= 20_000.0 && h <= 20_000.0) {
+        return None;
+    }
+    let k = (600.0 / 72.0_f32).min(3000.0 / w.max(h));
+    let options = raster::Options { scale: [k, k], background: [0; 4], ..raster::Options::default() };
+    let map = raster::render(page, &raster::RenderCache::new(), &craft_pdf::interpret::InterpreterSettings::default(), &options).ok()?;
+    let mut pixels = RgbaImage::from_raw(map.width, map.height, map.bytes().to_vec())?;
+    if pixels.pixels().all(|p| p.0[3] == 0) {
+        return None;
+    }
+    for p in pixels.pixels_mut() {
+        let a = u32::from(p.0[3]);
+        if a > 0 && a < 255 {
+            for c in &mut p.0[..3] {
+                *c = (u32::from(*c) * 255 / a).min(255) as u8;
+            }
+        }
+    }
+    let rect = Rect::new(0.0, 0.0, f64::from(w), f64::from(h));
+    Some(Drawing { size: [w, h], nodes: vec![Node::Image { picture: Picture { pixels: Arc::new(pixels), source: Some(data) }, rect }] })
 }
 
 impl Drawing {
@@ -145,7 +199,16 @@ fn nodes(pic: &craft_metafile::Picture) -> Vec<Node> {
                     color,
                     width: width.max(hairline),
                     dash: if line.dash.len() % 2 == 1 { line.dash.repeat(2) } else { line.dash.clone() },
-                    round: line.cap == Cap::Round,
+                    cap: match line.cap {
+                        Cap::Round => LineCap::Round,
+                        Cap::Square => LineCap::Square,
+                        Cap::Flat => LineCap::Flat,
+                    },
+                    join: match line.join {
+                        Join::Round => LineJoin::Round,
+                        Join::Bevel => LineJoin::Bevel,
+                        Join::Miter => LineJoin::Miter,
+                    },
                 });
                 let node = Node::Path { path: bez_path(segs), fill: fill.map(Paint::Solid), even_odd: *even_odd, stroke };
                 ((region.as_ref(), &clips[..]), vec![node])
@@ -331,14 +394,24 @@ mod tests {
     }
 
     #[test]
-    fn an_eps_file_shows_its_preview() {
-        let ps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 10 10 210 110\n%%EndComments\nshowpage\n";
-        let d = read(&craft_eps::wrap(ps, None, Some(&emf())).unwrap()).unwrap();
+    fn an_eps_file_is_drawn_or_shows_its_preview() {
+        let head = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 10 10 210 110\n%%EndComments\n";
+        let program = format!("{head}1 0 0 setrgbcolor 10 10 100 100 rectfill 0 0 1 setrgbcolor 110 10 100 100 rectfill showpage\n");
+        let d = read(program.as_bytes()).unwrap();
         assert_eq!(d.size, [200.0, 100.0], "its bounding box is its size");
-        assert_eq!(d.pixels().unwrap().get_pixel(10, 10).0, [200, 30, 30, 255]);
+        let img = d.pixels().unwrap();
+        let at = |x: f32| img.get_pixel((img.width() as f32 * x) as u32, img.height() / 2).0;
+        assert_eq!((at(0.25), at(0.75)), ([255, 0, 0, 255], [0, 0, 255, 255]));
+
+        // A program that draws nothing, or cannot be run.
+        for ps in [format!("{head}showpage\n"), format!("{head}nonsense\n")] {
+            let d = read(&craft_eps::wrap(ps.as_bytes(), None, Some(&emf())).unwrap()).unwrap();
+            assert_eq!(d.size, [200.0, 100.0]);
+            assert_eq!(d.pixels().unwrap().get_pixel(10, 10).0, [200, 30, 30, 255]);
+            assert!(read(ps.as_bytes()).unwrap_err().contains("no preview"));
+        }
         let epsi = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 8 2\n%%BeginPreview: 8 2 1 2\n%F0\n%0F\n%%EndPreview\n";
         assert_eq!(read(epsi).unwrap().size, [8.0, 2.0]);
-        assert!(read(ps).unwrap_err().contains("no preview"));
     }
 
     #[test]

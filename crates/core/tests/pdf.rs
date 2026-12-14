@@ -5,7 +5,7 @@ use image::RgbaImage;
 use pubcraft_core::model::*;
 use pubcraft_core::pdf::{self, PdfOptions};
 use pubcraft_core::render::{RenderOptions, Renderer};
-use pubcraft_core::{blocks, raster};
+use pubcraft_core::{blocks, export, raster};
 
 const DPI: f32 = 100.0;
 
@@ -126,7 +126,7 @@ fn shapes_fills_and_effects_print_as_they_look() {
     let mut objects = Vec::new();
     let fills = [
         FillStyle::two_color(45.0, [250, 80, 20, 255], [30, 40, 200, 255]),
-        FillStyle::Radial { stops: vec![GradientStop { at: 0.0, color: [255, 255, 200, 255] }, GradientStop { at: 1.0, color: [20, 90, 20, 255] }] },
+        FillStyle::radial(vec![GradientStop { at: 0.0, color: [255, 255, 200, 255] }, GradientStop { at: 1.0, color: [20, 90, 20, 255] }]),
         FillStyle::Pattern { kind: PatternKind::Checker, fore: [0, 0, 0, 255], back: [250, 220, 120, 255] },
     ];
     for (i, name) in ["heart", "star5", "donut", "cube", "cloudCallout", "ribbon2", "gear6", "curvedRightArrow", "frame"].into_iter().enumerate() {
@@ -142,7 +142,7 @@ fn shapes_fills_and_effects_print_as_they_look() {
         o.props.flip_h = i % 3 == 1;
         o.opacity = if i == 4 { 0.5 } else { 1.0 };
         if i == 7 {
-            o.props.shadow = Some(Shadow { color: [0, 0, 0, 160], dx: 8.0, dy: 8.0, blur: 6.0 });
+            o.props.shadow = Some(Shadow::of([0, 0, 0, 160], 8.0, 8.0, 6.0));
         }
         objects.push(o);
     }
@@ -323,4 +323,195 @@ fn everything_can_be_printed_with_every_kind_of_ink() {
             }
         }
     }
+}
+
+/// The tags of a PDF, each with its children in brackets and what it says in words.
+fn outline_of_tags(pdf: &[u8], password: Option<&str>) -> String {
+    use craft_pdf::cos::{Document, Object};
+    let doc = Document::open_with_password(std::sync::Arc::new(pdf.to_vec()), password).expect("opens");
+    fn walk(doc: &Document, o: &Object, out: &mut String) {
+        let o = doc.resolve(o);
+        if let Object::Array(all) = &*o {
+            all.iter().for_each(|o| walk(doc, o, out));
+            return;
+        }
+        let Object::Dict(d) = &*o else { return };
+        let Some(Object::Name(kind)) = d.get(b"S").map(|v| (*doc.resolve(v)).clone()) else { return };
+        out.push_str(&String::from_utf8_lossy(&kind));
+        for key in [&b"Alt"[..], b"ActualText"] {
+            if let Some(Object::String(s)) = d.get(key).map(|v| (*doc.resolve(v)).clone()) {
+                out.push_str(&format!("'{}'", s.to_text()));
+            }
+        }
+        out.push('(');
+        if let Some(k) = d.get(b"K") {
+            walk(doc, k, out);
+        }
+        out.push(')');
+    }
+    let dict = |o: &Object| if let Object::Dict(d) = &*doc.resolve(o) { d.clone() } else { panic!("not a dictionary: {o:?}") };
+    let root = dict(&Object::Ref(doc.root().expect("has a catalog")));
+    let tree = dict(root.get(b"StructTreeRoot").expect("is tagged"));
+    let mut out = String::new();
+    walk(&doc, tree.get(b"K").expect("has tags"), &mut out);
+    out
+}
+
+#[test]
+fn a_screen_reader_hears_headings_lists_tables_and_pictures() {
+    let mut d = Publication::from_template(TemplateKind::BlankLetter);
+    let mut words = d.new_text_box([50.0, 50.0, 400.0, 300.0]);
+    if let PubObjectKind::TextBox(t) = &mut words.kind {
+        t.text = "Big news\nSee the plan for more about it, at some length.\nOne\nTwo".into();
+        t.rich.format(0..8, &CharPatch { size: Some(30.0), ..Default::default() });
+        t.rich.format(17..21, &CharPatch { link: Some("https://example.org/plan".into()), ..Default::default() });
+        let item = ParaPatch { list: Some(ListKind::Bullet(BulletStyle::Disc)), ..Default::default() };
+        t.rich.paras = vec![ParaPatch::default(), ParaPatch::default(), item.clone(), item];
+    }
+    let mut table = d.new_table(2, 2, [50.0, 400.0, 300.0, 60.0]);
+    if let PubObjectKind::Table(t) = &mut table.kind {
+        t.header_row = true;
+        t.cells = vec![vec!["Day".into(), "Time".into()], vec!["Monday".into(), String::new()]];
+    }
+    let mut star = d.new_shape("star5", [50.0, 500.0, 60.0, 60.0]);
+    star.props.alt_text = "A star".into();
+    let plain = d.new_shape("rect", [150.0, 500.0, 60.0, 60.0]);
+    let mut glass = d.new_text_box([50.0, 600.0, 300.0, 40.0]);
+    if let PubObjectKind::TextBox(t) = &mut glass.kind {
+        t.text = "Seen through".into();
+    }
+    (glass.opacity, glass.props.reflection) = (0.5, 0.5);
+    let sign = d.new_word_art("Welcome", 0);
+    d.pages[0].objects = vec![sign, plain, glass, star, table, words];
+    for (i, o) in d.pages[0].objects.iter_mut().enumerate() {
+        o.id = i as u64 + 1;
+    }
+    d.pages[0].objects[0].rect_pt = [50.0, 700.0, 300.0, 60.0];
+    let pdf = pdf::export(&d).unwrap();
+    assert_eq!(
+        outline_of_tags(&pdf, None),
+        "Document(H1()P(Link'https://example.org/plan'())L(LI(LBody())LI(LBody()))\
+         Table(TR(TH(P())TH(P()))TR(TD(P())TD(P())))Figure'A star'()P'Seen through'()P'Welcome'())"
+    );
+    assert_eq!(pages_of(&pdf).len(), 1);
+}
+
+#[test]
+fn a_locked_pdf_opens_with_its_password_only() {
+    use craft_pdf::cos::Document;
+    let d = Publication::from_template(TemplateKind::EventFlyer);
+    let lock = pdf::Lock { open: "Schlüssel".into(), change: "owner".into(), no_copying: true, ..Default::default() };
+    let pdf = pdf::export_with(&d, &PdfOptions { lock, ..Default::default() }).unwrap();
+    let open = |p: Option<&str>| Document::open_with_password(std::sync::Arc::new(pdf.clone()), p);
+    assert!(open(None).is_err() && open(Some("schlüssel")).is_err());
+    let may = open(Some("Schlüssel")).unwrap().permissions().expect("is encrypted");
+    assert!(may.print() && !may.copy() && !may.modify() && may.extract_for_accessibility());
+    assert!(open(Some("owner")).unwrap().permissions().is_some_and(|p| p.copy()));
+    assert!(outline_of_tags(&pdf, Some("Schlüssel")).starts_with("Document("));
+    let title = b"You're Invited";
+    assert!(!pdf.windows(title.len()).any(|w| w == title));
+}
+
+#[test]
+fn an_eps_picture_stays_sharp_in_a_pdf() {
+    let eps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 100 100\n%%EndComments\n0 0.5 0 setrgbcolor 50 50 40 0 360 arc fill\n\
+        1 setgray /Helvetica-Bold findfont 24 scalefont setfont 20 42 moveto (Leaf) show showpage\n";
+    let mut d = doc_with(Vec::new());
+    let mut o = d.new_picture(ImageBytes::new(eps.to_vec()), "leaf.eps").expect("is a picture");
+    o.rect_pt = [100.0, 100.0, 300.0, 300.0];
+    d.pages[0].objects.push(o);
+    assert_within(&d, "an EPS picture", 0.005);
+    let pdf = pdf::export(&d).unwrap();
+    assert!(pdf.len() < 20_000, "its lines are kept, not its pixels: {} bytes", pdf.len());
+}
+
+/// A page with words, a gradient, a pattern, a line, a picture and something to see through.
+fn mixed() -> Publication {
+    let mut d = doc_with(Vec::new());
+    let at = |i: u32| [60.0 + 130.0 * (i % 4) as f32, 80.0 + 130.0 * (i / 4) as f32, 100.0, 100.0];
+    let mut all = Vec::new();
+    let fills = [
+        FillStyle::two_color(30.0, [250, 200, 0, 255], [0, 60, 160, 255]),
+        FillStyle::Radial {
+            stops: vec![GradientStop { at: 0.0, color: [255; 4] }, GradientStop { at: 1.0, color: [160, 0, 40, 255] }],
+            from: [0.5, 0.5],
+        },
+        FillStyle::Pattern { kind: PatternKind::ALL[20], fore: [0, 90, 0, 255], back: [230, 240, 200, 255] },
+    ];
+    for (i, f) in fills.into_iter().enumerate() {
+        let mut o = d.new_shape("rect", at(i as u32));
+        if let PubObjectKind::Shape(s) = &mut o.kind {
+            s.style.fill = Some(f);
+        }
+        all.push(o);
+    }
+    let mut seen_through = d.new_shape("ellipse", [80.0, 120.0, 300.0, 60.0]);
+    seen_through.opacity = 0.5;
+    all.push(seen_through);
+    let mut turned = d.new_shape("star5", at(5));
+    turned.rotation_deg = 20.0;
+    all.push(turned);
+    let mut words = d.new_text_box([60.0, 400.0, 480.0, 120.0]);
+    if let PubObjectKind::TextBox(t) = &mut words.kind {
+        t.text = "Words {in} a <file> & more".into();
+    }
+    all.push(words);
+    d.pages[0].objects = all;
+    d
+}
+
+#[test]
+fn postscript_draws_the_pages() {
+    let mut d = mixed();
+    let print = d.settings.print.clone();
+    let ps = export::postscript(&d, &print);
+    assert!(ps.is_ascii() && ps.starts_with(b"%!PS-Adobe-3.0\n"));
+    let made = craft_ps::read::eps_to_pdf(&ps, craft_ps::read::Limits::default()).unwrap();
+    let drawn = pages_of(&made.pdf);
+    let off = difference(&on_screen(&d, 0), &drawn[0]);
+    assert!(off < 0.01, "{:.2}% differs", off * 100.0);
+    d.copy_page(0);
+    let ps = String::from_utf8(export::postscript(&d, &print)).unwrap();
+    assert_eq!((ps.matches("%%Page: ").count(), ps.matches("showpage").count()), (2, 2));
+}
+
+#[test]
+fn an_xps_document_holds_pages_fonts_and_words() {
+    use std::io::Read as _;
+    let d = mixed();
+    let file = export::xps(&d, &d.settings.print).unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
+    let names: Vec<String> = zip.file_names().map(str::to_owned).collect();
+    let mut read = |name: &str| {
+        let mut out = Vec::new();
+        zip.by_name(name).unwrap_or_else(|e| panic!("{name}: {e}")).read_to_end(&mut out).unwrap();
+        out
+    };
+    for n in names.iter().filter(|n| !n.starts_with("Resources/")) {
+        let text = String::from_utf8(read(n)).unwrap();
+        roxmltree::Document::parse(&text).unwrap_or_else(|e| panic!("{n}: {e}"));
+    }
+    let page = String::from_utf8(read("Documents/1/Pages/1.fpage")).unwrap();
+    let page = roxmltree::Document::parse(&page).unwrap();
+    let said: String = page.descendants().filter_map(|n| n.attribute("UnicodeString")).collect();
+    assert_eq!(said, "Words {in} a <file> & more");
+    for brush in ["LinearGradientBrush", "RadialGradientBrush", "ImageBrush"] {
+        assert!(page.descendants().any(|n| n.tag_name().name() == brush), "no {brush}");
+    }
+    // Every part a page uses is told of and there.
+    let links = String::from_utf8(read("Documents/1/Pages/_rels/1.fpage.rels")).unwrap();
+    for n in page.descendants() {
+        for part in ["FontUri", "ImageSource"].iter().filter_map(|a| n.attribute(*a)) {
+            assert!(names.iter().any(|n| n == &part[1..]) && links.contains(part), "{part}");
+        }
+    }
+    // The font is a font again once its first bytes are put right by its name.
+    let font = names.iter().find(|n| n.ends_with(".odttf")).unwrap();
+    let mut data = read(font);
+    let id: Vec<u8> = font.rsplit('/').next().unwrap().trim_end_matches(".odttf").replace('-', "").into_bytes();
+    let id: Vec<u8> = id.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect();
+    for i in 0..32 {
+        data[i] ^= id[15 - i % 16];
+    }
+    assert!(matches!(&data[..4], [0, 1, 0, 0] | b"OTTO"), "{:?}", &data[..4]);
 }

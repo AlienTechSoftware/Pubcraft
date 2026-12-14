@@ -23,7 +23,13 @@ const MAX_DEPTH: usize = 32;
 /// Objects of the contents, by what they are.
 const PAGE: u32 = 0x43;
 const DOCUMENT: u32 = 0x44;
+/// The borders made of pictures.
+const BORDERS: u32 = 0x46;
+/// Where the first picture of a border begins, as its places count.
+const FIRST_PICTURE: usize = 0x6c;
 const TABLE: u32 = 0x10;
+/// The numbers of the objects that stand in text.
+const INLINE: u32 = 0x70;
 
 /// Publisher keeps four more pages than it shows, at the end of the list, with nothing on them.
 /// Nothing else sets them apart, but every publication is made with them and so they always have
@@ -60,7 +66,8 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
 
     let mut drawings = Drawings::read(shapes, pictures);
     let mut on_page = HashMap::new();
-    for (i, s) in std::mem::take(&mut drawings.shapes).into_iter().enumerate() {
+    let behind = std::mem::take(&mut drawings.backgrounds);
+    for (i, s) in behind.into_iter().chain(std::mem::take(&mut drawings.shapes)).enumerate() {
         if let Some(n) = s.object {
             on_page.insert(n, (i, s));
         }
@@ -69,7 +76,27 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
     for s in &drawings.parts {
         parts.entry(s.part.table.unwrap_or(0)).or_default().push(s);
     }
-    let mut b = Build { contents, quill: &quill, drawings: &drawings, colors, parts, next: 1, cells: 0, boxes: HashMap::new() };
+    let mut b = Build {
+        contents,
+        quill: &quill,
+        drawings: &drawings,
+        colors,
+        parts,
+        next: 1,
+        cells: 0,
+        boxes: HashMap::new(),
+        inline: HashMap::new(),
+        borders: borders(contents),
+    };
+    for e in contents.first(INLINE).map(|n| contents.fields(n).blocks(2)).unwrap_or_default() {
+        if let (Some(number), Some(n)) = (e.num(1), e.num(3))
+            && let Some((_, s)) = on_page.get(&n)
+            && let Some(o) = b.standing_in_text(s)
+        {
+            b.inline.insert(number, o);
+            on_page.remove(&n);
+        }
+    }
 
     let (mut masters, mut pages) = (Vec::new(), Vec::new());
     for n in main.numbers(2).into_iter().take(MAX_PAGES) {
@@ -94,8 +121,10 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
                 show_page_number: false,
                 accent: colors.0[1],
                 objects,
+                background: paper(background.as_ref()),
+                background_fill: background.and_then(|b| b.1),
             };
-            masters.push((n, background, page.num(3), master));
+            masters.push((n, page.num(3), master));
         } else if !(objects.is_empty() && background.is_none() && SPARE_PAGES.contains(&n)) {
             pages.push((page, background, objects));
         }
@@ -109,28 +138,31 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
     for (i, (page, background, objects)) in pages.into_iter().enumerate() {
         let master = page.num(0x0d).and_then(|n| masters.iter().find(|m| m.0 == n));
         let hidden = page.on(7).unwrap_or(false);
-        margins = margins.or_else(|| sides(contents, master?.2?, [w, h]));
-        // A page shows its master's background where it has none.
-        let shown = background.or_else(|| master.filter(|_| !hidden).and_then(|m| m.1.clone()));
-        let (plain, fill) = shown.unwrap_or(([255; 4], None));
+        margins = margins.or_else(|| sides(contents, master?.1?, [w, h]));
         doc.pages.push(PubPage {
             id: b.id(),
             name: (i + 1).to_string(),
-            master_id: master.map(|m| m.3.id),
-            background: PageBackground::Solid(if plain[3] == 0 { [255; 4] } else { plain }),
+            master_id: master.map(|m| m.2.id),
+            background: paper(background.as_ref()),
             objects,
             hide_master: hidden,
-            background_fill: fill,
+            background_fill: background.and_then(|b| b.1),
             section: None,
         });
     }
     if let Some(m) = margins {
         doc.margins = m;
     }
-    doc.masters = masters.into_iter().map(|m| m.3).collect();
+    doc.masters = masters.into_iter().map(|m| m.2).collect();
     b.fill_boxes(&mut doc);
     doc.next_id = b.next;
     Some(doc)
+}
+
+/// The plain colour of a background.
+fn paper(b: Option<&(Rgba, Option<FillStyle>)>) -> PageBackground {
+    // One that is more than a colour covers the paper by itself.
+    b.filter(|b| b.1.is_none() && b.0[3] > 0).map_or_else(PageBackground::default, |b| PageBackground::Solid(b.0))
 }
 
 /// The margins a master's guides make: left, right, top and bottom come first in their list.
@@ -221,12 +253,86 @@ pub(super) struct Build<'a> {
     cells: usize,
     /// The text boxes each story runs through: their place in it, and which they are.
     boxes: HashMap<u32, Vec<(u32, u64)>>,
+    /// The objects that stand in text, by their numbers there.
+    inline: HashMap<u32, Inline>,
+    /// The borders of pictures the publication has.
+    pub(super) borders: Vec<BorderPictures>,
+}
+
+/// A drawing of a border as one that fills the place it is given, whichever way up it counts. It
+/// leaves that to whoever draws it.
+fn stretched(wmf: &[u8]) -> Vec<u8> {
+    const HEADER: usize = 18;
+    /// Four words: to set how places are mapped, to any scale both ways.
+    const ANY_SCALE: [u8; 8] = [4, 0, 0, 0, 3, 1, 8, 0];
+    if wmf.len() < HEADER || !wmf.starts_with(&[1, 0, 9, 0]) {
+        return wmf.to_vec();
+    }
+    [&wmf[..HEADER], &ANY_SCALE, &wmf[HEADER..]].concat()
+}
+
+/// The borders in a publication, each with its pictures.
+fn borders(contents: &Contents<'_>) -> Vec<BorderPictures> {
+    let list = contents.first(BORDERS).map(|n| contents.fields(n).blocks(2)).unwrap_or_default();
+    list.iter()
+        .map(|b| {
+            let mut images = Vec::new();
+            // Places name a picture by how far into them all it begins, with a header before each.
+            let mut starts = Vec::new();
+            let mut at = FIRST_PICTURE;
+            for picture in b.blocks(0x0a).iter().filter_map(|p| p.bytes(1)) {
+                starts.push(at);
+                at += picture.len();
+                images.push(ImageBytes::new(stretched(picture)));
+            }
+            let at = b.numbers(8);
+            let place = |i: usize| at.get(i).and_then(|v| starts.iter().position(|s| *s == index(*v))).unwrap_or(0);
+            let usual = b.num(4).unwrap_or(1).max(1) as f32;
+            let length = |id| b.num(id).map_or(1.0, |v| (v as f32 / usual).clamp(0.05, 1000.0));
+            BorderPictures {
+                name: b.text(3).unwrap_or_default().replace("...", ", "),
+                images,
+                places: std::array::from_fn(place),
+                lengths: [length(5), length(6)],
+                stretch: true,
+                tinted: false,
+            }
+        })
+        .collect()
 }
 
 impl Build<'_> {
     fn id(&mut self) -> u64 {
         self.next += 1;
         self.next - 1
+    }
+
+    /// An object that stands in text. One that becomes several stays on the page.
+    fn standing_in_text(&mut self, s: &Shape<'_>) -> Option<Inline> {
+        let mut out = Vec::new();
+        self.object(s, &Ground::page([0.0; 2]), None, 0, &mut out);
+        let [o] = out.as_mut_slice() else { return None };
+        if let PubObjectKind::TextBox(tb) = &mut o.kind {
+            let story = self.boxes.iter().find(|b| b.1.iter().any(|x| x.1 == o.id)).map(|b| *b.0)?;
+            self.boxes.remove(&story);
+            words::pour(&self.story(story)?.paras, tb);
+        }
+        (o.rect_pt[0], o.rect_pt[1]) = (0.0, 0.0);
+        let place = match s.props.num(0x38f) {
+            Some(1) => InlinePlace::Left,
+            Some(3) => InlinePlace::Right,
+            _ => InlinePlace::Line,
+        };
+        Some(Inline::new(place, out.pop()?))
+    }
+
+    /// A story with the objects that stand in it.
+    fn story(&self, id: u32) -> Option<Story> {
+        let mut s = self.quill.story(id)?;
+        for x in s.paras.iter_mut().flat_map(|p| &mut p.pieces) {
+            x.object = x.number.and_then(|n| self.inline.get(&n)).cloned();
+        }
+        Some(s)
     }
 
     /// The objects shape `s` becomes, added to `out`.
@@ -269,13 +375,23 @@ impl Build<'_> {
                 // Text goes around what there is to see of the object, which for a bare box is nothing.
                 (Some(3), _) if s.form == 202 && self.fill(p) == ([0; 4], None) && self.line(p).is_none() => WrapMode::None,
                 _ if boxy => WrapMode::Square,
+                (Some(3), _) => WrapMode::Through,
                 _ => WrapMode::Tight,
             },
-            wrap_gap: gaps.iter().sum::<f32>() / 4.0,
-            shadow: self.shadow(p),
+            wrap_gap: gaps[0],
+            wrap_gaps: gaps.iter().any(|g| (g - gaps[0]).abs() > 0.005).then_some(gaps),
+            wrap_side: match about.num(5) {
+                Some(1) => WrapSide::Left,
+                Some(2) => WrapSide::Right,
+                Some(3) => WrapSide::Largest,
+                _ => WrapSide::Both,
+            },
             alt_text: p.text(0x381).unwrap_or_default(),
             ..ObjectProps::default()
         };
+        self.effects(p, spot.size, &mut props);
+        props.border_art = about.num(9).and_then(|n| self.border_art(p, n, about.get(7).is_none()));
+        let bare = props.border_art.is_some();
         let mut together = group;
         let kinds = if is_table {
             self.table(s.object.unwrap_or(0), &about).map(PubObjectKind::Table).into_iter().collect()
@@ -300,7 +416,24 @@ impl Build<'_> {
             }
             shapes.into_iter().map(PubObjectKind::Shape).collect()
         };
-        for kind in kinds {
+        props.fill = props.fill.take().map(|f| Self::fitted(p, f, spot.size));
+        for mut kind in kinds {
+            if let PubObjectKind::Shape(s) = &mut kind {
+                s.style.fill = s.style.fill.take().map(|f| Self::fitted(p, f, spot.size));
+            }
+            if bare {
+                // Its border is all of pictures.
+                match &mut kind {
+                    PubObjectKind::TextBox(t) => {
+                        t.stroke_width = 0.0;
+                        let more = props.border_art.as_ref().map_or(0.0, |b| b.size / 2.0);
+                        t.rich.insets = Some(t.rich.insets.unwrap_or([t.margin_pt; 4]).map(|i| i + more));
+                    }
+                    PubObjectKind::Shape(s) => s.stroke_width = 0.0,
+                    PubObjectKind::Picture(p) => p.border_width = 0.0,
+                    _ => {}
+                }
+            }
             let id = self.id();
             if let (PubObjectKind::TextBox(_), Some(story)) = (&kind, about.num(0x27)) {
                 self.boxes.entry(story).or_default().push((about.num(0x28).unwrap_or(0), id));
@@ -339,6 +472,7 @@ impl Build<'_> {
             ..TextBoxData::default()
         };
         tb.rich.gap_above = true;
+        tb.rich.hyphen_zone = RichText::HYPHEN_ZONE;
         tb.rich.insets = insets.iter().any(|i| *i != insets[0]).then_some(insets);
         tb.rich.valign = valign(about.num(0x35));
         tb.rich.direction = match p.num(0x88) {
@@ -355,7 +489,7 @@ impl Build<'_> {
         let name = preset.unwrap_or("rect");
         let (fill, style) = self.fill(p);
         let (stroke, stroke_width, dash) = self.line(p).unwrap_or(([0; 4], 0.0, DashKind::Solid));
-        let story = about.num(0x27).and_then(|n| self.quill.story(n)).filter(|s| !s.is_empty());
+        let story = about.num(0x27).and_then(|n| self.story(n)).filter(|s| !s.is_empty());
         let text = story.map(|s| {
             let mut tb = self.frame(p, about);
             words::pour(&s.paras, &mut tb);
@@ -376,6 +510,8 @@ impl Build<'_> {
                 dash,
                 arrow_start: looks::arrow(p.num(0x1d0)),
                 arrow_end: looks::arrow(p.num(0x1d1)),
+                start_size: looks::head_size(p.num(0x1d2), p.num(0x1d3)),
+                end_size: looks::head_size(p.num(0x1d4), p.num(0x1d5)),
                 text,
                 ..ShapeStyle::default()
             },
@@ -414,7 +550,7 @@ impl Build<'_> {
         let sizes: Vec<f32> = about.blocks(0x6d).iter().map(|s| points(s.num(2).unwrap_or(0))).collect();
         let look = about.num(0x6b).map(|n| self.contents.fields(n)).unwrap_or_default();
         let cells = look.blocks(2);
-        let story = about.num(0x27).and_then(|s| self.quill.story(s)).unwrap_or_default();
+        let story = about.num(0x27).and_then(|s| self.story(s)).unwrap_or_default();
         let usual = words::usual(&story.paras);
 
         let mut t =
@@ -430,9 +566,16 @@ impl Build<'_> {
         let mut fills: HashMap<u32, Rgba> = HashMap::new();
         // The line that starts at a point of the grid and goes right, or down.
         let mut lines: [HashMap<(u32, u32), (Rgba, f32)>; 2] = Default::default();
+        let mut across: HashMap<(u32, u32), (Rgba, f32)> = HashMap::new();
         for s in self.parts.get(&n).unwrap_or(&none) {
             let Part { kind, cell, from, to, .. } = s.part;
             let width = length(&s.props, 0x1cb, 0.75);
+            // A cell's line from corner to corner is a real one.
+            if kind == 3
+                && let Some((c, width, _)) = self.line(&s.props)
+            {
+                across.insert((from[0], from[1]), (c, width));
+            }
             match (kind, self.color(&s.props, 0x181, 0x182)) {
                 (0, _) => {
                     fills.insert(cell, self.fill(&s.props).0);
@@ -453,7 +596,19 @@ impl Build<'_> {
             }
             let at = |id| index(c.num(id).unwrap_or(0));
             let (r0, r1, c0, c1) = (at(1), at(2).max(at(1)).min(rows - 1), at(3), at(4).max(at(3)).min(cols - 1));
-            if r0 >= rows || c0 >= cols || !done.insert((r0, c0)) {
+            if r0 >= rows || c0 >= cols {
+                continue;
+            }
+            if !done.insert((r0, c0)) {
+                // The other half of a cell with a line across it: its words follow the first half's.
+                let rest = words::plain(own);
+                if !rest.trim().is_empty() {
+                    let text = &mut t.cells[r0][c0];
+                    if !text.is_empty() {
+                        text.push('\n');
+                    }
+                    text.push_str(&rest);
+                }
                 continue;
             }
             if r1 > r0 || c1 > c0 {
@@ -462,22 +617,29 @@ impl Build<'_> {
             t.cells[r0][c0] = words::plain(own);
             let line = |way: usize, r: usize, c: usize| lines[way].get(&(r as u32, c as u32)).copied();
             let borders = [line(1, r0, c0), line(0, r0, c0), line(1, r0, c1 + 1), line(0, r1 + 1, c0)];
+            let look = words::cell(own, usual.as_deref());
             let style = CellStyle {
                 fill: Some(fills.get(&(i as u32)).copied().unwrap_or([0; 4])),
                 align: own.first().map(|p| p.look.align).filter(|a| *a != TextAlign::Left),
                 valign: Some(valign(c.num(7).map(|v| v & 3))),
-                text: match (words::usual(own), &usual) {
-                    (Some(l), Some(u)) => words::difference(&l, u),
-                    _ => CharPatch::default(),
-                },
-                para: words::cell_paragraph(own),
+                text: look.text,
+                para: look.para,
+                spans: look.spans,
+                paras: look.paras,
+                direction: None,
                 insets: Some(std::array::from_fn(|i| {
                     // Kept as left, right, top, bottom, and counted from the inside of a border.
                     let margin = c.num([0x0a, 0x0c, 0x0b, 0x0d][i]).map_or(0.0, points);
                     (margin + borders[i].map_or(0.0, |b| b.1 / 2.0)).clamp(0.0, 500.0)
                 })),
                 borders: Some(borders),
-                diagonals: [false; 2],
+                // Down to the right, up to the right.
+                diagonals: match c.num(5).map_or(0, |v| v & 5) {
+                    5 => [false, true],
+                    1 => [true, false],
+                    _ => [false; 2],
+                },
+                diagonal: c.num(5).is_some_and(|v| v & 1 != 0).then(|| across.get(&(r0 as u32, c0 as u32)).copied().unwrap_or(([0; 4], 0.0))),
             };
             t.layout.cells.push((r0, c0, style));
         }
@@ -495,7 +657,7 @@ impl Build<'_> {
             boxes.sort_unstable();
             for (i, (_, id)) in boxes.iter().enumerate() {
                 let other = |i: Option<usize>| i.and_then(|i| boxes.get(i)).map(|b| b.1);
-                let story = if i == 0 { self.quill.story(story) } else { None };
+                let story = if i == 0 { self.story(story) } else { None };
                 links.insert(*id, Link { story, ends: [other(i.checked_sub(1)), other(Some(i + 1))] });
             }
         }
@@ -516,5 +678,39 @@ fn valign(v: Option<u32>) -> VAlign {
         Some(1) => VAlign::Middle,
         Some(2) => VAlign::Bottom,
         _ => VAlign::Top,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A drawing of one black box, with its window's height below nothing if `up`.
+    fn drawing(up: bool) -> Vec<u8> {
+        let mut d: Vec<u8> = [1u16, 9, 0x300, 0, 0, 1, 12, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let mut record = |func: u16, args: &[i16]| {
+            d.extend(u32::try_from(3 + args.len()).unwrap().to_le_bytes());
+            d.extend(func.to_le_bytes());
+            d.extend(args.iter().flat_map(|v| v.to_le_bytes()));
+        };
+        record(0x020b, &[if up { 100 } else { 0 }, 0]);
+        record(0x020c, &[if up { -100 } else { 100 }, 100]);
+        // A black brush, then a box over the first quarter of the height.
+        record(0x02fc, &[0, 0, 0, 0]);
+        record(0x012d, &[0]);
+        record(0x041b, &[25, 100, 0, 0]);
+        record(0, &[]);
+        d
+    }
+
+    #[test]
+    fn a_drawing_for_a_border_stands_the_way_its_window_does() {
+        let ink = |up| {
+            let d = crate::drawing::read(&stretched(&drawing(up))).unwrap();
+            let px = crate::raster::to_image(&crate::scene::Scene { size: d.size, nodes: d.nodes }, 72.0, None).unwrap();
+            let (w, h) = px.dimensions();
+            [h / 8, h - 1 - h / 8].map(|y| px.get_pixel(w / 2, y).0[3] > 100)
+        };
+        assert_eq!((ink(false), ink(true)), ([true, false], [false, true]));
     }
 }

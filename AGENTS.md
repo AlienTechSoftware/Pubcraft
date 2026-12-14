@@ -70,4 +70,4 @@ git config core.hooksPath .githooks         # once per clone: run the gates on c
 ```
 
 `--scene` takes `template`, `page`, `select`, `edit`, `tab`, `backstage`, `run` (a command's id), `theme`,
-`shortcuts` and `tips`, joined by commas. Posing for a picture reads and writes none of the user's settings.
+`menu` (`fill`, `outline`, `effects`, `letters` and the menus in them), `shortcuts` and `tips`, joined by commas. Posing for a picture reads and writes none of the user's settings.

@@ -9,6 +9,7 @@ use crate::app::App;
 use crate::canvas::Tool;
 use crate::dialogs::Dialog;
 use crate::files::Purpose;
+use crate::lang::{tr, trf, trn};
 use crate::widgets::{self as w, State};
 
 pub fn fill_of(o: &PubObject) -> Option<Rgba> {
@@ -44,229 +45,9 @@ fn shape_styles(p: &ColorPalette) -> Vec<(Rgba, Option<FillStyle>, Rgba, f32, bo
     out
 }
 
-const SOFT: Shadow = Shadow { color: [0, 0, 0, 100], dx: 3.0, dy: 3.0, blur: 4.0 };
-
-const SHADOWS: [(&str, Option<Shadow>); 7] = [
-    ("No Shadow", None),
-    ("Below Right", Some(SOFT)),
-    ("Below", Some(Shadow { color: [0, 0, 0, 100], dx: 0.0, dy: 4.0, blur: 5.0 })),
-    ("Below Left", Some(Shadow { color: [0, 0, 0, 100], dx: -3.0, dy: 3.0, blur: 4.0 })),
-    ("All Around", Some(Shadow { color: [0, 0, 0, 120], dx: 0.0, dy: 0.0, blur: 8.0 })),
-    ("Hard", Some(Shadow { color: [0, 0, 0, 90], dx: 4.0, dy: 4.0, blur: 0.0 })),
-    ("Far", Some(Shadow { color: [0, 0, 0, 70], dx: 9.0, dy: 9.0, blur: 8.0 })),
-];
+const SOFT: Shadow = Shadow::of([0, 0, 0, 100], 3.0, 3.0, 4.0);
 
 impl App {
-    fn first(&self) -> Option<PubObject> {
-        self.s.selected_objects().next().cloned()
-    }
-
-    pub fn pattern_tiles(&mut self, ui: &mut Ui, fore: Rgba) -> Option<FillStyle> {
-        let mut out = None;
-        ui.horizontal(|ui| {
-            for kind in PatternKind::ALL {
-                let f = FillStyle::Pattern { kind, fore, back: [255; 4] };
-                if self.fill_tile(ui, &format!("pattern {kind:?}"), fore, kind.label(), &f) {
-                    out = Some(f);
-                }
-            }
-        });
-        if out.is_some() {
-            ui.close();
-        }
-        out
-    }
-
-    fn fill_tile(&mut self, ui: &mut Ui, key: &str, c: Rgba, tip: &str, f: &FillStyle) -> bool {
-        let t = self.theme;
-        w::tile(ui, &t, vec2(34.0, 34.0), "", tip, false, |ui, r| {
-            self.pics.objects(ui, r, key, u64::from(u32::from_le_bytes(c)), || {
-                let mut o = pubcraft_core::blocks::rectangle([0.0, 0.0, 24.0, 24.0], c, [150, 150, 150, 255], 0.5);
-                if let PubObjectKind::Shape(s) = &mut o.kind {
-                    s.style.fill = Some(f.clone());
-                }
-                vec![o]
-            });
-        })
-        .clicked()
-    }
-
-    pub fn fill_menu(&mut self, ui: &mut Ui) {
-        let t = self.theme;
-        let p = self.s.doc.palette();
-        let now = self.first().and_then(|o| fill_of(&o));
-        if let Some(c) = w::colors(ui, &t, &p, now, Some("No Fill")) {
-            self.fill_color(c);
-        }
-        let c = now.filter(|c| c[3] > 0).unwrap_or(p.primary);
-        let pale = [0, 1, 2, 3].map(|i| if i == 3 { 255 } else { c[i] / 4 + 191 });
-        w::heading(ui, &t, "Gradients");
-        ui.horizontal(|ui| {
-            let mut all: Vec<(String, FillStyle)> =
-                [0.0, 45.0, 90.0, 135.0].map(|a| (format!("Linear {a}\u{b0}"), FillStyle::two_color(a, pale, c))).into();
-            all.push(("Linear to the scheme's second colour".into(), FillStyle::two_color(90.0, c, p.secondary)));
-            all.push((
-                "Towards the middle".into(),
-                FillStyle::Linear {
-                    angle: 90.0,
-                    stops: vec![GradientStop { at: 0.0, color: c }, GradientStop { at: 0.5, color: pale }, GradientStop { at: 1.0, color: c }],
-                },
-            ));
-            all.push((
-                "From the centre".into(),
-                FillStyle::Radial { stops: vec![GradientStop { at: 0.0, color: pale }, GradientStop { at: 1.0, color: c }] },
-            ));
-            all.push((
-                "To the centre".into(),
-                FillStyle::Radial { stops: vec![GradientStop { at: 0.0, color: c }, GradientStop { at: 1.0, color: pale }] },
-            ));
-            for (name, f) in all {
-                if self.fill_tile(ui, &name, c, &name, &f) {
-                    self.fill_with(Some(f));
-                    ui.close();
-                }
-            }
-        });
-        w::heading(ui, &t, "Patterns");
-        if let Some(f) = self.pattern_tiles(ui, c) {
-            self.fill_with(Some(f));
-        }
-        if w::item(ui, "Picture...") {
-            self.ask_file(Purpose::FillPicture);
-            ui.close();
-        }
-        if let Some(mut k) = now.filter(|c| c[3] > 0).map(|c| 100.0 - f32::from(c[3]) / 2.55) {
-            ui.horizontal(|ui| {
-                ui.label("Transparency");
-                if w::number(ui, &mut k, 0.0..=100.0, 1.0, "%", 0) {
-                    let mut c = c;
-                    c[3] = ((100.0 - k) * 2.55).round() as u8;
-                    self.fill_color(c);
-                }
-            });
-        }
-    }
-
-    pub fn outline_menu(&mut self, ui: &mut Ui) {
-        let t = self.theme;
-        let p = self.s.doc.palette();
-        let first = self.first();
-        let now = first.as_ref().and_then(line_of);
-        if let Some(c) = w::colors(ui, &t, &p, now.map(|n| n.0), Some("No Outline")) {
-            self.outline(Some(c), None, None);
-        }
-        ui.horizontal(|ui| {
-            ui.label("Width");
-            let mut v = now.map_or(0.0, |n| n.1);
-            if w::number(ui, &mut v, 0.0..=100.0, 0.1, " pt", 2) {
-                self.outline(None, Some(v), None);
-            }
-            for v in [0.5, 1.0, 2.0, 4.0] {
-                if ui.small_button(format!("{v}")).clicked() {
-                    self.outline(None, Some(v), None);
-                }
-            }
-        });
-        ui.menu_button("Dashes", |ui| {
-            for d in DashKind::ALL {
-                if w::item(ui, d.label()) {
-                    self.outline(None, None, Some(d));
-                }
-            }
-        });
-        if let Some(PubObjectKind::Shape(s)) = first.as_ref().map(|o| &o.kind) {
-            for (name, end, now) in [("Arrow at the Start", false, s.style.arrow_start), ("Arrow at the End", true, s.style.arrow_end)] {
-                ui.menu_button(name, |ui| {
-                    for a in ArrowHead::ALL {
-                        if w::check(ui, a.label(), a == now) {
-                            self.s.update("Arrows", |o| {
-                                if let PubObjectKind::Shape(s) = &mut o.kind {
-                                    *(if end { &mut s.style.arrow_end } else { &mut s.style.arrow_start }) = a;
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-        }
-        ui.menu_button("Border Art", |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.set_max_width(280.0);
-                for (shape, label) in BorderArt::GALLERY {
-                    if w::tile(ui, &t, vec2(40.0, 34.0), "", label, false, |ui, r| self.shape_picture(ui, r, shape)).clicked() {
-                        let c = p.primary;
-                        self.s.update("Border Art", |o| {
-                            o.props.border_art = Some(BorderArt { shape: shape.to_owned(), size: 12.0, color: c, second: None })
-                        });
-                    }
-                }
-            });
-            if w::item(ui, "No Border Art") {
-                self.s.update("Border Art", |o| o.props.border_art = None);
-            }
-        });
-    }
-
-    pub fn effects_menu(&mut self, ui: &mut Ui) {
-        let p = self.s.doc.palette();
-        let Some(o) = self.first() else { return };
-        ui.menu_button("Shadow", |ui| {
-            for (name, sh) in SHADOWS {
-                if w::check(ui, name, o.props.shadow == sh && !o.shadow) {
-                    self.s.update("Shadow", |o| (o.props.shadow, o.shadow) = (sh, false));
-                }
-            }
-            if let Some(mut sh) = o.props.shadow {
-                ui.separator();
-                let mut changed = false;
-                for (label, v, r) in
-                    [("Across", &mut sh.dx, -100.0..=100.0), ("Down", &mut sh.dy, -100.0..=100.0), ("Blur", &mut sh.blur, 0.0..=100.0)]
-                {
-                    ui.horizontal(|ui| {
-                        ui.label(label);
-                        changed |= w::number(ui, v, r, 0.25, " pt", 1);
-                    });
-                }
-                ui.horizontal(|ui| {
-                    ui.label("Colour");
-                    let mut c = w::color(sh.color);
-                    if ui.color_edit_button_srgba(&mut c).changed() {
-                        (sh.color, changed) = (c.to_srgba_unmultiplied(), true);
-                    }
-                });
-                if changed {
-                    self.s.update("Shadow", |o| o.props.shadow = Some(sh));
-                }
-            }
-        });
-        ui.menu_button("Glow", |ui| {
-            if w::check(ui, "No Glow", o.props.glow.is_none()) {
-                self.s.update("Glow", |o| o.props.glow = None);
-            }
-            for (name, c) in [("Main", p.primary), ("Accent 1", p.accent1), ("Accent 2", p.accent2)] {
-                for radius in [5.0, 11.0] {
-                    if w::item(ui, &format!("{name}, {radius} pt")) {
-                        self.s.update("Glow", |o| o.props.glow = Some(Glow { color: c, radius }));
-                    }
-                }
-            }
-        });
-        ui.menu_button("Reflection", |ui| {
-            for (name, v) in [("No Reflection", 0.0), ("Touching, Small", 0.35), ("Half", 0.5), ("Full", 1.0)] {
-                if w::check(ui, name, (o.props.reflection - v).abs() < 0.01) {
-                    self.s.update("Reflection", |o| o.props.reflection = v);
-                }
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label("Transparency");
-            let mut k = (1.0 - o.opacity) * 100.0;
-            if w::number(ui, &mut k, 0.0..=100.0, 1.0, "%", 0) {
-                self.s.update("Transparency", |o| o.opacity = 1.0 - k / 100.0);
-            }
-        });
-    }
-
     fn looks(&mut self, ui: &mut Ui, title: &str) {
         let t = self.theme;
         ui.vertical(|ui| {
@@ -318,7 +99,7 @@ impl App {
                         for (i, s) in row.1.iter().enumerate() {
                             let (fill, style, line, width, shadow) = s.clone();
                             let version = u64::from(u32::from_le_bytes(fill)) << 32 | u64::from(u32::from_le_bytes(line));
-                            let r = w::tile(ui, &t, vec2(48.0, 36.0), "", &format!("Style {}", row.0 * 6 + i + 1), false, |ui, r| {
+                            let r = w::tile(ui, &t, vec2(48.0, 36.0), "", &trf("Style {n}", &[("n", &(row.0 * 6 + i + 1))]), false, |ui, r| {
                                 self.pics.objects(ui, r, &format!("look {} {i}", row.0), version, || {
                                     let mut o = pubcraft_core::blocks::rectangle([0.0, 0.0, 30.0, 20.0], fill, line, width);
                                     if let PubObjectKind::Shape(s) = &mut o.kind {
@@ -383,7 +164,7 @@ impl App {
             w::menu(&b, true, |ui| {
                 for (label, v, bright) in [("Brightness", pic.edit.brightness, true), ("Contrast", pic.edit.contrast, false)] {
                     ui.horizontal(|ui| {
-                        ui.add_sized(vec2(70.0, 18.0), egui::Label::new(label));
+                        ui.add_sized(vec2(70.0, 18.0), egui::Label::new(tr(label)));
                         let mut k = v * 100.0;
                         if ui.add(egui::Slider::new(&mut k, -100.0..=100.0).suffix("%").fixed_decimals(0)).changed() {
                             self.picture(label, |p| *(if bright { &mut p.edit.brightness } else { &mut p.edit.contrast }) = k / 100.0);
@@ -440,7 +221,7 @@ impl App {
                 let b = w::small(ui, &t, "Caption", "caption", State::on(pic.show_caption), true);
                 w::menu(&b, true, |ui| {
                     let mut text = pic.caption.clone();
-                    if ui.add(egui::TextEdit::singleline(&mut text).hint_text("Caption").desired_width(220.0)).changed() {
+                    if ui.add(egui::TextEdit::singleline(&mut text).hint_text(tr("Caption")).desired_width(220.0)).changed() {
                         self.picture("Caption", |p| {
                             p.show_caption = !text.is_empty();
                             p.caption.clone_from(&text);
@@ -455,7 +236,7 @@ impl App {
         w::group(ui, &t, "Swap", None, |ui| {
             let two: Vec<u64> = self.s.selected_objects().filter(|o| matches!(o.kind, PubObjectKind::Picture(_))).map(|o| o.id).collect();
             if w::big(ui, &t, "Swap\nImages", "swap", State::enabled(two.len() == 2), false)
-                .on_hover_text("Exchange the two selected pictures")
+                .on_hover_text(tr("Exchange the two selected pictures"))
                 .clicked()
             {
                 self.swap_pictures(two[0], two[1]);
@@ -513,7 +294,7 @@ impl App {
             }
         }
         ui.separator();
-        if ui.add_enabled(pic.image_png.is_some(), egui::Button::new("Set Transparent Colour")).clicked() {
+        if ui.add_enabled(pic.image_png.is_some(), egui::Button::new(tr("Set Transparent Colour"))).clicked() {
             self.tool = Tool::ClearColor(id);
             ui.close();
         }
@@ -537,7 +318,7 @@ impl App {
                 }
             }
         });
-        self.say(if saved > 0 { format!("{} KB smaller", saved / 1024) } else { "The picture is already small enough.".to_owned() });
+        self.say(if saved > 0 { trf("{n} KB smaller", &[("n", &(saved / 1024))]) } else { "The picture is already small enough.".to_owned() });
     }
 
     fn picture_styles(&mut self, ui: &mut Ui) {
@@ -721,18 +502,18 @@ impl App {
             let m = w::big(ui, &t, "Columns", "columns", words, true);
             w::menu(&m, true, |ui| {
                 for n in 1..=4u8 {
-                    if w::check(ui, &format!("{n} column{}", if n == 1 { "" } else { "s" }), b.rich.columns.max(1) == n) {
+                    if w::check(ui, &trn(n.into(), "{n} column", "{n} columns"), b.rich.columns.max(1) == n) {
                         self.words("Columns", |t| t.rich.columns = n);
                         ui.close();
                     }
                 }
                 let (mut n, mut gap) = (f32::from(b.rich.columns.max(1)), b.rich.column_gap);
                 ui.horizontal(|ui| {
-                    ui.label("Number");
+                    ui.label(tr("Number"));
                     if w::number(ui, &mut n, 1.0..=20.0, 0.1, "", 0) {
                         self.words("Columns", |t| t.rich.columns = n as u8);
                     }
-                    ui.label("Spacing");
+                    ui.label(tr("Spacing"));
                     if self.length(ui, &mut gap, 0.0..=200.0) {
                         self.words("Columns", |t| t.rich.column_gap = gap);
                     }
@@ -751,7 +532,7 @@ impl App {
                 let mut changed = false;
                 for (label, v) in ["Left", "Top", "Right", "Bottom"].into_iter().zip(&mut new) {
                     ui.horizontal(|ui| {
-                        ui.add_sized(vec2(46.0, 18.0), egui::Label::new(label));
+                        ui.add_sized(vec2(46.0, 18.0), egui::Label::new(tr(label)));
                         changed |= self.length(ui, v, 0.0..=200.0);
                     });
                 }
@@ -774,7 +555,8 @@ impl App {
         w::group(ui, &t, "Linking", None, |ui| {
             let on = self.tool == Tool::Link(id);
             if next.is_none() {
-                if w::big(ui, &t, "Create\nLink", "link", State::on(on), false).on_hover_text("Continue this text in another text box").clicked() {
+                if w::big(ui, &t, "Create\nLink", "link", State::on(on), false).on_hover_text(tr("Continue this text in another text box")).clicked()
+                {
                     self.tool = if on { Tool::Select } else { Tool::Link(id) };
                 }
             } else if w::big(ui, &t, "Break", "unlink", State::default(), false).clicked() {
@@ -796,6 +578,8 @@ impl App {
         let t = self.theme;
         let Some((c, _)) = self.s.text_style() else { return };
         w::group(ui, &t, "Effects", None, |ui| {
+            let b = w::big(ui, &t, "Text\nEffects", "text_fx", State::on(c.look.is_some()), true);
+            w::menu(&b, true, |ui| self.letter_looks_menu(ui));
             ui.vertical(|ui| {
                 for row in [
                     [("Shadow", TextEffect::Shadow), ("Outline", TextEffect::Outline)],
@@ -819,18 +603,93 @@ impl App {
                     self.words("Drop Cap", |t| t.rich.drop_cap = None);
                 }
                 for lines in [2, 3, 4, 5] {
-                    if w::check(ui, &format!("{lines} lines"), b.rich.drop_cap.is_some_and(|d| d.lines == lines)) {
-                        self.words("Drop Cap", |t| t.rich.drop_cap = Some(DropCap { lines, letters: t.rich.drop_cap.map_or(1, |d| d.letters) }));
+                    if w::check(ui, &trf("{n} lines", &[("n", &lines)]), b.rich.drop_cap.as_ref().is_some_and(|d| d.lines == lines)) {
+                        self.words("Drop Cap", |t| {
+                            t.rich.drop_cap = Some(DropCap { lines, letters: 1, ..DropCap::default() }.like(t.rich.drop_cap.as_ref()))
+                        });
                     }
                 }
-                if let Some(d) = b.rich.drop_cap {
+                if let Some(d) = &b.rich.drop_cap {
                     ui.horizontal(|ui| {
-                        ui.label("Letters");
+                        ui.label(tr("Letters"));
                         let mut n = f32::from(d.letters);
                         if w::number(ui, &mut n, 1.0..=15.0, 0.1, "", 0) {
-                            self.words("Drop Cap", |t| t.rich.drop_cap = Some(DropCap { letters: n as u8, ..d }));
+                            self.words("Drop Cap", |t| t.rich.drop_cap = Some(DropCap { letters: n as u8, ..d.clone() }));
+                        }
+                        ui.label(tr("Lines up"));
+                        let mut up = f32::from(d.raised);
+                        if w::number(ui, &mut up, 0.0..=f32::from(d.lines), 0.1, "", 0) {
+                            self.words("Drop Cap", |t| t.rich.drop_cap = Some(DropCap { raised: up as u8, ..d.clone() }));
                         }
                     });
+                    ui.horizontal(|ui| {
+                        let mut own = |label: &str, f: &dyn Fn(&mut DropCap)| {
+                            let mut to = d.clone();
+                            f(&mut to);
+                            self.words(label, |t| t.rich.drop_cap = Some(to.clone()));
+                        };
+                        let bold = d.bold.unwrap_or(c.bold);
+                        if w::check(ui, "Bold", bold) {
+                            own("Drop Cap", &|d| d.bold = Some(!bold));
+                        }
+                        let italic = d.italic.unwrap_or(c.italic);
+                        if w::check(ui, "Italic", italic) {
+                            own("Drop Cap", &|d| d.italic = Some(!italic));
+                        }
+                        let pal = self.s.doc.palette();
+                        if let Some(to) = w::color_menu(ui, &t, &pal, ("Drop cap colour", "font_color"), d.color, Some("As the text")) {
+                            let to = (to[3] > 0).then_some(to);
+                            self.words("Drop Cap", |t| t.rich.drop_cap = Some(DropCap { color: to, ..d.clone() }));
+                        }
+                    });
+                    let now = d.font.clone().unwrap_or_else(|| c.font.clone());
+                    if let Some(f) = self.font_picker(ui, "drop cap font", &now, 150.0) {
+                        self.words("Drop Cap", |t| t.rich.drop_cap = Some(DropCap { font: Some(f.clone()), ..d.clone() }));
+                    }
+                }
+            });
+            // Only what the font has does anything.
+            let has = pubcraft_fonts::features_of(&pubcraft_core::layout::resolve_face(&c.font, c.bold, c.italic));
+            let any = |tags: &[&str]| tags.iter().any(|f| has.contains(*f));
+            let format = |app: &mut Self, label: &str, p: CharPatch| app.s.format(label, &p);
+            ui.vertical(|ui| {
+                let b = w::small(ui, &t, "Number Style", "page_number", State::enabled(any(&["onum", "lnum", "pnum", "tnum"])), true);
+                w::menu(&b, false, |ui| {
+                    for f in Figures::ALL {
+                        if w::check(ui, f.label(), c.figures == f) {
+                            format(self, "Number Style", CharPatch { figures: Some(f), ..Default::default() });
+                        }
+                    }
+                });
+                let b = w::small(ui, &t, "Ligatures", "typography", State::enabled(any(&["liga", "clig", "dlig", "hlig"])), true);
+                w::menu(&b, false, |ui| {
+                    for l in Ligatures::ALL {
+                        if w::check(ui, l.label(), c.ligatures == l) {
+                            format(self, "Ligatures", CharPatch { ligatures: Some(l), ..Default::default() });
+                        }
+                    }
+                });
+                let sets: Vec<u8> = (1..=20).filter(|n| has.contains(&format!("ss{n:02}"))).collect();
+                let b = w::small(ui, &t, "Stylistic Sets", "typography", State::enabled(!sets.is_empty()), true);
+                w::menu(&b, false, |ui| {
+                    if w::check(ui, "Default", c.style_set == 0) {
+                        format(self, "Stylistic Set", CharPatch { style_set: Some(0), ..Default::default() });
+                    }
+                    for n in &sets {
+                        if w::check(ui, &trf("Set {n}", &[("n", n)]), c.style_set == *n) {
+                            format(self, "Stylistic Set", CharPatch { style_set: Some(*n), ..Default::default() });
+                        }
+                    }
+                });
+            });
+            ui.vertical(|ui| {
+                let st = State { on: c.swash, off: !any(&["swsh", "cswh"]) };
+                if w::small(ui, &t, "Swash", "text_fx", st, false).clicked() {
+                    format(self, "Swash", CharPatch { swash: Some(!c.swash), ..Default::default() });
+                }
+                let st = State { on: c.alternates, off: !has.contains("salt") };
+                if w::small(ui, &t, "Alternates", "text_fx", st, false).on_hover_text(tr("Other forms of the letters")).clicked() {
+                    format(self, "Stylistic Alternates", CharPatch { alternates: Some(!c.alternates), ..Default::default() });
                 }
             });
         });
@@ -874,7 +733,7 @@ impl App {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Spacing").size(11.0));
+                    ui.label(RichText::new(tr("Spacing")).size(11.0));
                     let mut v = a.style.tracking;
                     if w::number(ui, &mut v, -20.0..=100.0, 0.1, " pt", 1) {
                         self.art("Spacing", |a| a.style.tracking = v);
@@ -888,8 +747,10 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     ui.set_max_width(420.0);
                     for i in 0..12 {
-                        if w::tile(ui, &t, vec2(98.0, 60.0), "", &format!("Style {}", i + 1), false, |ui, r| self.word_art_picture(ui, r, i))
-                            .clicked()
+                        if w::tile(ui, &t, vec2(98.0, 60.0), "", &trf("Style {n}", &[("n", &(i + 1))]), false, |ui, r| {
+                            self.word_art_picture(ui, r, i)
+                        })
+                        .clicked()
                         {
                             let new = self.s.doc.new_word_art("", i);
                             self.s.update("WordArt Style", |o| {

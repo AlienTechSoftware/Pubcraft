@@ -64,7 +64,10 @@ impl Window {
 
     fn check_letters(&self, s: &Shape) {
         // The signs on a Mac's keys come from a font only a Mac has; `theme` tests them there.
-        let lent = |c: char| self.ctx.os().is_mac() && cfg!(not(target_os = "macos")) && ('\u{21d0}'..'\u{2400}').contains(&c);
+        let lent = |c: char| {
+            matches!(c, '\u{27e6}' | '\u{27e7}' | '\u{22ef}')
+                || self.ctx.os().is_mac() && cfg!(not(target_os = "macos")) && ('\u{21d0}'..'\u{2400}').contains(&c)
+        };
         match s {
             Shape::Vec(all) => all.iter().for_each(|s| self.check_letters(s)),
             Shape::Text(t) => {
@@ -183,6 +186,65 @@ fn every_ribbon_button_can_be_pressed() {
                 break;
             }
         }
+    }
+}
+
+#[test]
+fn every_look_in_the_menus_can_be_picked_and_undone() {
+    const MENUS: [&str; 15] = [
+        "fill",
+        "outline",
+        "border",
+        "gradients",
+        "patterns",
+        "textures",
+        "letters",
+        "Shadow",
+        "Reflection",
+        "Glow",
+        "Soft Edges",
+        "Bevel",
+        "3-D Rotation",
+        "3-D Depth",
+        "effects",
+    ];
+    for menu in MENUS {
+        let mut w = Window::new("template=blankletter,tab=home");
+        let mut o = w.app.s.doc.new_shape("rect", [100.0, 100.0, 120.0, 80.0]);
+        if menu == "letters" {
+            o = w.app.s.doc.new_text_box([100.0, 100.0, 120.0, 80.0]);
+            if let pubcraft_core::model::PubObjectKind::TextBox(t) = &mut o.kind {
+                t.text = "Words".into();
+            }
+        }
+        let id = w.app.s.add("Shape", vec![o], None)[0];
+        w.app.s.select(vec![id]);
+        w.frames(2);
+        let plain = w.buttons(2000.0);
+        w.app.posed_menu = Some(menu.to_owned());
+        let before = w.app.s.doc.find_object(id).cloned();
+        let shown: Vec<_> = w.buttons(2000.0).into_iter().filter(|b| !plain.contains(b)).collect();
+        assert!(shown.len() > 4, "{menu}: {shown:?}");
+        let mut changed = 0;
+        for (label, at) in shown {
+            // These ask for a file or open a window of the system.
+            if label.ends_with("...") {
+                continue;
+            }
+            w.click(at);
+            if w.app.s.doc.find_object(id).cloned() != before {
+                changed += 1;
+                while w.app.s.doc.find_object(id).cloned() != before && w.app.s.undo() {}
+                assert_eq!(w.app.s.doc.find_object(id).cloned(), before, "{menu}: {label} could not be undone");
+                w.app.s.select(vec![id]);
+            }
+            w.key(egui::Key::Escape, Modifiers::NONE);
+            w.app.s.select(vec![id]);
+            w.frames(2);
+        }
+        // These mostly open the others.
+        let few = matches!(menu, "effects" | "fill" | "outline");
+        assert!(few || changed > 3, "{menu}: only {changed} did anything");
     }
 }
 
@@ -542,4 +604,209 @@ fn a_message_is_made_ready() {
         w.app.s.selected().and_then(|o| if let pubcraft_core::model::PubObjectKind::Picture(p) = &o.kind { p.field.clone() } else { None })
     };
     assert_eq!(field(&w).as_deref(), Some("Email"));
+}
+
+/// Everything a screen reader is told, as its kind and what it says.
+fn told(w: &mut Window) -> Vec<(Role, String, egui::accesskit::NodeId, egui::accesskit::Node)> {
+    let tree = w.frames(2).platform_output.accesskit_update.expect("accessibility is on");
+    tree.nodes.into_iter().map(|(id, n)| (n.role(), n.label().or_else(|| n.value()).unwrap_or_default().to_owned(), id, n)).collect()
+}
+
+#[test]
+fn a_screen_reader_is_told_what_is_on_the_page() {
+    let mut w = Window::new("template=blankletter");
+    let mut low = w.app.s.doc.new_text_box([72.0, 400.0, 300.0, 100.0]);
+    let mut high = w.app.s.doc.new_shape("star5", [72.0, 72.0, 80.0, 80.0]);
+    high.props.alt_text = "A gold star".into();
+    if let pubcraft_core::model::PubObjectKind::TextBox(t) = &mut low.kind {
+        t.text = "First line\nand the second".into();
+    }
+    w.app.s.doc.pages[0].objects.clear();
+    let ids = w.app.s.add("Objects", vec![low, high], None);
+    w.app.s.select(Vec::new());
+    let all = told(&mut w);
+    let at = |text: &str| all.iter().position(|n| n.1.contains(text)).unwrap_or_else(|| panic!("nothing says {text:?}"));
+    let page = &all[at("Page 1 of 1")].3;
+    let order: Vec<&str> = page
+        .children()
+        .iter()
+        .chain(all.iter().filter(|n| page.children().contains(&n.2)).flat_map(|n| n.3.children()))
+        .filter_map(|c| all.iter().find(|n| n.2 == *c))
+        .map(|n| n.1.as_str())
+        .filter(|t| !t.is_empty())
+        .collect();
+    assert!(order.len() == 2 && order[0].ends_with("A gold star") && order[1].contains("and the second"), "{order:?}");
+
+    // Pressed once it is selected, and again its text is edited.
+    let press = |w: &mut Window| {
+        let target_node = told(w).into_iter().find(|n| n.1.contains("and the second")).unwrap().2;
+        w.frame(vec![Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+            action: egui::accesskit::Action::Click,
+            target_tree: egui::accesskit::TreeId::ROOT,
+            target_node,
+            data: None,
+        })]);
+    };
+    press(&mut w);
+    assert_eq!(w.app.s.selection, [ids[0]]);
+    assert!(told(&mut w).iter().any(|n| n.3.value().is_some_and(|v| v.contains("First line"))), "the selection is told");
+    press(&mut w);
+    assert!(w.app.s.edit.is_some());
+
+    w.app.s.edit.as_mut().unwrap().ed.caret = 15;
+    w.app.s.edit.as_mut().unwrap().ed.anchor = 11;
+    let all = told(&mut w);
+    let run = |text: &str| all.iter().find(|n| n.0 == Role::TextRun && n.3.value() == Some(text)).expect("every line is told");
+    let runs = [run("First line\n"), run("and the second")];
+    let text = all.iter().find(|n| n.0 == Role::MultilineTextInput).expect("the page is a text field now");
+    let s = text.3.text_selection().expect("has a caret");
+    assert_eq!((s.anchor.node, s.anchor.character_index, s.focus.character_index), (runs[1].2, 0, 4));
+    assert_eq!(runs[1].3.word_starts(), [0, 4, 8]);
+    let widths = runs[1].3.character_widths().unwrap();
+    assert!(widths.len() == 14 && widths.iter().all(|w| *w > 0.0));
+
+    // It can move the caret.
+    let to = egui::accesskit::TextPosition { node: runs[0].2, character_index: 6 };
+    w.frame(vec![Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+        action: egui::accesskit::Action::SetTextSelection,
+        target_tree: egui::accesskit::TreeId::ROOT,
+        target_node: text.2,
+        data: Some(egui::accesskit::ActionData::SetTextSelection(egui::accesskit::TextSelection { anchor: to, focus: to })),
+    })]);
+    assert_eq!(w.app.s.edit.as_ref().unwrap().ed.caret, 6);
+}
+
+#[test]
+fn a_picture_goes_behind_the_page_from_the_window() {
+    let mut w = Window::new("template=blankletter,tab=home");
+    let dot = pubcraft_core::textures::image("Oak").unwrap();
+    let o = w.app.s.doc.new_picture(dot, "oak.png").unwrap();
+    let id = w.app.s.add("Picture", vec![o], None)[0];
+    for (cmd, tiled) in [(crate::commands::PICTURE_BEHIND, false), (crate::commands::PICTURE_TILED, true)] {
+        w.app.s.select(vec![id]);
+        w.app.run(cmd);
+        assert!(matches!(w.app.s.doc.background().1, Some(pubcraft_core::model::FillStyle::Picture { tile, .. }) if tile == tiled));
+    }
+    w.app.s.select(Vec::new());
+    w.frames(2);
+    let plain = w.buttons(2000.0);
+    w.app.posed_menu = Some("background".to_owned());
+    let shown: Vec<_> = w.buttons(2000.0).into_iter().filter(|b| !plain.contains(b)).collect();
+    let mut seen = Vec::new();
+    for name in ["Fill the Page", "Stretch to the Page", "Tile"] {
+        let (_, at) = shown.iter().find(|b| b.0 == name).unwrap_or_else(|| panic!("{name} is not in {shown:?}"));
+        w.click(*at);
+        w.frames(2);
+        seen.push(match w.app.s.doc.background().1 {
+            Some(pubcraft_core::model::FillStyle::Picture { tile, cover, .. }) => (tile, cover),
+            f => panic!("{f:?}"),
+        });
+    }
+    assert_eq!(seen, [(false, true), (false, false), (true, false)]);
+}
+
+/// The texts on the screen.
+fn texts(s: &Shape, found: &mut std::collections::BTreeSet<String>) {
+    match s {
+        Shape::Vec(all) => all.iter().for_each(|s| texts(s, found)),
+        Shape::Text(t) => _ = found.insert(t.galley.job.text.clone()),
+        _ => {}
+    }
+}
+
+/// The words of `text` outside the marks of the language that marks what went through `lang`.
+fn unmarked(text: &str) -> String {
+    let mut depth = 0;
+    let plain = text.chars().filter(|c| {
+        match c {
+            '\u{27e6}' => depth += 1,
+            '\u{27e7}' => depth -= 1,
+            _ => {}
+        }
+        depth == 0 && *c != '\u{27e7}'
+    });
+    plain.collect()
+}
+
+/// Everything the window can show, through `see`.
+fn look_at_everything(w: &mut Window, see: &mut dyn FnMut(&FullOutput)) {
+    let kinds = w.app.s.doc.pages[0].objects.len();
+    for pick in 0..kinds {
+        let id = w.app.s.doc.pages[0].objects[pick].id;
+        for edit in [false, true] {
+            w.app.s.stop_editing();
+            w.app.s.select(vec![id]);
+            if edit {
+                w.app.s.start_editing(id, None);
+            }
+            for tab in Tab::ALL {
+                w.app.tab = tab;
+                see(&w.frames(2));
+                if edit || pick > 0 && !matches!(tab, Tab::Shape | Tab::Picture | Tab::TextBox | Tab::TableDesign | Tab::TableLayout | Tab::WordArt) {
+                    continue;
+                }
+                for (_, at) in w.buttons(140.0) {
+                    let (doc, tab) = (w.app.s.doc.clone(), w.app.tab);
+                    see(&w.frame(vec![Event::PointerMoved(at)]));
+                    w.time += 1.0;
+                    w.frame(Vec::new());
+                    see(&w.frame(Vec::new()));
+                    see(&w.click(at));
+                    w.key(egui::Key::Escape, Modifiers::NONE);
+                    w.key(egui::Key::Escape, Modifiers::NONE);
+                    w.app.dialogs.clear();
+                    if w.app.s.doc.pages.len() != doc.pages.len() || w.app.s.doc.pages[0].objects.len() != doc.pages[0].objects.len() {
+                        w.app.s.doc = doc;
+                    }
+                    w.app.backstage = None;
+                    w.app.s.stop_editing();
+                    w.app.s.select(vec![id]);
+                    w.app.tab = tab;
+                }
+            }
+        }
+    }
+    for c in COMMANDS {
+        if matches!(c.0, crate::commands::QUIT) {
+            continue;
+        }
+        w.app.run(c.0);
+        see(&w.frames(2));
+        w.app.dialogs.clear();
+        w.app.backstage = None;
+    }
+    for tab in BackstageTab::ALL {
+        w.app.backstage = Some(tab);
+        see(&w.frames(2));
+    }
+}
+
+#[test]
+fn every_word_on_the_screen_can_be_translated() {
+    let mut w = everything();
+    let mine = serde_json::to_string(&w.app.s.doc).unwrap() + &serde_json::to_string(&pubcraft_core::model::BusinessInfo::default()).unwrap();
+    crate::lang::set("pseudo");
+    w.app.prefs.show_classic_menu = true;
+    let mut seen = std::collections::BTreeSet::new();
+    look_at_everything(&mut w, &mut |out| out.shapes.iter().for_each(|s| texts(&s.shape, &mut seen)));
+    crate::lang::set("en");
+    // Names of keys, fonts, files and the program, synonyms found, and what stands for the user's own words.
+    let names = "Pubcraft DPI BMP GIF JPG PNG TIF WordArt Wordart https Hello Segoe Calibri Sans January December Monday pubx Untitled Your Text Here \
+        printmaking imprinters Ctrl Shift Alt Super Ins Del Home End PgUp PgDn Esc Space Backspace Enter Tab Caps Lock";
+    // This computer's own printers.
+    let mine = w.app.print.printers.iter().fold(mine, |all, p| all + &p.name + &p.label);
+    let known = |word: &str| word.chars().count() < 3 || mine.contains(word) || names.contains(word);
+    let plain: Vec<String> = seen.iter().filter(|t| !unmarked(t).split(|c: char| !c.is_alphabetic()).all(known)).cloned().collect();
+    assert!(plain.is_empty(), "not given to lang::tr:\n{}", plain.join("\n"));
+
+    // Texts that are the same in every language, and the names of symbols, masters and dictionaries.
+    let kept: Vec<&str> = include_str!("../i18n/kept.txt").lines().collect();
+    let named = |t: &str| t.contains("U+") || t.contains('@') || t.starts_with("Master ") || t.ends_with(')') && t.chars().rev().nth(3) == Some('(');
+    let missing: Vec<String> = crate::lang::missing()
+        .into_iter()
+        .filter(|(_, t)| t.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() > 1))
+        .filter(|(_, t)| !t.contains('\u{27e6}') && !kept.contains(&t.as_str()) && !named(t) && !mine.contains(&*serde_json::to_string(t).unwrap()))
+        .map(|(code, t)| format!("{code}\t{t:?}"))
+        .collect();
+    assert!(missing.is_empty(), "i18n/<language>.tsv lacks:\n{}", missing.join("\n"));
 }

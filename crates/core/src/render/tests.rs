@@ -91,7 +91,7 @@ fn opacity_shadow_and_hidden_objects() {
     let [r, g, ..] = pixel(&doc_with(vec![o.clone()]), 120.0, 120.0);
     assert!(r == 255 && (126..=129).contains(&g));
     o.opacity = 1.0;
-    o.props.shadow = Some(Shadow { color: [0, 0, 0, 255], dx: 20.0, dy: 20.0, blur: 0.0 });
+    o.props.shadow = Some(Shadow::of([0, 0, 0, 255], 20.0, 20.0, 0.0));
     assert_eq!(pixel(&doc_with(vec![o.clone()]), 165.0, 165.0), [0, 0, 0, 255]);
     o.visible = false;
     assert_eq!(pixel(&doc_with(vec![o]), 120.0, 120.0), WHITE);
@@ -297,6 +297,55 @@ fn objects_of_any_size_draw_without_trouble() {
                 let scene = Renderer::new(&d, RenderOptions::default()).page(i);
                 let _ = crate::raster::to_image(&scene, 20.0, Some([255; 4]));
             }
+        }
+    }
+}
+
+#[test]
+fn a_picture_fills_the_page_and_its_bleed() {
+    // Twice as wide as high: red on the left, green in the middle half, blue on the right.
+    let px = image::RgbaImage::from_fn(80, 40, |x, _| {
+        image::Rgba(if x < 20 {
+            [255, 0, 0, 255]
+        } else if x < 60 {
+            [0, 255, 0, 255]
+        } else {
+            [0, 0, 255, 255]
+        })
+    });
+    let mut file = std::io::Cursor::new(Vec::new());
+    px.write_to(&mut file, image::ImageFormat::Png).unwrap();
+    let image = ImageBytes::new(file.into_inner());
+    let mut d = Publication::from_template(TemplateKind::BlankLetter);
+    let at = |d: &Publication, x: u32| {
+        let r = Renderer::new(d, RenderOptions::default());
+        crate::raster::to_image(&r.page(0), 36.0, Some([255; 4])).unwrap().get_pixel(x, 100).0
+    };
+    d.set_background(PageBackground::default(), Some(FillStyle::picture(image.clone(), false)));
+    assert_eq!([at(&d, 5), at(&d, 150), at(&d, 300)], [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]], "stretched");
+    d.set_background(PageBackground::default(), Some(FillStyle::cover(image.clone())));
+    assert_eq!([at(&d, 5), at(&d, 150), at(&d, 300)], [[0, 255, 0, 255]; 3], "its proportions are kept, so its sides are cut off");
+
+    // On the master it is behind every page that has nothing of its own.
+    d.set_background(PageBackground::default(), None);
+    assert_eq!(at(&d, 150), [255; 4]);
+    d.editing_master = true;
+    d.set_background(PageBackground::default(), Some(FillStyle::cover(image.clone())));
+    d.editing_master = false;
+    assert_eq!(at(&d, 150), [0, 255, 0, 255]);
+    d.pages[0].background = PageBackground::Solid([9, 9, 9, 255]);
+    assert_eq!(at(&d, 150), [9, 9, 9, 255]);
+
+    d.set_background(PageBackground::default(), Some(FillStyle::picture(image.clone(), false)));
+    for (tile, fill) in [(false, FillStyle::picture(image.clone(), false)), (true, FillStyle::picture(image, true))] {
+        d.set_background(PageBackground::default(), Some(fill));
+        let settings = PrintSettings { bleed: 18.0, ..Default::default() };
+        let plan = crate::sheets::plan(&d, &settings, &crate::sheets::jobs(&d, None, false));
+        let sheet = crate::sheets::SheetRenderer::new(&d, settings, RenderOptions::default()).sheet(&plan[0]);
+        let map = crate::raster::to_image(&sheet, 36.0, Some([255; 4])).unwrap();
+        let (w, h) = map.dimensions();
+        for (x, y) in [(1, 1), (w - 2, h - 2), (1, h / 2), (w / 2, 1)] {
+            assert_ne!(map.get_pixel(x, y).0, [255; 4], "paper shows at {x}, {y} of {w} by {h}, tile {tile}");
         }
     }
 }

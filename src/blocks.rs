@@ -7,6 +7,7 @@ use pubcraft_core::model::*;
 use pubcraft_core::store;
 
 use crate::app::App;
+use crate::lang::trf;
 
 /// Most blocks that are read from the folder.
 const MAX_BLOCKS: usize = 500;
@@ -58,7 +59,7 @@ pub fn read_all(dir: &Path) -> Vec<OwnBlock> {
 
 pub fn keep(dir: &Path, doc: &Publication, ids: &[u64], name: &str, category: PartCategory) -> Result<(), String> {
     let dir = dir.join(folder(category));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{} could not be made: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| trf("{file} could not be made: {error}", &[("file", &dir.display()), ("error", &e)]))?;
     let path = dir.join(format!("{}.pubx", pubcraft_core::export::file_stem(name)));
     crate::files::write(&path, &store::to_bytes(&doc.only(ids, name))?)
 }
@@ -72,7 +73,7 @@ impl App {
         match keep(&dir, &self.s.doc, &ids, name, category) {
             Ok(()) => {
                 self.own_blocks = read_all(&dir);
-                self.say(format!("\u{201c}{name}\u{201d} is now among the building blocks of the Insert tab"));
+                self.say(trf("\u{201c}{name}\u{201d} is now among the building blocks of the Insert tab", &[("name", &name)]));
             }
             Err(e) => self.fail("Building Block", e),
         }
@@ -84,7 +85,7 @@ impl App {
         }
         let b = self.own_blocks.remove(i);
         if let Err(e) = std::fs::remove_file(&b.path) {
-            self.fail("Building Block", format!("{} could not be deleted: {e}", b.path.display()));
+            self.fail("Building Block", trf("{file} could not be deleted: {error}", &[("file", &b.path.display()), ("error", &e)]));
         }
     }
 }

@@ -170,6 +170,7 @@ static CATALOG: &[(&str, &[u8])] = &[
     ("direction", icon_svg!(r#"<path d="M5 18L9 7l4 11M6.500 14h5M18 5v13M16 16l2 2 2-2"/>"#)),
     ("fit", icon_svg!(r#"<rect x="3" y="5" width="18" height="14"/><path d="M7 12h10M9 10l-2 2 2 2M15 10l2 2-2 2"/>"#)),
     ("hyphen", icon_svg!(r#"<path d="M4 16L8 6l4 10M5.500 13h5M15 12h5"/>"#)),
+    ("typography", icon_svg!(r#"<path d="M3 18h4M5 18V9a4 4 0 0 1 6-3M3 11h8M13 18h6M16 18v-8h-3M11 11h3M16 6v.5M11 6v12"/>"#)),
     ("drop_cap", icon_svg!(r#"<path d="M4 14L8 4l4 10M5.500 11h5M15 5h6M15 9h6M15 13h6M4 18h17"/>"#)),
     ("valign_top", icon_svg!(r#"<path d="M4 4h16M8 8h8M8 11h8"/>"#)),
     ("valign_mid", icon_svg!(r#"<path d="M4 4h16M4 20h16M8 10.500h8M8 13.500h8"/>"#)),

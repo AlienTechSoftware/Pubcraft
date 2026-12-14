@@ -22,6 +22,7 @@ use crate::canvas::{Tool, View, Zoom};
 use crate::commands as cmd;
 use crate::dialogs::Dialog;
 use crate::files::{After, Jobs, Purpose};
+use crate::lang::{said, tr, trf};
 use crate::panes::{AppPane, TaskPane};
 use crate::proof::Proofing;
 use crate::ribbon::Tab;
@@ -32,6 +33,8 @@ use crate::theme::{AppTheme, ThemeTokens};
 pub struct UserPrefs {
     pub theme: AppTheme,
     pub unit: MeasureUnit,
+    /// The language of the window, by its code; empty for the computer's.
+    pub language: String,
     pub show_rulers: bool,
     pub show_nav_pane: bool,
     /// The scratch area around the page shows what lies on it.
@@ -58,6 +61,7 @@ impl Default for UserPrefs {
         Self {
             theme: AppTheme::PubcraftTeal,
             unit: MeasureUnit::Inches,
+            language: String::new(),
             show_rulers: true,
             show_nav_pane: true,
             show_scratch: true,
@@ -131,6 +135,8 @@ pub struct App {
     /// A run that only takes a picture leaves settings and recovery alone.
     pub snapshot: bool,
     pub startup: Startup,
+    /// A menu to show by itself, for pictures of it.
+    pub posed_menu: Option<String>,
     frames: u32,
     capture: Option<craft_ui::capture::CaptureSlot>,
     pub control: Option<crate::control::Control>,
@@ -146,6 +152,8 @@ impl App {
             let prefs = store.get().clone();
             (Some(store), prefs)
         };
+        // Pictures of the window and tests are the same on every computer.
+        crate::lang::set(if snapshot { "en" } else { &prefs.language });
         let nav = PaneState::docked(Edge::Start, prefs.nav_width);
         let task = PaneState::docked(Edge::End, prefs.inspector_width);
         let mut app = Self {
@@ -183,6 +191,7 @@ impl App {
             recovered: None,
             snapshot,
             startup: startup.clone(),
+            posed_menu: None,
             frames: 0,
             capture: None,
             control: None,
@@ -218,7 +227,7 @@ impl App {
     /// A line in the status bar for a few seconds.
     pub fn say(&mut self, text: impl Into<String>) {
         let now = self.ctx.input(|i| i.time);
-        self.toast = Some((text.into(), now + 6.0));
+        self.toast = Some((said(&text.into()), now + 6.0));
         self.ctx.request_repaint_after_secs(6.1);
     }
 
@@ -229,7 +238,7 @@ impl App {
 
     /// Something went wrong that the user has to know about.
     pub fn fail(&mut self, title: &str, text: impl Into<String>) {
-        self.dialogs.push(Dialog::Message { title: title.to_owned(), text: text.into() });
+        self.dialogs.push(Dialog::Message { title: title.to_owned(), text: said(&text.into()) });
     }
 
     /// Add objects where the user is looking.
@@ -287,11 +296,16 @@ impl App {
             cmd::SEND_BACKWARD | cmd::ROTATE_LEFT | cmd::ROTATE_RIGHT | cmd::FLIP_H | cmd::FLIP_V | cmd::UNGROUP | cmd::ZOOM_SELECTION => {
                 (picked, None)
             }
+            cmd::PICTURE_BEHIND | cmd::PICTURE_TILED => {
+                (self.s.selected().is_some_and(|o| matches!(&o.kind, PubObjectKind::Picture(p) if p.image_png.is_some())), None)
+            }
             cmd::EDIT_POINTS | cmd::EDIT_WRAP => {
                 let which = if id == cmd::EDIT_WRAP { Points::Wrap } else { Points::Outline };
                 (self.s.selected().is_some_and(|o| !o.locked && has_points(o, which)), Some(self.view.points.is_some_and(|p| p.which == which)))
             }
             cmd::PASTE_FORMAT => (picked && self.brush.is_some(), None),
+            cmd::MOVE_INTO_TEXT => (self.s.can_move_into_text(), None),
+            cmd::MOVE_OUT_OF_TEXT => (self.s.object_in_text().is_some(), None),
             cmd::GROUP => (self.s.selection.len() > 1, None),
             cmd::FONT | cmd::PARAGRAPH | cmd::CLEAR_FORMAT => (text, None),
             cmd::DELETE_PAGE => (self.s.doc.pages.len() > 1, None),
@@ -451,10 +465,22 @@ impl App {
             cmd::SEND_BACKWARD => self.s.reorder(Order::Backward),
             cmd::GROUP => self.s.group(),
             cmd::UNGROUP => self.s.ungroup(),
+            cmd::BACKGROUND_PICTURE => self.ask_file(Purpose::BackgroundPicture),
+            cmd::PICTURE_BEHIND | cmd::PICTURE_TILED => {
+                if !self.s.picture_to_background(id == cmd::PICTURE_TILED) {
+                    self.say("Select a picture first.");
+                }
+            }
             cmd::ROTATE_RIGHT => self.s.rotate(90.0),
             cmd::ROTATE_LEFT => self.s.rotate(-90.0),
             cmd::FLIP_H => self.s.flip(true),
             cmd::FLIP_V => self.s.flip(false),
+            cmd::MOVE_INTO_TEXT => {
+                if let Err(e) = self.s.move_into_text(InlinePlace::Line) {
+                    self.fail("Move into Text", e);
+                }
+            }
+            cmd::MOVE_OUT_OF_TEXT => _ = self.s.move_out_of_text(),
             cmd::EDIT_POINTS => self.edit_points(Points::Outline),
             cmd::EDIT_WRAP => self.edit_points(Points::Wrap),
             cmd::LOCK => {
@@ -526,7 +552,10 @@ impl App {
             cmd::WORD_COUNT => {
                 let d = &self.s.doc;
                 let letters: usize = pubcraft_core::export::plain_text(d).chars().filter(|c| !c.is_control()).count();
-                let text = format!("Pages: {}\nWords: {}\nCharacters: {letters}", d.pages.len(), d.word_count());
+                let text = trf(
+                    "Pages: {pages}\nWords: {words}\nCharacters: {letters}",
+                    &[("pages", &d.pages.len()), ("words", &d.word_count()), ("letters", &letters)],
+                );
                 self.dialogs.push(Dialog::Message { title: "Word Count".into(), text });
             }
             _ => {}
@@ -616,9 +645,7 @@ impl App {
 
     pub fn set_background(&mut self, color: PageBackground, fill: Option<FillStyle>) {
         self.s.change("Background", |m| {
-            if let Some(p) = m.doc.current_page_mut() {
-                (p.background, p.background_fill) = (color, fill);
-            }
+            m.doc.set_background(color, fill);
         });
     }
 
@@ -725,6 +752,7 @@ impl App {
         self.show_panes(ui);
         egui::CentralPanel::default().frame(Frame::new().fill(self.theme.workspace_bg)).show(ui, |ui| self.show_canvas(ui, edits));
         self.show_dialogs();
+        self.show_posed_menu(&ctx);
     }
 
     fn show_panes(&mut self, ui: &mut Ui) {
@@ -781,7 +809,7 @@ impl App {
 
     /// A command's name and shortcut.
     pub fn tip(&self, id: &str) -> String {
-        let title = cmd::COMMANDS.iter().find(|c| c.0 == id).map_or("", |c| c.1).trim_end_matches("...");
+        let title = cmd::COMMANDS.iter().find(|c| c.0 == id).map_or("", |c| tr(c.1)).trim_end_matches("...");
         self.keys_of(id).map_or_else(|| title.to_owned(), |k| format!("{title} ({k})"))
     }
 
@@ -798,6 +826,10 @@ impl App {
                     if let Some(k) = TemplateKind::ALL.iter().find(|k| format!("{k:?}").eq_ignore_ascii_case(value)) {
                         self.show_document(Publication::from_template(*k));
                     }
+                }
+                "lang" => {
+                    crate::lang::set(value);
+                    crate::theme::add_symbols(&self.ctx);
                 }
                 "page" => self.s.go_to_page(value.parse::<usize>().unwrap_or(1).saturating_sub(1)),
                 "select" => {
@@ -823,6 +855,7 @@ impl App {
                 "backstage" => self.backstage = BackstageTab::ALL.into_iter().find(|t| t.label().replace(' ', "").eq_ignore_ascii_case(value)),
                 "run" => self.run(value),
                 "shortcuts" => self.dialogs.push(Dialog::Shortcuts(Box::default())),
+                "menu" => self.posed_menu = Some(value.to_owned()),
                 "theme" => self.prefs.theme = if value == "dark" { AppTheme::DarkStudio } else { AppTheme::ClassicGray },
                 _ => {}
             }

@@ -324,3 +324,190 @@ fn recipients_get_their_own_pictures_and_messages() {
         frames[0].0
     );
 }
+
+#[test]
+fn every_text_option_can_be_scripted() {
+    use pubcraft_core::model::*;
+    use pubcraft_core::ops::text_of;
+    let mut s = session(TemplateKind::BlankLetter);
+    let b = new_id(&ok(&mut s, "insert.text_box", &["text=One 1\nTwo 2", "width=300", "height=200"]));
+    let id = format!("id={b}");
+    ok(
+        &mut s,
+        "text.format",
+        &[&id, "underline_style=dot-dash", "figures=tabular-old-style", "ligatures=all", "style_set=3", "swash=yes", "language=de-DE"],
+    );
+    ok(&mut s, "text.format", &[&id, "list=upper-roman", "number_end=parens", "number_from=4", "keep_next=yes", "widows=yes", "indent_left=0.5in"]);
+    ok(&mut s, "text.format", &[&id, "match=Two", "list=\u{2665}"]);
+    ok(&mut s, "text.format", &[&id, "drop_cap=3", "drop_cap_raised=1"]);
+    let t = |s: &Session| text_of(s.doc.find_object(b.parse().unwrap()).unwrap()).unwrap().clone();
+    let now = t(&s);
+    let story = pubcraft_core::layout::Story::of_box(&now);
+    let c = story.style_at(0);
+    assert!(c.underline && c.swash);
+    assert_eq!((c.underline_style, c.figures, c.ligatures, c.style_set), (UnderlineStyle::DotDash, Figures::TabularOldStyle, Ligatures::All, 3));
+    assert_eq!(c.lang, "de-DE");
+    let (p, q) = (story.para_style(0), story.para_style(1));
+    assert_eq!((p.list, p.number_end, p.number_from), (ListKind::Number(NumberStyle::UpperRoman), Some(NumberEnd::Parens), Some(4)));
+    assert!(p.keep_next && p.widows && p.indent_left == 36.0);
+    assert_eq!(q.list, ListKind::Bullet(BulletStyle::Own('\u{2665}')));
+    assert_eq!(now.rich.drop_cap.as_ref().map(|d| (d.lines, d.raised)), Some((3, 1)));
+    assert!(err(&mut s, "text.format", &[&id, "list=nonsense"]).contains("disc"));
+    assert!(err(&mut s, "text.format", &[&id, "figures=big"]).contains("tabular-lining"));
+
+    let star = new_id(&ok(&mut s, "insert.shape", &["shape=star5", "width=40", "height=40"]));
+    ok(&mut s, "object.set", &[&format!("id={star}"), "wrap=through", "wrap_side=largest", "wrap_gaps=1,2,3,4"]);
+    let props = s.doc.find_object(star.parse().unwrap()).unwrap().props.clone();
+    assert_eq!((props.wrap, props.wrap_side, props.gaps()), (WrapMode::Through, WrapSide::Largest, [1.0, 2.0, 3.0, 4.0]));
+    assert!(err(&mut s, "object.set", &[&format!("id={star}"), "wrap_gaps=1,2"]).contains("four"));
+    ok(&mut s, "object.into_text", &[&format!("id={star}"), &format!("to={b}"), "before=Two", "place=left"]);
+    assert_eq!(t(&s).text.find(OBJECT), Some(6));
+    assert!(!ok(&mut s, "publication.text", &[]).as_str().unwrap().contains(OBJECT));
+    assert_eq!(ok(&mut s, "object.out_of_text", &[&id])["ids"].as_array().unwrap().len(), 1);
+    assert_eq!(t(&s).text, "One 1\nTwo 2");
+    assert!(err(&mut s, "object.out_of_text", &[&id]).contains("no object"));
+}
+
+#[test]
+fn every_look_can_be_scripted() {
+    use pubcraft_core::model::*;
+    let mut s = session(TemplateKind::BlankLetter);
+    let find = |s: &Session, id: &str| s.doc.find_object(id.parse().unwrap()).unwrap().clone();
+    let star = new_id(&ok(&mut s, "insert.shape", &["shape=star5", "width=80", "height=80"]));
+    let id = format!("id={star}");
+    let all = [
+        &id,
+        "gradient=radial",
+        "gradient_from=top-left",
+        "color=#ff0000",
+        "color2=#0000ff",
+        "dash=dash-dot",
+        "compound=double",
+        "cap=square",
+        "join=bevel",
+        "shadow=below right",
+        "shadow_color=#00800080",
+        "glow=#ffff00",
+        "glow_size=6",
+        "reflection=40",
+        "reflection_distance=3",
+        "bevel=cool-slant",
+        "bevel_size=4",
+        "turn=20,-30",
+        "depth=24",
+        "depth_color=#336699",
+    ];
+    ok(&mut s, "object.look", &all);
+    let o = find(&s, &star);
+    let PubObjectKind::Shape(shape) = &o.kind else { panic!("{o:?}") };
+    assert!(matches!(&shape.style.fill, Some(FillStyle::Radial { stops, from: [0.0, 0.0] }) if stops[0].color == [255, 0, 0, 255]));
+    assert_eq!(shape.style.dash, DashKind::DashDot);
+    assert_eq!(o.props.line, LineLook { compound: Compound::Double, cap: LineCap::Square, join: LineJoin::Bevel });
+    assert_eq!(o.props.glow, Some(Glow { color: [255, 255, 0, 255], radius: 6.0 }));
+    assert_eq!(o.props.reflection_fade.map(|r| (r.size, r.distance)), Some((0.4, 3.0)));
+    assert_eq!(o.props.bevel, Some(Bevel { kind: BevelKind::CoolSlant, width: 4.0, height: 4.0 }));
+    let solid = o.props.solid.unwrap();
+    assert_eq!((solid.turn, solid.depth, solid.color), ([20.0, 330.0], 24.0, Some([0x33, 0x66, 0x99, 255])));
+    assert!(o.props.shadow.is_some_and(|s| s.color[1] == 128));
+
+    // What is not named stays, and all of it can be taken away.
+    ok(&mut s, "object.look", &[&id, "soft_edge=5"]);
+    assert_eq!(find(&s, &star).props.glow, o.props.glow);
+    ok(&mut s, "object.look", &[&id, "shadow=none", "glow_size=0", "reflection=0", "bevel=none", "turn=0,0", "depth=0", "soft_edge=0"]);
+    let props = find(&s, &star).props;
+    assert!(props.shadow.is_none() && props.glow.is_none() && props.reflection == 0.0 && props.bevel.is_none() && props.soft_edge == 0.0);
+    assert!(props.solid.is_none(), "{:?}", props.solid);
+
+    // Every name a list gives is taken.
+    let names = |s: &mut Session, list: &str| -> Vec<String> {
+        let v = ok(s, list, &[]);
+        v.as_array().unwrap().iter().map(|v| v.as_str().or(v["name"].as_str()).unwrap().to_owned()).collect()
+    };
+    for (list, param, count) in
+        [("list.patterns", "pattern", 48), ("list.textures", "texture", 24), ("list.shadows", "shadow", 26), ("list.turns", "turn", 14)]
+    {
+        let all = names(&mut s, list);
+        assert!(all.len() >= count, "{list}: {}", all.len());
+        for n in all {
+            ok(&mut s, "object.look", &[&id, &format!("{param}={n}")]);
+        }
+    }
+    assert!(err(&mut s, "object.look", &[&id, "texture=gold"]).contains("list.textures"));
+    assert!(err(&mut s, "object.look", &[&id, "turn=left"]).contains("list.turns"));
+    assert!(err(&mut s, "object.look", &[&id, "gradient=spiral"]).contains("rectangular"));
+
+    let line = new_id(&ok(&mut s, "insert.shape", &["shape=line", "width=80", "height=1"]));
+    ok(&mut s, "object.look", &[&format!("id={line}"), "arrow_end=stealth", "arrow_size=large", "arrow_start=oval"]);
+    let o = find(&s, &line);
+    let PubObjectKind::Shape(shape) = &o.kind else { panic!("{o:?}") };
+    assert_eq!((shape.style.arrow_start, shape.style.arrow_end), (ArrowHead::Oval, ArrowHead::Stealth));
+    assert_eq!(shape.style.end_size.length, Extent::Large);
+
+    let b = new_id(&ok(&mut s, "insert.text_box", &["text=One Two", "width=300", "height=200"]));
+    let id = format!("id={b}");
+    ok(&mut s, "object.look", &[&id, "texture=Oak", "border_art=heart", "border_size=20"]);
+    let o = find(&s, &b);
+    assert!(matches!(o.props.fill, Some(FillStyle::Picture { .. })));
+    assert_eq!(o.props.border_art.map(|b| (b.shape, b.size)), Some(("heart".to_owned(), 20.0)));
+    ok(
+        &mut s,
+        "text.format",
+        &[&id, "match=Two", "outline=#0000ff", "outline_width=1.5", "glow=#ff0000", "shadow=hard", "reflection=50", "bevel_size=1"],
+    );
+    let words = pubcraft_core::ops::text_of(&find(&s, &b)).unwrap().clone();
+    let story = pubcraft_core::layout::Story::of_box(&words);
+    assert!(story.style_at(0).look.is_none());
+    let look = story.style_at(5).look.clone().unwrap();
+    assert_eq!(look.outline, Some(([0, 0, 255, 255], 1.5)));
+    assert!(look.glow.is_some() && look.shadow.is_some() && look.reflection.is_some() && look.bevel.is_some());
+    ok(&mut s, "text.format", &[&id, "match=Two", "plain=yes"]);
+    let words = pubcraft_core::ops::text_of(&find(&s, &b)).unwrap().clone();
+    assert!(pubcraft_core::layout::Story::of_box(&words).style_at(5).look.as_deref().is_none_or(TextLook::is_plain));
+}
+
+#[test]
+fn a_pdf_can_be_locked() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = session(TemplateKind::BlankLetter);
+    let path = format!("path={}", dir.path().join("locked.pdf").display());
+    assert!(err(&mut s, "publication.export", &[&path, "password=a", "archive=yes"]).contains("password"));
+    assert!(err(&mut s, "publication.export", &[&path, "password=a", "allow_copying=no"]).contains("change_password"));
+    ok(&mut s, "publication.export", &[&path, "password=a", "change_password=b", "allow_copying=no"]);
+    let pdf = std::fs::read(dir.path().join("locked.pdf")).unwrap();
+    assert!(pdf.windows(8).any(|w| w == b"/Encrypt"));
+}
+
+#[test]
+fn a_picture_can_go_behind_the_page() {
+    use pubcraft_core::model::*;
+    let dir = std::env::temp_dir().join(format!("pubcraft-behind-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("dot.bmp");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])).save(&file).unwrap();
+    let picture = format!("picture={}", file.display());
+    let mut s = session(TemplateKind::BlankLetter);
+    ok(&mut s, "page.background", &[&picture, "transparency=25"]);
+    let shown = |s: &Session| s.doc.pages[0].background_fill.clone();
+    assert!(matches!(shown(&s), Some(FillStyle::Picture { tile: false, cover: true, opacity: 0.75, .. })));
+    ok(&mut s, "page.background", &[&picture, "fit=tile"]);
+    assert!(matches!(shown(&s), Some(FillStyle::Picture { tile: true, .. })));
+    ok(&mut s, "page.background", &["texture=oak"]);
+    ok(&mut s, "page.background", &["color=#ff0000"]);
+    assert_eq!((shown(&s), s.doc.pages[0].background), (None, PageBackground::Solid([255, 0, 0, 255])));
+    ok(&mut s, "page.background", &[&picture, "master=true"]);
+    assert!(s.doc.masters[0].background_fill.is_some());
+    assert!(err(&mut s, "page.background", &[&picture, "fit=sideways"]).contains("stretch"));
+
+    // The picture of an object, as it was cut.
+    let id = new_id(&ok(&mut s, "insert.picture", &[&format!("path={}", file.display())]));
+    s.select(vec![id.parse().unwrap()]);
+    s.each(|o| {
+        if let PubObjectKind::Picture(p) = &mut o.kind {
+            p.edit.crop = [0.5, 0.0, 0.0, 0.0];
+        }
+    });
+    assert!(s.picture_to_background(false));
+    let Some(FillStyle::Picture { image, .. }) = shown(&s) else { panic!("no picture") };
+    assert_eq!(pubcraft_core::picture::decode(&image).unwrap().dimensions(), (4, 8));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

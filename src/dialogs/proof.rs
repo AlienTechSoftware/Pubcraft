@@ -5,6 +5,7 @@ use pubcraft_core::ops::Found;
 
 use super::{Act, Dialog, Find, Spelling, done, field, form, row};
 use crate::app::App;
+use crate::lang::{tr, trf};
 
 impl App {
     pub fn open_find(&mut self, replace: bool) {
@@ -26,8 +27,13 @@ impl App {
         if !self.proof.can_check(&self.s.doc) {
             let tag = self.proof.language(&self.s.doc);
             let name = pubcraft_proofing::display_name(&tag);
-            return self
-                .fail("Spelling", format!("No dictionary for {name} was found on this computer. Choose another language under Review, Language."));
+            return self.fail(
+                "Spelling",
+                trf(
+                    "No dictionary for {language} was found on this computer. Choose another language under Review, Language.",
+                    &[("language", &name)],
+                ),
+            );
         }
         self.dialogs.retain(|d| !matches!(d, Dialog::Find(_) | Dialog::Spelling(_)));
         self.dialogs.push(Dialog::Spelling(Box::default()));
@@ -51,12 +57,14 @@ impl App {
             Dialog::Thesaurus { word, find } => {
                 field(ui, find, "Word", 260.0);
                 let mut chosen = None;
-                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| match self.proof.synonyms(&self.s.doc, find.trim()) {
+                let here = self.s.text_style().map(|s| s.0.lang).filter(|l| !l.is_empty());
+                let lang = here.unwrap_or_else(|| self.proof.language(&self.s.doc));
+                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| match self.proof.synonyms(&lang, find.trim()) {
                     None => {
-                        ui.label("No thesaurus for this language was found on this computer.");
+                        ui.label(tr("No thesaurus for this language was found on this computer."));
                     }
                     Some(all) if all.is_empty() => {
-                        ui.label(if find.trim().is_empty() { "Type a word to look up." } else { "Nothing was found for this word." });
+                        ui.label(tr(if find.trim().is_empty() { "Type a word to look up." } else { "Nothing was found for this word." }));
                     }
                     Some(all) => {
                         for m in all {
@@ -105,8 +113,8 @@ impl App {
         f.at = next.or((!all.is_empty()).then_some(0)).and_then(|i| all.get(i)).cloned();
         f.said = match &f.at {
             None => "Nothing was found.".into(),
-            Some(_) if from_the_start => format!("{} found; started again at the beginning.", all.len()),
-            Some(_) => format!("{} found.", all.len()),
+            Some(_) if from_the_start => trf("{n} found; started again at the beginning.", &[("n", &all.len())]),
+            Some(_) => trf("{n} found.", &[("n", &all.len())]),
         };
         if let Some(at) = &f.at {
             self.s.show_found(at);
@@ -130,17 +138,17 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
-            ui.checkbox(&mut f.opts.match_case, "Match case");
-            ui.checkbox(&mut f.opts.whole_word, "Whole words");
+            ui.checkbox(&mut f.opts.match_case, tr("Match case"));
+            ui.checkbox(&mut f.opts.whole_word, tr("Whole words"));
         });
         if before != (f.text.clone(), f.opts.clone()) {
             (f.at, f.said) = (None, String::new());
         }
         let can = !f.text.is_empty();
         ui.horizontal(|ui| {
-            go |= ui.add_enabled(can, egui::Button::new("Find Next")).clicked();
+            go |= ui.add_enabled(can, egui::Button::new(tr("Find Next"))).clicked();
             if f.replace {
-                if ui.add_enabled(can && f.at.is_some(), egui::Button::new("Replace")).clicked()
+                if ui.add_enabled(can && f.at.is_some(), egui::Button::new(tr("Replace"))).clicked()
                     && let Some(at) = f.at.clone()
                 {
                     self.s.change("Replace", |m| m.doc.replace_found(&at, &f.with));
@@ -148,11 +156,11 @@ impl App {
                     f.at = Some(Found { range: at.range.start..end, ..at });
                     go = true;
                 }
-                if ui.add_enabled(can, egui::Button::new("Replace All")).clicked() {
+                if ui.add_enabled(can, egui::Button::new(tr("Replace All"))).clicked() {
                     let n = self.s.change("Replace All", |m| m.doc.replace_all(&f.text, &f.with, &f.opts));
-                    (f.at, f.said) = (None, format!("{n} replaced."));
+                    (f.at, f.said) = (None, trf("{n} replaced.", &[("n", &n)]));
                 }
-            } else if ui.button("Replace...").clicked() {
+            } else if ui.button(tr("Replace...")).clicked() {
                 f.replace = true;
             }
         });
@@ -173,10 +181,12 @@ impl App {
             if self.s.doc.story_head(object) != object {
                 continue;
             }
-            let wrong = self.proof.wrong(&self.s.doc, &text);
+            let marked = self.s.doc.languages_in(object, part);
+            let wrong = self.proof.wrong(&self.s.doc, &text, &marked);
             let Some((a, b)) = wrong.into_iter().find(|(a, _)| !s.skipped.contains(&(object, *a))) else { continue };
             let word = text[a..b].to_owned();
-            s.suggestions = self.proof.proofer(&self.s.doc).suggest(&word, 8);
+            s.lang = self.proof.language_at(&self.s.doc, &marked, a);
+            s.suggestions = self.proof.proofer(&s.lang).suggest(&word, 8);
             s.to = s.suggestions.first().cloned().unwrap_or_default();
             s.word = word;
             let at = Found { page, object, part, range: a..b };
@@ -192,15 +202,15 @@ impl App {
             self.next_mistake(s);
         }
         let Some(at) = s.at.clone() else {
-            ui.label("The spelling check is complete.");
-            return if ui.button("Close").clicked() { Act::Close } else { Act::Keep };
+            ui.label(tr("The spelling check is complete."));
+            return if ui.button(tr("Close")).clicked() { Act::Close } else { Act::Keep };
         };
         ui.horizontal(|ui| {
-            ui.label("Not in the dictionary:");
+            ui.label(tr("Not in the dictionary:"));
             ui.label(RichText::new(&s.word).strong().color(egui::Color32::from_rgb(200, 50, 50)));
         });
         ui.horizontal(|ui| {
-            ui.label("Change to");
+            ui.label(tr("Change to"));
             ui.add(egui::TextEdit::singleline(&mut s.to).desired_width(200.0));
         });
         for w in s.suggestions.clone() {
@@ -209,11 +219,11 @@ impl App {
             }
         }
         if s.suggestions.is_empty() {
-            ui.label("No suggestions.");
+            ui.label(tr("No suggestions."));
         }
         let mut next = false;
         ui.horizontal(|ui| {
-            if ui.add_enabled(!s.to.is_empty(), egui::Button::new("Change")).clicked() {
+            if ui.add_enabled(!s.to.is_empty(), egui::Button::new(tr("Change"))).clicked() {
                 self.s.change("Spelling", |m| m.doc.replace_found(&at, &s.to));
                 // What was passed over further on has moved.
                 let by = s.to.len() as isize - at.range.len() as isize;
@@ -224,24 +234,24 @@ impl App {
                 }
                 next = true;
             }
-            if ui.add_enabled(!s.to.is_empty(), egui::Button::new("Change All")).clicked() {
+            if ui.add_enabled(!s.to.is_empty(), egui::Button::new(tr("Change All"))).clicked() {
                 let opts = pubcraft_core::ops::FindOptions { match_case: true, whole_word: true };
                 self.s.change("Spelling", |m| m.doc.replace_all(&s.word, &s.to, &opts));
                 next = true;
             }
         });
         ui.horizontal(|ui| {
-            if ui.button("Ignore").clicked() {
+            if ui.button(tr("Ignore")).clicked() {
                 s.skipped.push((at.object, at.range.start));
                 next = true;
             }
-            if ui.button("Ignore All").clicked() {
-                self.proof.ignore(&self.s.doc, &s.word);
+            if ui.button(tr("Ignore All")).clicked() {
+                self.proof.ignore(&s.lang, &s.word);
                 next = true;
             }
-            if ui.button("Add to Dictionary").clicked() {
-                if let Err(e) = self.proof.learn(&self.s.doc, &s.word) {
-                    self.fail("Spelling", format!("The word could not be added: {e}"));
+            if ui.button(tr("Add to Dictionary")).clicked() {
+                if let Err(e) = self.proof.learn(&s.lang, &s.word) {
+                    self.fail("Spelling", trf("The word could not be added: {error}", &[("error", &e)]));
                 }
                 next = true;
             }

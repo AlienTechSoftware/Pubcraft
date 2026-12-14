@@ -7,7 +7,7 @@ use qrcodegen::{QrCode, QrCodeEcc};
 use crate::blocks::{self, label, rectangle};
 use crate::model::*;
 
-pub use craft_drawingml::preset::{CATALOG as SHAPES, Category as ShapeCategory, is_line_like};
+pub use craft_drawingml::preset::{CATALOG as SHAPES, Category as ShapeCategory, PresetInfo, is_line_like};
 pub use craft_drawingml::warp::CATALOG as WARPS;
 
 const NONE: Rgba = [0; 4];
@@ -122,7 +122,7 @@ impl Publication {
             }),
         );
         if matches!(style, 0 | 5) {
-            o.props.shadow = Some(Shadow { color: [0, 0, 0, 90], dx: 2.0, dy: 2.0, blur: 2.0 });
+            o.props.shadow = Some(Shadow::of([0, 0, 0, 90], 2.0, 2.0, 2.0));
         }
         o
     }
@@ -441,7 +441,7 @@ pub const PARTS: &[Part] = &[
         build: |d| {
             let p = d.palette();
             let mut o = rectangle([0.0, 0.0, 320.0, 220.0], NONE, NONE, 0.0);
-            o.props.border_art = Some(BorderArt { shape: "star5".into(), size: 16.0, color: p.accent1, second: Some(p.primary) });
+            o.props.border_art = Some(BorderArt { shape: "star5".into(), size: 16.0, color: p.accent1, second: Some(p.primary), pictures: None });
             vec![o]
         },
     },

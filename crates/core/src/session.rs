@@ -433,16 +433,13 @@ impl Session {
         Some((self.story(e)?, &e.ed))
     }
 
-    fn with_text<R>(&mut self, f: impl FnOnce(&mut TextBoxData, &mut Editor) -> R) -> Option<R> {
+    pub(crate) fn with_text<R>(&mut self, f: impl FnOnce(&mut TextBoxData, &mut Editor) -> R) -> Option<R> {
         let mut e = self.edit.take()?;
         let head = self.doc.story_head(e.id);
         let out = match (self.doc.find_object_mut(head).map(|o| &mut o.kind), e.cell) {
             (Some(PubObjectKind::Table(t)), Some((r, c))) => table_cell(t, r, c).map(|mut tb| {
                 let out = f(&mut tb, &mut e.ed);
-                // A cell has one look; only its words come back.
-                if let Some(s) = t.cells.get_mut(r).and_then(|row| row.get_mut(c)) {
-                    *s = tb.text;
-                }
+                t.set_cell(r, c, tb);
                 out
             }),
             (Some(PubObjectKind::TextBox(t)), None) => Some(f(t, &mut e.ed)),
@@ -536,8 +533,8 @@ impl Session {
         } else if let (Some([r0, c0, r1, c1]), Some(id)) = (self.cells, self.selection.first().copied()) {
             self.change("Clear Cells", |m| {
                 if let Some(PubObjectKind::Table(t)) = m.doc.find_object_mut(id).map(|o| &mut o.kind) {
-                    for row in t.cells.iter_mut().take(r1 + 1).skip(r0) {
-                        row.iter_mut().take(c1 + 1).skip(c0).for_each(String::clear);
+                    for r in r0..=r1 {
+                        (c0..=c1).for_each(|c| t.clear_cell(r, c));
                     }
                 }
             });
@@ -602,17 +599,17 @@ impl Session {
 
     /// Formatting for the selected letters, what is typed next, the cells, or whole objects.
     pub fn format(&mut self, label: &str, p: &CharPatch) {
-        let typing_only = self.edit.as_ref().is_some_and(|e| e.cell.is_none() && !e.ed.has_selection());
+        let typing_only = self.edit.as_ref().is_some_and(|e| !e.ed.has_selection());
         if typing_only {
             self.run = None;
             self.with_text(|t, ed| ed.format(t, p));
             return;
         }
         self.change(label, |m| {
-            if m.edit.as_ref().is_some_and(|e| e.cell.is_none()) {
+            if m.edit.is_some() {
                 m.with_text(|t, ed| ed.format(t, p));
             } else {
-                m.each_cell(|t, r, c| t.style_cell(r, c, |s| s.text = s.text.merged(p)));
+                m.each_cell(|t, r, c| t.style_cell(r, c, |s| s.format_all(p)));
                 m.each_outside_cells(|o| match &mut o.kind {
                     PubObjectKind::WordArt(w) => format_word_art(w, p),
                     PubObjectKind::Table(_) => {}
@@ -628,10 +625,10 @@ impl Session {
 
     pub fn format_paras(&mut self, label: &str, p: &ParaPatch) {
         self.change(label, |m| {
-            if m.edit.as_ref().is_some_and(|e| e.cell.is_none()) {
+            if m.edit.is_some() {
                 m.with_text(|t, ed| ed.format_paras(t, p));
             } else {
-                m.each_cell(|t, r, c| t.style_cell(r, c, |s| s.align = p.align.or(s.align)));
+                m.each_cell(|t, r, c| t.style_cell(r, c, |s| s.format_all_paras(p)));
                 m.each_outside_cells(|o| {
                     if let Some(t) = text_of_mut(o) {
                         t.format_all_paras(p);
@@ -643,7 +640,7 @@ impl Session {
 
     pub fn clear_formatting(&mut self) {
         self.change("Clear Formatting", |m| {
-            if m.edit.as_ref().is_some_and(|e| e.cell.is_none()) {
+            if m.edit.is_some() {
                 m.with_text(|t, ed| {
                     let s = ed.selection();
                     let range = if s.is_empty() { 0..t.text.len() } else { s };
@@ -656,7 +653,12 @@ impl Session {
                     ed.pending = None;
                 });
             } else {
-                m.each_cell(|t, r, c| t.style_cell(r, c, |s| s.text = CharPatch::default()));
+                m.each_cell(|t, r, c| {
+                    t.style_cell(r, c, |s| {
+                        (s.text, s.para, s.align) = (CharPatch::default(), ParaPatch::default(), None);
+                        (s.spans, s.paras) = (Vec::new(), Vec::new());
+                    })
+                });
                 m.each_outside_cells(|o| {
                     if let Some(t) = text_of_mut(o) {
                         t.clear_all();
@@ -669,7 +671,7 @@ impl Session {
     /// Give the paragraphs (and their letters) a named look.
     pub fn apply_style(&mut self, s: &NamedStyle) {
         self.change(&format!("Style: {}", s.name), |m| {
-            if m.edit.as_ref().is_some_and(|e| e.cell.is_none()) {
+            if m.edit.is_some() {
                 m.with_text(|t, ed| {
                     ed.format_paras(t, &s.para);
                     let range = t.paragraphs_in(ed.selection());
@@ -679,7 +681,12 @@ impl Session {
                     }
                 });
             } else {
-                m.each_cell(|t, r, c| t.style_cell(r, c, |x| x.text = x.text.merged(&s.chars)));
+                m.each_cell(|t, r, c| {
+                    t.style_cell(r, c, |x| {
+                        x.format_all(&s.chars);
+                        x.format_all_paras(&s.para);
+                    });
+                });
                 m.each_outside_cells(|o| {
                     if let Some(t) = text_of_mut(o) {
                         t.format_all(&s.chars);
@@ -825,6 +832,15 @@ impl Session {
         self.keep_changing("Move", "nudge", |m| m.doc.move_by(&ids, dx, dy));
     }
 
+    /// The selected object's picture behind the whole page, or repeated there at its own size.
+    pub fn picture_to_background(&mut self, tile: bool) -> bool {
+        let Some(PubObjectKind::Picture(p)) = self.selected().map(|o| &o.kind) else { return false };
+        let Some(image) = p.image_png.as_ref().and_then(|b| crate::picture::baked(b, &p.edit)) else { return false };
+        let fill = if tile { FillStyle::picture(image, true) } else { FillStyle::cover(image) };
+        self.change("Background", |m| m.doc.set_background(PageBackground::default(), Some(fill)));
+        true
+    }
+
     pub fn duplicate(&mut self) {
         let ids = self.selection.clone();
         self.stop_editing();
@@ -897,7 +913,10 @@ impl Session {
                 return None;
             }
             let (text, spans) = ed.copy(&t);
-            (Clip::Text(text.clone(), spans), text)
+            let words = crate::ops::words_only(&text);
+            // Something has to be there for the paste key to send anything at all.
+            let words = if words.is_empty() { "Object".to_owned() } else { words };
+            (Clip::Text(text, spans), words)
         } else if let (Some([r0, c0, r1, c1]), Some(PubObjectKind::Table(t))) = (self.cells, self.selected().map(|o| &o.kind)) {
             let rows = t.cells.iter().take(r1 + 1).skip(r0);
             let text = rows.map(|row| row[c0..(c1 + 1).min(row.len())].join("\t")).collect::<Vec<_>>().join("\n");
@@ -937,7 +956,7 @@ impl Session {
                 let by = if here { [12.0, 12.0] } else { [0.0, 0.0] };
                 self.selection = self.change("Paste", |m| m.doc.paste(&objects, by));
             }
-            Some((Clip::Text(text, spans), _)) if !plain && self.edit.as_ref().is_some_and(|e| e.cell.is_none()) => {
+            Some((Clip::Text(text, spans), _)) if !plain && self.edit.as_ref().is_some_and(|e| e.cell.is_none() || !text.contains('\t')) => {
                 self.change("Paste", |m| {
                     m.with_text(|t, ed| ed.paste_rich(t, &text, &spans));
                 });

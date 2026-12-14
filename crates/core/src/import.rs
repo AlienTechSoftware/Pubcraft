@@ -5,15 +5,13 @@ use std::path::Path;
 
 use craft_wordmodel as word;
 
-use crate::model::{TextAlign, TextBoxData};
-use crate::props::*;
+use crate::model::*;
 
-/// Text brought in, with its formatting and the pictures it held.
+/// Text brought in, with its formatting and the pictures in it.
 #[derive(Clone, Debug, Default)]
 pub struct Story {
     pub text: String,
     pub rich: RichText,
-    pub pictures: Vec<ImageBytes>,
     /// The font size most of the text has, and its font.
     pub size: Option<f32>,
     pub font: Option<String>,
@@ -41,8 +39,8 @@ impl Story {
 
 const MAX_TEXT_FILE: u64 = 512 << 20;
 
-pub const TEXT_EXTENSIONS: [&str; 6] = ["docx", "docm", "dotx", "rtf", "txt", "md"];
-pub const LIST_EXTENSIONS: [&str; 5] = ["csv", "tsv", "txt", "xlsx", "xlsm"];
+pub const TEXT_EXTENSIONS: [&str; 8] = ["docx", "docm", "dotx", "doc", "dot", "rtf", "txt", "md"];
+pub const LIST_EXTENSIONS: [&str; 6] = ["csv", "tsv", "txt", "xlsx", "xlsm", "xls"];
 
 pub fn read_capped(path: &Path) -> Result<Vec<u8>, String> {
     let size = std::fs::metadata(path).map_err(|e| format!("The file could not be opened: {e}"))?.len();
@@ -63,7 +61,8 @@ pub fn story_from_bytes(bytes: &[u8]) -> Result<Story, String> {
         return Ok(story_from_word(&doc));
     }
     if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) {
-        return Err("Older Word files (.doc) cannot be read. Save it as .docx first.".to_owned());
+        let doc = craft_doc_binary::read(bytes).map_err(|e| format!("The Word document could not be read: {e}"))?;
+        return Ok(story_from_word(&doc));
     }
     Ok(Story::plain(&decode_text(bytes)?))
 }
@@ -193,30 +192,52 @@ impl Walk<'_> {
             use word::section::NumFormat as F;
             patch.level = Some(n.level.min(8));
             patch.list = Some(match level.format {
-                F::Bullet | F::None => ListKind::Bullet(BulletStyle::Disc),
+                F::Bullet | F::None => {
+                    let sign = level.text.chars().next().unwrap_or('\u{2022}');
+                    let font = level.chr.font.as_deref().unwrap_or_default();
+                    ListKind::Bullet(BulletStyle::of_char(craft_math::symbol_fonts::symbol_char(font, sign).unwrap_or(sign)))
+                }
                 F::UpperRoman => ListKind::Number(NumberStyle::UpperRoman),
                 F::LowerRoman => ListKind::Number(NumberStyle::LowerRoman),
                 F::UpperLetter => ListKind::Number(NumberStyle::UpperAlpha),
                 F::LowerLetter => ListKind::Number(NumberStyle::LowerAlpha),
-                _ if level.text.ends_with(')') => ListKind::Number(NumberStyle::DecimalParen),
+                F::DecimalZero => ListKind::Number(NumberStyle::LeadingZero),
+                F::Ordinal => ListKind::Number(NumberStyle::Ordinal),
+                F::CardinalText => ListKind::Number(NumberStyle::Words),
+                F::OrdinalText => ListKind::Number(NumberStyle::OrdinalWords),
                 _ => ListKind::Number(NumberStyle::Decimal),
             });
+            if !matches!(level.format, F::Bullet | F::None) {
+                let (open, close) = (level.text.split('%').next().unwrap_or_default(), level.text.trim_start_matches(|c: char| !c.is_ascii_digit()));
+                patch.number_end = match (open.trim(), close.trim_start_matches(|c: char| c.is_ascii_digit()).trim()) {
+                    ("", "") => Some(NumberEnd::Plain),
+                    ("", ")") => Some(NumberEnd::Paren),
+                    ("(", ")") => Some(NumberEnd::Parens),
+                    ("", ":") => Some(NumberEnd::Colon),
+                    ("", "]") => Some(NumberEnd::Square),
+                    ("[", "]") => Some(NumberEnd::DoubleSquare),
+                    ("-", "-") => Some(NumberEnd::Hyphens),
+                    _ => None,
+                };
+            }
             // The list brings its own hanging indent.
             (patch.indent_left, patch.first_line) = (None, None);
         }
+        (patch.keep_next, patch.keep_lines) = (st.keep_next.then_some(true), st.keep_lines.then_some(true));
         let mut at = 0;
         let mut object = 0;
         for r in &p.runs {
             let Some(piece) = p.text.get(at..at + r.len) else { break };
             at += r.len;
             let rc = self.doc.styles.resolve_char(style, &r.props);
-            let start = self.out.text.len();
+            let mut start = self.out.text.len();
             for c in piece.chars() {
                 match c {
                     word::para::OBJ => {
                         if let Some(o) = p.objects.get(object) {
                             self.object(o);
                         }
+                        start = self.out.text.len();
                         object += 1;
                     }
                     _ if rc.hidden || rc.del.is_some() => {}
@@ -236,12 +257,26 @@ impl Walk<'_> {
 
     fn object(&mut self, o: &word::InlineObject) {
         match o {
-            word::InlineObject::Image { media, .. } => {
-                if let Some(b) = self.doc.media.get(media)
-                    && crate::picture::decode(b).is_ok()
-                {
-                    self.out.pictures.push(ImageBytes::new(b.to_vec()));
-                }
+            word::InlineObject::Image { media, w, h, alt, float, crop, .. } => {
+                let Some(b) = self.doc.media.get(media).filter(|b| crate::picture::decode(b).is_ok()) else { return };
+                // Not wider than a page of letter paper leaves room for.
+                let size = [*w, *h].map(|v| if v.is_finite() { v.clamp(4.0, 5000.0) } else { 72.0 });
+                let k = (468.0 / size[0]).min(1.0);
+                let data = PictureData {
+                    image_png: Some(ImageBytes::new(b.to_vec())),
+                    edit: PictureEdit { crop: crop.map(|c| if c.is_finite() { c.clamp(0.0, 0.95) } else { 0.0 }), ..Default::default() },
+                    ..PictureData::empty()
+                };
+                let mut o = crate::gallery::object([0.0, 0.0, size[0] * k, size[1] * k], "Picture", PubObjectKind::Picture(data));
+                o.props.alt_text.clone_from(alt);
+                let place = match (float.wrap, float.h_align) {
+                    (word::para::Wrap::Inline | word::para::Wrap::TopAndBottom, _) => InlinePlace::Line,
+                    (_, Some(word::para::FloatAlign::End)) => InlinePlace::Right,
+                    _ => InlinePlace::Left,
+                };
+                let at = self.out.text.len();
+                self.out.text.push(OBJECT);
+                self.formats.push((at..self.out.text.len(), CharPatch { object: Some(Inline::new(place, o)), ..Default::default() }));
             }
             word::InlineObject::Field { result, .. } => self.out.text.push_str(&result.replace('\n', " ")),
             _ => {}
@@ -264,7 +299,7 @@ fn cell_text(blocks: &word::Blocks, depth: usize) -> String {
 }
 
 fn char_patch(c: &word::resolve::ResolvedChar) -> CharPatch {
-    use word::props::{TextColor, VertAlign};
+    use word::props::{TextColor, Underline, VertAlign};
     let on = |b: bool| b.then_some(true);
     CharPatch {
         font: Some(c.font.clone()),
@@ -292,8 +327,37 @@ fn char_patch(c: &word::resolve::ResolvedChar) -> CharPatch {
         },
         tracking: (c.spacing.abs() > 0.01).then_some(c.spacing),
         scale: ((c.scale - 100.0).abs() > 0.5).then_some(c.scale / 100.0),
-        effect: None,
+        effect: if c.emboss {
+            Some(TextEffect::Emboss)
+        } else if c.engrave {
+            Some(TextEffect::Engrave)
+        } else if c.outline {
+            Some(TextEffect::Outline)
+        } else {
+            c.shadow.then_some(TextEffect::Shadow)
+        },
         link: c.link.as_ref().map(|l| l.to_string()).filter(|l| !l.is_empty()),
+        underline_style: match c.underline {
+            Underline::None | Underline::Single => None,
+            Underline::Words => Some(UnderlineStyle::Words),
+            Underline::Double => Some(UnderlineStyle::Double),
+            Underline::Thick => Some(UnderlineStyle::Thick),
+            Underline::Dotted => Some(UnderlineStyle::Dotted),
+            Underline::Dash => Some(UnderlineStyle::Dash),
+            Underline::DotDash => Some(UnderlineStyle::DotDash),
+            Underline::DotDotDash => Some(UnderlineStyle::DotDotDash),
+            Underline::Wave => Some(UnderlineStyle::Wavy),
+            Underline::DoubleWave => Some(UnderlineStyle::WavyDouble),
+        },
+        ligatures: c.ligatures.map(|l| match (l.standard, l.discretional, l.historical) {
+            (_, true, true) => Ligatures::All,
+            (_, true, _) => Ligatures::Discretionary,
+            (_, _, true) => Ligatures::Historical,
+            (true, ..) => Ligatures::Standard,
+            _ => Ligatures::None,
+        }),
+        lang: c.lang.as_ref().map(|l| l.to_string()).filter(|l| !l.is_empty() && !l.starts_with("en")),
+        ..Default::default()
     }
 }
 
@@ -309,11 +373,41 @@ pub fn records_from_bytes(bytes: &[u8]) -> Result<Vec<Vec<String>>, String> {
         return workbook_records(bytes, max_rows, max_cols);
     }
     if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) {
-        return Err("Older Excel files (.xls) cannot be read. Save it as .xlsx or CSV first.".to_owned());
+        return old_workbook_records(bytes, max_rows, max_cols);
     }
     let text = decode_text(bytes)?;
     let delim = char::from(craft_csv::sniff_csv_delimiter(&text, '"'));
     let mut rows = craft_csv::records(&text, delim, '"', max_rows, max_cols);
+    rows.retain(|r| r.iter().any(|c| !c.trim().is_empty()));
+    if rows.is_empty() { Err("The file has no records.".to_owned()) } else { Ok(rows) }
+}
+
+/// The first sheet with anything on it of an Excel 97 to 2003 workbook.
+fn old_workbook_records(bytes: &[u8], max_rows: usize, max_cols: usize) -> Result<Vec<Vec<String>>, String> {
+    let book = craft_xls::read(bytes).map_err(|e| format!("The workbook could not be read: {e}"))?.workbook;
+    let sheet = book.sheets.iter().find(|s| !s.cells.is_empty()).ok_or("The file has no records.")?;
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    for (at, cell) in &sheet.cells {
+        let (r, c) = (at.row as usize, at.col as usize);
+        if r >= max_rows || c >= max_cols {
+            continue;
+        }
+        let format = cell.format.and_then(|f| book.formats.get(usize::from(f))).map_or("", |f| f.number_format.as_str());
+        let value = match &cell.value {
+            craft_xls::Value::Text(t) => craft_xlsx::Value::Text(t.to_string().into()),
+            craft_xls::Value::Number(n) => craft_xlsx::Value::Number(*n),
+            craft_xls::Value::Bool(b) => craft_xlsx::Value::Bool(*b),
+            _ => continue,
+        };
+        let text = show(&value, format, book.date_1904);
+        if rows.len() <= r {
+            rows.resize(r + 1, Vec::new());
+        }
+        if rows[r].len() <= c {
+            rows[r].resize(c + 1, String::new());
+        }
+        rows[r][c] = text;
+    }
     rows.retain(|r| r.iter().any(|c| !c.trim().is_empty()));
     if rows.is_empty() { Err("The file has no records.".to_owned()) } else { Ok(rows) }
 }
@@ -427,6 +521,21 @@ mod tests {
         assert_eq!(decode_text(b"\xff\xfeh\0i\0").unwrap(), "hi");
         assert!(decode_text(b"\x00\x01\x80").is_err());
         assert_eq!(Story::plain("a\r\nb\rc").text, "a\nb\nc");
+    }
+
+    #[test]
+    fn older_word_and_excel_files_are_read() {
+        let mut d = word::Document::default();
+        let bold = word::CharProps { bold: Some(true), ..Default::default() };
+        d.body = std::iter::once(std::sync::Arc::new(word::Block::Para(word::Paragraph::with_text("An old letter", bold)))).collect();
+        let s = story_from_bytes(&craft_doc_binary::write(&d).unwrap()).unwrap();
+        assert_eq!((s.text.trim_end(), s.rich.patch_at(3).bold), ("An old letter", Some(true)));
+
+        let cell = |s: &str| s.into();
+        let rows = vec![vec![cell("Name"), cell("Number")], vec![cell("Ada"), cell("2.5")]];
+        let got = records_from_bytes(&craft_xls::testing::workbook(&[("List", rows)]).unwrap()).unwrap();
+        assert_eq!(got, [["Name", "Number"], ["Ada", "2.5"]]);
+        assert!(story_from_bytes(&[0xD0, 0xCF, 0x11, 0xE0, 0, 1]).is_err());
     }
 
     #[test]

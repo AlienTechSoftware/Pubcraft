@@ -6,7 +6,8 @@
 
 1. **The rest of `.pub` files.** Most of what is on a page is read, but [not everything](pub-format.md#what-is-not-read),
    and Pubcraft cannot write them.
-2. **Languages of the interface.** English only, and hyphenation too.
+2. **Languages of the interface.** English and five more (`i18n/`). No native speaker has checked the
+   translations, and dates and calendars are in English only.
 3. **What is on the page, told to screen readers.**
 4. **Hundreds of templates.** There are 12, and those you save yourself.
 5. **Stylistic sets and number styles of fonts**, textures, bevel and 3-D effects, your own BorderArt.
@@ -32,8 +33,6 @@
 
 ## Partly there
 
-- EPS pictures show the preview inside the file. One without a preview is refused, and prints are only as
-  sharp as the preview.
 - Colour emoji stay RGB in a PDF made of process inks.
 - RTF files lose their own tab stops when they are exported. Word files keep them.
 - Double-clicking a `.pubx` in the macOS Finder starts Pubcraft without opening the file.

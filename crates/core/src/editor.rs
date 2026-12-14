@@ -430,6 +430,16 @@ mod tests {
         scale: None,
         effect: None,
         link: None,
+        underline_style: None,
+        ligatures: None,
+        figures: None,
+        style_set: None,
+        swash: None,
+        alternates: None,
+        kerning: None,
+        lang: None,
+        object: None,
+        look: None,
     };
 
     #[test]

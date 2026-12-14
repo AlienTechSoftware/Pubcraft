@@ -2,10 +2,12 @@
 
 use super::build::Build;
 use super::escher::{Props, list};
-use super::tagged::{u16_at, u32_at};
+use super::tagged::{index, u16_at, u32_at};
 use crate::model::*;
 use crate::outline::{FreePath, PathNode};
 
+/// How much softer a shadow is here than one Publisher says is as blurred.
+const SHADOW_BLUR: f32 = 0.55;
 const EMU: f64 = 12_700.0;
 /// Most points of one outline, and most figures.
 const MAX_POINTS: usize = 20_000;
@@ -42,22 +44,134 @@ impl Build<'_> {
     pub(super) fn line(&self, p: &Props<'_>) -> Option<(Rgba, f32, DashKind)> {
         let color = self.color(p, 0x1c0, 0x1c1).filter(|_| p.on(0x1ff, 8).unwrap_or(true))?;
         let dash = match p.num(0x1ce).unwrap_or(0) {
-            1 | 6 => DashKind::Dash,
-            2 | 5 => DashKind::Dot,
-            3 | 4 | 8 => DashKind::DashDot,
+            1 => DashKind::ShortDash,
+            2 if p.num(0x1d7) == Some(0) => DashKind::RoundDot,
+            2 => DashKind::SquareDot,
+            3 => DashKind::ShortDashDot,
+            4 => DashKind::ShortDashDotDot,
+            5 => DashKind::Dot,
+            6 => DashKind::Dash,
             7 => DashKind::LongDash,
-            9 | 10 => DashKind::LongDashDot,
+            8 => DashKind::DashDot,
+            9 => DashKind::LongDashDot,
+            10 => DashKind::LongDashDotDot,
             _ => DashKind::Solid,
         };
         Some((color, length(p, 0x1cb, 0.75), dash))
     }
 
     pub(super) fn shadow(&self, p: &Props<'_>) -> Option<Shadow> {
-        if p.on(0x23f, 2) != Some(true) {
+        let inner = p.on(0x23f, 4) == Some(true);
+        if !inner && p.on(0x23f, 2) != Some(true) {
             return None;
         }
-        let side = |id| p.int(id).map_or(2.0, |v| (f64::from(v) / EMU).clamp(-500.0, 500.0) as f32);
-        Some(Shadow { color: self.color(p, 0x201, 0x204).unwrap_or([128, 128, 128, 255]), dx: side(0x205), dy: side(0x206), blur: 0.0 })
+        let side = |id, usual: f64| p.int(id).map_or(usual, |v| (f64::from(v) / EMU).clamp(-500.0, 500.0)) as f32;
+        let part = |id, usual| p.fixed(id).unwrap_or(usual);
+        let color = self.color(p, 0x201, 0x204).unwrap_or([128, 128, 128, 255]);
+        let bent = [0x209, 0x20a, 0x20c].iter().any(|id| p.num(*id).is_some());
+        let shape = bent.then(|| ShadowShape {
+            scale: [part(0x209, 1.0), part(0x20c, 1.0)],
+            lean: part(0x20a, 0.0),
+            from: [0.5 + part(0x210, 0.0), 0.5 + part(0x211, 0.0)],
+        });
+        let second = match p.num(0x200) {
+            // A second one behind it, or the light edge opposite the dark one.
+            Some(1) => Some([side(0x207, -2.0), side(0x208, -2.0)]),
+            Some(5) => Some([-side(0x205, 2.0), -side(0x206, 2.0)]),
+            _ => None,
+        };
+        let second = second.and_then(|at| Some((self.color(p, 0x202, 0x204)?, at)));
+        // One inside falls the other way.
+        let way = if inner { -1.0 } else { 1.0 };
+        let [dx, dy] = [side(0x205, 2.0), side(0x206, 2.0)].map(|v| v * way);
+        Some(Shadow { color, dx, dy, blur: length(p, 0x21c, 0.0) * SHADOW_BLUR, shape, inner, second })
+    }
+
+    /// A gradient over something `size` big. Its angle is usually that of one over a square, which is
+    /// then made to fit.
+    pub(super) fn fitted(p: &Props<'_>, mut fill: FillStyle, [w, h]: [f64; 2]) -> FillStyle {
+        if let FillStyle::Linear { angle, .. } = &mut fill
+            && p.num(0x180) == Some(7)
+            && w.min(h) > 0.01
+        {
+            let (up, along) = f64::from(*angle).to_radians().sin_cos();
+            *angle = (up / h).atan2(along / w).to_degrees().rem_euclid(360.0) as f32;
+        }
+        fill
+    }
+
+    /// What else a shape's outline and edges look like.
+    pub(super) fn effects(&self, p: &Props<'_>, size: [f64; 2], props: &mut ObjectProps) {
+        props.shadow = self.shadow(p);
+        props.line = LineLook {
+            compound: match p.num(0x1cd) {
+                Some(1) => Compound::Double,
+                Some(2) => Compound::ThickThin,
+                Some(3) => Compound::ThinThick,
+                Some(4) => Compound::Triple,
+                _ => Compound::Single,
+            },
+            cap: match p.num(0x1d7) {
+                Some(0) => LineCap::Round,
+                Some(1) => LineCap::Square,
+                _ => LineCap::Flat,
+            },
+            join: match p.num(0x1d6) {
+                Some(0) => LineJoin::Bevel,
+                Some(2) => LineJoin::Round,
+                _ => LineJoin::Miter,
+            },
+        };
+        if p.on(0x83f, 1) == Some(true) {
+            props.soft_edge = length(p, 0x800, 0.0);
+        }
+        if p.on(0x8bf, 1) == Some(true) {
+            props.reflection = p.fixed(0x881).unwrap_or(0.5).clamp(0.0, 1.0);
+            let size = p.fixed(0x884).unwrap_or(0.35).clamp(0.0, 1.0);
+            props.reflection_fade = Some(Reflection { size, distance: length(p, 0x885, 0.0), blur: length(p, 0x880, 0.0) });
+        }
+        if p.on(0x2bf, 8) == Some(true) {
+            let kind = p.num(0x29a).and_then(super::quill::bevel);
+            props.bevel = kind.map(|kind| Bevel { kind, width: length(p, 0x298, 6.0), height: length(p, 0x299, 6.0) });
+            let solid = self.solid(p, size);
+            // A bevel alone is kept as a body without one.
+            props.solid = (props.bevel.is_none() || solid.depth > 0.0 || solid.turn != [0.0; 2]).then_some(solid);
+        }
+    }
+
+    fn solid(&self, p: &Props<'_>, [w, h]: [f64; 2]) -> Solid {
+        let turn = [p.fixed(0x2c1).unwrap_or(0.0), p.fixed(0x2c0).unwrap_or(0.0)];
+        let turned = turn.iter().any(|t| t.abs() > 0.01);
+        // Seen straight on with lines that never meet, the body hides behind its front.
+        let hidden = !turned && p.on(0x2ff, 4) == Some(true);
+        let side = |id, usual: f64| (p.int(id).map_or(usual, f64::from) / EMU) as f32;
+        // The place the lines meet counts from a corner of the shape.
+        let corner = |id, usual: f32, size: f64| p.fixed(id).unwrap_or(usual) * size as f32;
+        Solid {
+            depth: if hidden { 0.0 } else { side(0x285, 457_200.0).clamp(0.0, 10_000.0) },
+            color: self.color(p, 0x287, 0x182).filter(|_| p.on(0x2bf, 4) == Some(true) && p.num(0x287).is_some()),
+            turn,
+            vanish: if turned {
+                [0.0; 2]
+            } else {
+                [side(0x2cb, 1_250_000.0) + corner(0x2ce, 0.5, w), side(0x2cc, -1_250_000.0) + corner(0x2cf, -0.5, h)]
+            },
+            eye: if turned { 0.0 } else { side(0x2cd, 9_000_000.0) },
+            shade: 0.2,
+        }
+    }
+
+    /// A border of pictures, which the line's width and colour then belong to.
+    pub(super) fn border_art(&self, p: &Props<'_>, number: u32, stretch: bool) -> Option<BorderArt> {
+        let pictures = self.borders.get(index(number))?.clone();
+        let tint = p.num(0x1c2).and_then(|c| self.colors.get(c));
+        Some(BorderArt {
+            shape: "star5".to_owned(),
+            size: length(p, 0x1cb, 12.0),
+            color: tint.unwrap_or([0, 0, 0, 255]),
+            second: None,
+            pictures: Some(BorderPictures { stretch, tinted: tint.is_some(), ..pictures }),
+        })
     }
 
     /// The one colour nearest to a fill, and the fill itself when it is more than that.
@@ -72,11 +186,15 @@ impl Build<'_> {
             0 => (fore.unwrap_or(NONE), None),
             1 => {
                 let fore = fore.unwrap_or(NONE);
-                let kind = pattern(&p.text(0x187).unwrap_or_default());
+                let picture = p.num(0x186).and_then(|n| self.drawings.picture(n));
+                let kind = pattern(&p.text(0x187).unwrap_or_default(), picture.as_ref());
                 (fore, Some(FillStyle::Pattern { kind, fore, back }))
             }
             kind @ (2 | 3) => match p.num(0x186).and_then(|n| self.drawings.picture(n)) {
-                Some(image) => (fore.unwrap_or([255; 4]), Some(FillStyle::Picture { image, tile: kind == 2 })),
+                Some(image) => {
+                    let opacity = p.fixed(0x182).unwrap_or(1.0).clamp(0.0, 1.0);
+                    (fore.unwrap_or([255; 4]), Some(FillStyle::Picture { image, tile: kind == 2, cover: false, opacity }))
+                }
                 None => (fore.unwrap_or(NONE), None),
             },
             kind => {
@@ -172,27 +290,106 @@ pub fn arrow(v: Option<u32>) -> ArrowHead {
     }
 }
 
-/// The pattern nearest to one of Office's, by its name.
-fn pattern(name: &str) -> PatternKind {
-    let name = name.to_lowercase();
-    let has = |words: &[&str]| words.iter().any(|w| name.contains(w));
-    if has(&["horizontal", "brick"]) {
-        PatternKind::Horizontal
-    } else if has(&["vertical"]) {
-        PatternKind::Vertical
-    } else if has(&["upward", "wave", "zig"]) {
-        PatternKind::DiagonalUp
-    } else if has(&["downward"]) {
-        PatternKind::DiagonalDown
-    } else if has(&["trellis", "diamond", "weave", "plaid"]) {
-        PatternKind::Trellis
-    } else if has(&["grid"]) {
-        PatternKind::Grid
-    } else if has(&["checker", "sphere"]) {
-        PatternKind::Checker
-    } else {
-        PatternKind::Dots
+/// One of Office's patterns by its name. Some share a name and differ only in which way their
+/// lines run, which their picture tells.
+fn pattern(name: &str, picture: Option<&ImageBytes>) -> PatternKind {
+    use PatternKind as P;
+    let name = name.split('\0').next().unwrap_or_default().trim().to_lowercase();
+    let across = || {
+        let Some(px) = picture.and_then(|b| crate::picture::load(b, &PictureEdit::default())).map(|p| p.pixels) else { return true };
+        px.width() > 0 && px.rows().all(|mut r| r.next().is_none_or(|first| r.all(|p| p == first)))
+    };
+    let lines = |[a, b]: [P; 2]| if name.contains("horizontal") || (!name.contains("vertical") && across()) { a } else { b };
+    let has = |w: &str| name.contains(w);
+    if let Some(share) = name.strip_suffix('%').and_then(|n| n.trim().parse::<u32>().ok()) {
+        return match share {
+            0..=7 => P::Percent5,
+            8..=15 => P::Percent10,
+            16..=22 => P::Percent20,
+            23..=27 => P::Percent25,
+            28..=35 => P::Percent30,
+            36..=45 => P::Percent40,
+            46..=55 => P::Percent50,
+            56..=65 => P::Percent60,
+            66..=72 => P::Percent70,
+            73..=77 => P::Percent75,
+            78..=85 => P::Percent80,
+            _ => P::Percent90,
+        };
     }
+    match name.as_str() {
+        "slashes" => P::DashedUpward,
+        "backslashes" => P::DashedDownward,
+        "horizontal brick" => P::HorizontalBrick,
+        "diagonal brick" => P::DiagonalBrick,
+        "plaid" => P::Plaid,
+        "sphere" => P::Sphere,
+        "weave" => P::Weave,
+        "divot" => P::Divot,
+        "shingle" => P::Shingle,
+        "wave" => P::Wave,
+        "trellis" => P::WovenTrellis,
+        _ if has("zig") => P::ZigZag,
+        _ if has("confetti") => {
+            if has("large") {
+                P::LargeConfetti
+            } else {
+                P::SmallConfetti
+            }
+        }
+        _ if has("checker") => {
+            if has("large") {
+                P::LargeChecker
+            } else {
+                P::SmallChecker
+            }
+        }
+        _ if has("diamond") => {
+            if has("solid") {
+                P::SolidDiamond
+            } else if has("dotted") {
+                P::DottedDiamond
+            } else {
+                P::OutlinedDiamond
+            }
+        }
+        _ if has("grid") => {
+            if has("dotted") {
+                P::DottedGrid
+            } else if has("large") {
+                P::LargeGrid
+            } else {
+                P::SmallGrid
+            }
+        }
+        _ if has("downward") || has("upward") => {
+            let [down, up] = if has("wide") {
+                [P::WideDownward, P::WideUpward]
+            } else if has("dark") {
+                [P::DarkDownward, P::DarkUpward]
+            } else if has("dash") {
+                [P::DashedDownward, P::DashedUpward]
+            } else {
+                [P::LightDownward, P::LightUpward]
+            };
+            if has("downward") { down } else { up }
+        }
+        _ if has("alternating") || has("dash") => lines([P::DashedHorizontal, P::DashedVertical]),
+        _ if has("narrow") => lines([P::NarrowHorizontal, P::NarrowVertical]),
+        _ if has("dark") => lines([P::DarkHorizontal, P::DarkVertical]),
+        _ if has("light") || has("horizontal") || has("vertical") => lines([P::LightHorizontal, P::LightVertical]),
+        _ => P::Percent50,
+    }
+}
+
+/// The size of an arrow head by its numbers in a file.
+pub fn head_size(width: Option<u32>, length: Option<u32>) -> HeadSize {
+    let of = |v| match v {
+        Some(0) => Extent::Small,
+        Some(2) => Extent::Large,
+        _ => Extent::Medium,
+    };
+    HeadSize { width: of(width), length: of(length) }
 }
 
 /// A gradient of `stops`, which go from the first colour to the second.
@@ -216,20 +413,12 @@ fn gradient(p: &Props<'_>, kind: u32, stops: &[GradientStop]) -> FillStyle {
     if peak < 0.999 {
         all.extend(turned(!swapped).into_iter().map(|s| GradientStop { at: peak + s.at * (1.0 - peak), ..s }));
     }
-    let to = |id| p.fixed(id).unwrap_or(0.0);
-    let corner = |near: f32, far: f32| (near == far && (near == 0.0 || near == 1.0)).then_some(near == 1.0);
-    let angle = match (inward, corner(to(0x18d), to(0x18f)), corner(to(0x18e), to(0x190))) {
-        (false, ..) => (90.0 - angle).rem_euclid(360.0),
-        // From a corner.
-        (_, Some(right), Some(bottom)) => match (right, bottom) {
-            (false, false) => 45.0,
-            (true, false) => 135.0,
-            (true, true) => 225.0,
-            (false, true) => 315.0,
-        },
-        // From inside the shape.
-        _ => return FillStyle::Radial { stops: all },
-    };
+    if inward {
+        let to = |id| p.fixed(id).unwrap_or(0.0);
+        let from = [(to(0x18d) + to(0x18f)) / 2.0, (to(0x18e) + to(0x190)) / 2.0];
+        return FillStyle::Rectangular { stops: all, from };
+    }
+    let angle = (90.0 - angle).rem_euclid(360.0);
     FillStyle::Linear { angle, stops: all }
 }
 
@@ -333,4 +522,50 @@ pub fn paths(p: &Props<'_>) -> Vec<FreePath> {
     }
     finish(&mut now, &mut out);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lines of `on` pixels across or down a small picture.
+    fn lines(across: bool) -> ImageBytes {
+        let px = image::RgbaImage::from_fn(8, 8, |x, y| image::Rgba(if (if across { y } else { x }) % 4 == 0 { [0, 0, 0, 255] } else { [255; 4] }));
+        let mut out = std::io::Cursor::new(Vec::new());
+        px.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        ImageBytes::new(out.into_inner())
+    }
+
+    #[test]
+    fn patterns_are_told_by_name_and_lines_by_the_way_they_run() {
+        use PatternKind as P;
+        for (name, kind) in [
+            (" 5%", P::Percent5),
+            (" 75%", P::Percent75),
+            (" Dark downward", P::DarkDownward),
+            (" Light upward", P::LightUpward),
+            (" Wide upward", P::WideUpward),
+            (" Slashes", P::DashedUpward),
+            (" Backslashes", P::DashedDownward),
+            (" Alternating vertical lines", P::DashedVertical),
+            ("Large checker board", P::LargeChecker),
+            ("Small checker board", P::SmallChecker),
+            ("Dotted diamond grid", P::DottedDiamond),
+            ("Outlined diamond grid", P::OutlinedDiamond),
+            ("Dotted grid", P::DottedGrid),
+            ("Horizontal brick", P::HorizontalBrick),
+            ("Zig zag", P::ZigZag),
+            ("of their own", P::Percent50),
+        ] {
+            assert_eq!(pattern(name, None), kind, "{name}");
+        }
+        let (across, down) = (lines(true), lines(false));
+        for (name, kinds) in [
+            (" Dark", [P::DarkHorizontal, P::DarkVertical]),
+            (" Light", [P::LightHorizontal, P::LightVertical]),
+            (" Narrow", [P::NarrowHorizontal, P::NarrowVertical]),
+        ] {
+            assert_eq!([pattern(name, Some(&across)), pattern(name, Some(&down))], kinds, "{name}");
+        }
+    }
 }

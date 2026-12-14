@@ -7,6 +7,7 @@ use pubcraft_core::ops::TableFormat;
 
 use super::{Act, Dialog, answer, field, form, lines, row};
 use crate::app::App;
+use crate::lang::tr;
 use crate::widgets as w;
 
 const BLOCKS: [(&str, u32, u32); 18] = [
@@ -63,7 +64,7 @@ impl App {
         form(ui, "link", |ui| {
             row(ui, "Link to", |ui| {
                 for (i, (name, prefix)) in LINK_KINDS.iter().enumerate() {
-                    if ui.selectable_label(*kind == i, *name).clicked() && *kind != i {
+                    if ui.selectable_label(*kind == i, tr(name)).clicked() && *kind != i {
                         *kind = i;
                         (*prefix).clone_into(link);
                     }
@@ -81,7 +82,7 @@ impl App {
                 3 => row(ui, "Bookmark", |ui| {
                     let marks = self.bookmarks();
                     if marks.is_empty() {
-                        ui.label("There are no bookmarks yet.");
+                        ui.label(tr("There are no bookmarks yet."));
                     }
                     for (_, name) in marks {
                         let to = format!("bookmark:{name}");
@@ -127,7 +128,7 @@ impl App {
                 close(a)
             }
             Dialog::QrCode(text) => {
-                ui.label("Web address or text in the code:");
+                ui.label(tr("Web address or text in the code:"));
                 field(ui, text, "https://", 320.0);
                 let made = (!text.trim().is_empty()).then(|| self.s.doc.new_qr_code(text.trim()));
                 if let Some(Err(e)) = &made {
@@ -143,7 +144,7 @@ impl App {
             Dialog::DateTime { update } => {
                 let now = chrono::Local::now();
                 let mut chosen = None;
-                ui.checkbox(update, "Update automatically");
+                ui.checkbox(update, tr("Update automatically"));
                 ui.add_space(4.0);
                 if *update {
                     for (name, f) in [(fields::DATE, FORMATS[0]), (fields::TIME, FORMATS[7])] {
@@ -169,7 +170,7 @@ impl App {
             Dialog::Hyperlink { text, link, letters, kind } => {
                 let had = self.s.text_style().is_some_and(|s| s.0.link.is_some()) || self.s.selected().is_some_and(|o| o.props.link.is_some());
                 self.link_fields(ui, text, link, *letters, kind);
-                if had && ui.button("Remove Link").clicked() {
+                if had && ui.button(tr("Remove Link")).clicked() {
                     self.set_link("", None, *letters);
                     return Act::Close;
                 }
@@ -183,14 +184,14 @@ impl App {
             Dialog::Bookmark { id, name } => {
                 let marks = self.bookmarks();
                 if !marks.is_empty() {
-                    ui.label("In this publication:");
+                    ui.label(tr("In this publication:"));
                 }
                 for (at, n) in &marks {
                     ui.horizontal(|ui| {
-                        if ui.button(n).on_hover_text("Go there").clicked() {
+                        if ui.button(n).on_hover_text(tr("Go there")).clicked() {
                             self.s.reveal(*at);
                         }
-                        if ui.small_button("\u{d7}").on_hover_text("Delete this bookmark").clicked() {
+                        if ui.small_button("\u{d7}").on_hover_text(tr("Delete this bookmark")).clicked() {
                             self.s.change("Delete Bookmark", |m| {
                                 if let Some(o) = m.doc.find_object_mut(*at) {
                                     o.props.bookmark = None;
@@ -200,14 +201,14 @@ impl App {
                     });
                 }
                 let Some(id) = *id else {
-                    ui.label("Select an object to give it a bookmark.");
+                    ui.label(tr("Select an object to give it a bookmark."));
                     return cancel(ui);
                 };
-                ui.label("Name for the selected object:");
+                ui.label(tr("Name for the selected object:"));
                 field(ui, name, "", 240.0);
                 let taken = marks.iter().any(|(i, n)| *i != id && n == name.trim());
                 if taken {
-                    ui.label("That name is already used.");
+                    ui.label(tr("That name is already used."));
                 }
                 let a = answer(ui, "Set", !name.trim().is_empty() && !taken);
                 if a == Some(true) {
@@ -223,16 +224,16 @@ impl App {
                 form(ui, "keep block", |ui| {
                     row(ui, "Name", |ui| field(ui, name, "", 240.0));
                     row(ui, "Gallery", |ui| {
-                        egui::ComboBox::from_id_salt("block kind").selected_text(category.label()).width(200.0).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt("block kind").selected_text(tr(category.label())).width(200.0).show_ui(ui, |ui| {
                             for k in crate::blocks::KINDS {
-                                ui.selectable_value(category, k, k.label());
+                                ui.selectable_value(category, k, tr(k.label()));
                             }
                         });
                     });
                 });
                 let taken = self.own_blocks.iter().any(|b| b.category == *category && b.name == name.trim());
                 if taken {
-                    ui.label("It replaces the one that has this name.");
+                    ui.label(tr("It replaces the one that has this name."));
                 }
                 let a = answer(ui, if taken { "Replace" } else { "Save" }, !name.trim().is_empty());
                 if a == Some(true) {
@@ -256,13 +257,13 @@ impl App {
                                 }
                             });
                         }
-                        ui.add(egui::TextEdit::singleline(name).hint_text("Name of a set").desired_width(120.0).char_limit(60));
+                        ui.add(egui::TextEdit::singleline(name).hint_text(tr("Name of a set")).desired_width(120.0).char_limit(60));
                         let at = sets.iter().position(|s| s.0 == name.trim());
                         let named = !name.trim().is_empty();
-                        if ui.add_enabled(named, egui::Button::new(if at.is_some() { "Update" } else { "Keep" })).clicked() {
+                        if ui.add_enabled(named, egui::Button::new(tr(if at.is_some() { "Update" } else { "Keep" }))).clicked() {
                             kept = Some((at, true));
                         }
-                        if at.is_some() && ui.button("Delete").clicked() {
+                        if at.is_some() && ui.button(tr("Delete")).clicked() {
                             kept = Some((at, false));
                         }
                     });
@@ -275,7 +276,7 @@ impl App {
                     }
                     self.save_prefs();
                 }
-                ui.small("New publications start with the first set.");
+                ui.small(tr("New publications start with the first set."));
                 ui.separator();
                 form(ui, "business", |ui| {
                     for (label, v) in [
@@ -313,7 +314,7 @@ impl App {
                     row(ui, "Title", |ui| ui.add(egui::TextEdit::singleline(title).desired_width(320.0)));
                     row(ui, "Text", |ui| lines(ui, body, 5, 320.0));
                 });
-                ui.small("Ungroup a building block to format its parts one by one.");
+                ui.small(tr("Ungroup a building block to format its parts one by one."));
                 let a = answer(ui, "OK", true);
                 if a == Some(true) {
                     self.s.change("Edit Building Block", |m| {
@@ -334,17 +335,17 @@ impl App {
             *font = self.s.text_style().map_or_else(|| self.s.doc.scheme_fonts().1, |s| s.0.font);
         }
         ui.horizontal(|ui| {
-            ui.label("Font");
+            ui.label(tr("Font"));
             if let Some(f) = self.font_picker(ui, "symbol font", font, 170.0) {
                 *font = f;
             }
-            ui.label("Set");
-            egui::ComboBox::from_id_salt("symbol set").selected_text(BLOCKS[*block].0).width(120.0).show_ui(ui, |ui| {
+            ui.label(tr("Set"));
+            egui::ComboBox::from_id_salt("symbol set").selected_text(tr(BLOCKS[*block].0)).width(120.0).show_ui(ui, |ui| {
                 for (i, b) in BLOCKS.iter().enumerate() {
-                    ui.selectable_value(block, i, b.0);
+                    ui.selectable_value(block, i, tr(b.0));
                 }
             });
-            ui.label("Code");
+            ui.label(tr("Code"));
             ui.add(egui::TextEdit::singleline(find).hint_text("2603").desired_width(60.0));
         });
         ui.add_space(6.0);
@@ -360,7 +361,7 @@ impl App {
         w::gallery(ui, 440.0, 260.0, |ui| {
             ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
             if all.is_empty() {
-                ui.label("This font has none of these.");
+                ui.label(tr("This font has none of these."));
             }
             ui.horizontal_wrapped(|ui| {
                 for c in &all {
@@ -380,7 +381,7 @@ impl App {
                 }
             });
         });
-        ui.label(RichText::new("Click a symbol to insert it. The dialog stays open for more.").small());
+        ui.label(RichText::new(tr("Click a symbol to insert it. The dialog stays open for more.")).small());
         if let Some(c) = chosen {
             let view = self.view.visible_page();
             let was = self.s.text_style().map(|s| s.0.font);
@@ -411,5 +412,5 @@ pub(super) fn close(a: Option<bool>) -> Act {
 fn cancel(ui: &mut Ui) -> Act {
     ui.add_space(10.0);
     let key = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    if ui.add(egui::Button::new("Close").min_size(vec2(84.0, 24.0))).clicked() || key { Act::Close } else { Act::Keep }
+    if ui.add(egui::Button::new(tr("Close")).min_size(vec2(84.0, 24.0))).clicked() || key { Act::Close } else { Act::Keep }
 }

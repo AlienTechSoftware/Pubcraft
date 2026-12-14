@@ -5,6 +5,7 @@ use pubcraft_core::model::*;
 
 use super::{Act, Dialog, answer, field, form, row};
 use crate::app::App;
+use crate::lang::tr;
 use crate::widgets as w;
 
 impl Dialog {
@@ -41,12 +42,12 @@ impl App {
                 form(ui, "insert pages", |ui| {
                     row(ui, "Number of pages", |ui| ui.add(egui::DragValue::new(count).range(1..=200)));
                     row(ui, "Where", |ui| {
-                        ui.selectable_value(after, false, "Before this page");
-                        ui.selectable_value(after, true, "After this page");
+                        ui.selectable_value(after, false, tr("Before this page"));
+                        ui.selectable_value(after, true, tr("After this page"));
                     });
                     row(ui, "Contents", |ui| {
-                        ui.selectable_value(copy, false, "Blank");
-                        ui.selectable_value(copy, true, "Copy of this page");
+                        ui.selectable_value(copy, false, tr("Blank"));
+                        ui.selectable_value(copy, true, tr("Copy of this page"));
                     });
                 });
             }
@@ -54,10 +55,10 @@ impl App {
                 form(ui, "page options", |ui| {
                     row(ui, "Page name", |ui| field(ui, name, "", 220.0));
                     let mut on = section.is_some();
-                    row(ui, "Section", |ui| ui.checkbox(&mut on, "Start a new section here"));
+                    row(ui, "Section", |ui| ui.checkbox(&mut on, tr("Start a new section here")));
                     *section = if on { Some(section.unwrap_or_default()) } else { None };
                     if let Some(s) = section {
-                        row(ui, "Numbering", |ui| ui.checkbox(&mut s.goes_on, "Continue from the section before"));
+                        row(ui, "Numbering", |ui| ui.checkbox(&mut s.goes_on, tr("Continue from the section before")));
                         row(ui, "Number from", |ui| ui.add_enabled(!s.goes_on, egui::DragValue::new(&mut s.start).range(0..=99_999)));
                         row(ui, "Number style", |ui| {
                             for st in [
@@ -76,9 +77,9 @@ impl App {
             Dialog::PageSetup { size, orientation, scale } => {
                 form(ui, "page setup", |ui| {
                     row(ui, "Page size", |ui| {
-                        egui::ComboBox::from_id_salt("page size").selected_text(size.label()).width(180.0).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt("page size").selected_text(tr(size.label())).width(180.0).show_ui(ui, |ui| {
                             for s in PageSizePreset::ALL_NAMED {
-                                ui.selectable_value(size, s, s.label());
+                                ui.selectable_value(size, s, tr(s.label()));
                             }
                         });
                     });
@@ -89,10 +90,10 @@ impl App {
                         *size = PageSizePreset::Custom(pw, ph);
                     }
                     row(ui, "Orientation", |ui| {
-                        ui.selectable_value(orientation, Orientation::Portrait, "Portrait");
-                        ui.selectable_value(orientation, Orientation::Landscape, "Landscape");
+                        ui.selectable_value(orientation, Orientation::Portrait, tr("Portrait"));
+                        ui.selectable_value(orientation, Orientation::Landscape, tr("Landscape"));
                     });
-                    row(ui, "Contents", |ui| ui.checkbox(scale, "Scale what is on the pages to fit"));
+                    row(ui, "Contents", |ui| ui.checkbox(scale, tr("Scale what is on the pages to fit")));
                 });
                 can = size.size_pt().iter().all(|v| (18.0..=17_280.0).contains(v));
             }
@@ -100,27 +101,27 @@ impl App {
                 let (m, g, b) = &mut **g;
                 let [pw, ph] = self.s.doc.page_dims_pt();
                 form(ui, "guides", |ui| {
-                    ui.strong("Margins");
+                    ui.strong(tr("Margins"));
                     ui.end_row();
                     row(ui, "Left", |ui| self.length(ui, &mut m.left, 0.0..=pw / 2.0));
                     row(ui, "Right", |ui| self.length(ui, &mut m.right, 0.0..=pw / 2.0));
                     row(ui, "Top", |ui| self.length(ui, &mut m.top, 0.0..=ph / 2.0));
                     row(ui, "Bottom", |ui| self.length(ui, &mut m.bottom, 0.0..=ph / 2.0));
-                    ui.strong("Grid");
+                    ui.strong(tr("Grid"));
                     ui.end_row();
                     row(ui, "Columns", |ui| {
                         ui.add(egui::DragValue::new(&mut g.columns).range(1..=50));
-                        ui.label("Spacing");
+                        ui.label(tr("Spacing"));
                         self.length(ui, &mut g.col_gutter, 0.0..=144.0);
                     });
                     row(ui, "Rows", |ui| {
                         ui.add(egui::DragValue::new(&mut g.rows).range(1..=50));
-                        ui.label("Spacing");
+                        ui.label(tr("Spacing"));
                         self.length(ui, &mut g.row_gutter, 0.0..=144.0);
                     });
-                    ui.strong("Baselines");
+                    ui.strong(tr("Baselines"));
                     ui.end_row();
-                    row(ui, "Show", |ui| ui.checkbox(&mut b.show, "Show baselines"));
+                    row(ui, "Show", |ui| ui.checkbox(&mut b.show, tr("Show baselines")));
                     row(ui, "Spacing", |ui| w::number(ui, &mut b.spacing, 3.0..=144.0, 0.25, " pt", 1));
                     row(ui, "Offset", |ui| w::number(ui, &mut b.offset, 0.0..=144.0, 0.25, " pt", 1));
                 });
@@ -130,7 +131,7 @@ impl App {
                     for (label, text) in [("Header", &mut *header), ("Footer", &mut *footer)] {
                         row(ui, label, |ui| {
                             ui.add(egui::TextEdit::singleline(text).desired_width(280.0));
-                            ui.menu_button("Insert", |ui| {
+                            ui.menu_button(tr("Insert"), |ui| {
                                 use pubcraft_core::fields as f;
                                 for c in [f::PAGE_NUMBER, f::PAGE_COUNT, f::DATE, f::TIME, f::BUSINESS[0]] {
                                     if w::item(ui, c.trim_start_matches("My ")) {
@@ -140,7 +141,7 @@ impl App {
                             });
                         });
                     }
-                    row(ui, "Page number", |ui| ui.checkbox(number, "Show it in the footer"));
+                    row(ui, "Page number", |ui| ui.checkbox(number, tr("Show it in the footer")));
                 });
             }
             Dialog::RenameMaster { name, .. } => {

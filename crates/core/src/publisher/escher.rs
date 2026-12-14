@@ -138,6 +138,8 @@ pub struct Part {
 pub struct Drawings<'a> {
     /// The shapes on pages and masters, from the back to the front.
     pub shapes: Vec<Shape<'a>>,
+    /// What fills whole pages and masters.
+    pub backgrounds: Vec<Shape<'a>>,
     /// How the cells and edges of tables look.
     pub parts: Vec<Shape<'a>>,
     pictures: Vec<Option<ImageBytes>>,
@@ -186,7 +188,7 @@ impl<'a> Drawings<'a> {
                 for x in records(r.body).filter(|x| x.kind == 0xf001) {
                     out.pictures = records(x.body).take(MAX_PICTURES).map(|b| picture(b.body, delayed)).collect();
                 }
-            } else if which == 0 || which == 2 {
+            } else if which <= 2 {
                 let mut found = Vec::new();
                 for x in records(r.body) {
                     shapes(&x, 0, &mut found);
@@ -194,10 +196,10 @@ impl<'a> Drawings<'a> {
                 // The outermost group is the drawing, not something on a page.
                 for s in found {
                     let all = if s.children.is_empty() { vec![s] } else { s.children };
-                    if which == 0 {
-                        out.shapes.extend(all);
-                    } else {
-                        out.parts.extend(all.into_iter().filter(|s| s.part.table.is_some()));
+                    match which {
+                        0 => out.shapes.extend(all),
+                        1 => out.backgrounds.extend(all),
+                        _ => out.parts.extend(all.into_iter().filter(|s| s.part.table.is_some())),
                     }
                 }
             }

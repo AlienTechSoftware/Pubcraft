@@ -8,6 +8,7 @@ use pubcraft_core::model::*;
 use crate::app::App;
 use crate::commands as cmd;
 use crate::files::Purpose;
+use crate::lang::{said, tr, trf, trn};
 use crate::widgets as w;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -30,12 +31,12 @@ fn mark(ui: &mut Ui, icon: &str, color: Color32) {
 
 impl PaneContent<AppPane> for App {
     fn title(&self, pane: &AppPane) -> String {
-        match (pane, self.task) {
+        let title = match (pane, self.task) {
             (AppPane::PageNavigation, _) => "Pages",
             (_, Some(TaskPane::Graphics)) => "Graphics Manager",
             _ => "Design Checker",
-        }
-        .to_owned()
+        };
+        tr(title).to_owned()
     }
 
     fn title_bar(&self, pane: &AppPane) -> bool {
@@ -69,9 +70,9 @@ impl App {
     fn page_navigation(&mut self, ui: &mut Ui) {
         let t = self.theme;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Pages").size(16.0).color(t.accent));
+            ui.label(RichText::new(tr("Pages")).size(16.0).color(t.accent));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.small_button("+").on_hover_text("Insert a blank page").clicked() {
+                if ui.small_button("+").on_hover_text(tr("Insert a blank page")).clicked() {
                     self.run(cmd::INSERT_PAGE);
                 }
             });
@@ -96,7 +97,7 @@ impl App {
                     let id = self.s.doc.pages[i].id;
                     folded = self.folded.contains(&id);
                     let last = i + sections[n].1 - 1;
-                    let name = format!("Section {}", n + 1);
+                    let name = trf("Section {n}", &[("n", &(n + 1))]);
                     let (r, head) = ui.allocate_exact_size(vec2(wide + 6.0, 20.0), Sense::click());
                     let text = format!("{name}   {}-{}", self.s.doc.page_label(i), self.s.doc.page_label(last));
                     head.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, !folded, &text));
@@ -111,7 +112,7 @@ impl App {
                     };
                     ui.painter().add(egui::Shape::convex_polygon(tri.map(|v| c + v).to_vec(), t.muted_text, Stroke::NONE));
                     ui.painter().text(r.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, &text, egui::FontId::proportional(11.5), t.text);
-                    let head = head.on_hover_text(if folded { "Show its pages" } else { "Hide its pages" });
+                    let head = head.on_hover_text(tr(if folded { "Show its pages" } else { "Hide its pages" }));
                     if head.clicked() {
                         folded = !folded;
                         if folded {
@@ -143,7 +144,7 @@ impl App {
                     })
                     .inner
                 });
-                let resp = card.inner.on_hover_text(format!("Page {}", i + 1));
+                let resp = card.inner.on_hover_text(trf("Page {n}", &[("n", &(i + 1))]));
                 if resp.clicked() {
                     go = Some(i);
                 }
@@ -188,19 +189,19 @@ impl App {
             })
             .collect();
         if list.is_empty() {
-            ui.label("This publication has no pictures.");
+            ui.label(tr("This publication has no pictures."));
             return;
         }
-        ui.label(format!("{} pictures", list.len()));
+        ui.label(trn(list.len(), "{n} picture", "{n} pictures"));
         ui.add_space(4.0);
         ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for (page, id, name, p, rect) in list {
                 let on = self.s.selection.contains(&id);
                 let name = p.edit.source.clone().filter(|s| !s.is_empty()).unwrap_or(name);
-                let r = ui.selectable_label(on, RichText::new(&name).strong());
+                let r = ui.selectable_label(on, RichText::new(tr(&name)).strong());
                 let detail = match &p.image_png {
-                    None if p.art == PlaceholderArt::Empty => "No picture yet".to_owned(),
-                    None => "Drawn illustration, sharp at any size".to_owned(),
+                    None if p.art == PlaceholderArt::Empty => tr("No picture yet").to_owned(),
+                    None => tr("Drawn illustration, sharp at any size").to_owned(),
                     Some(b) => {
                         let [l, t, r, bt] = pubcraft_core::picture::clean_crop(p.edit.crop);
                         let dims = image::ImageReader::new(std::io::Cursor::new(b.as_slice()))
@@ -212,7 +213,7 @@ impl App {
                         format!("{iw} \u{d7} {ih}, {} KB, {dpi:.0} DPI", b.len().div_ceil(1024))
                     }
                 };
-                ui.label(RichText::new(format!("Page {}  \u{2022}  {detail}", page + 1)).size(11.0).color(t.muted_text));
+                ui.label(RichText::new(format!("{}  \u{2022}  {detail}", trf("Page {n}", &[("n", &(page + 1))]))).size(11.0).color(t.muted_text));
                 if r.clicked() {
                     self.s.reveal(id);
                 }
@@ -244,11 +245,11 @@ impl App {
         if issues.is_empty() {
             ui.horizontal(|ui| {
                 mark(ui, "checker", t.accent);
-                ui.label(RichText::new("No problems were found.").color(t.accent));
+                ui.label(RichText::new(tr("No problems were found.")).color(t.accent));
             });
             return;
         }
-        ui.label(format!("{warnings} problems, {} notes", issues.len() - warnings));
+        ui.label(trf("{problems} problems, {notes} notes", &[("problems", &warnings), ("notes", &(issues.len() - warnings))]));
         ui.add_space(4.0);
         let mut fix = None;
         ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -259,9 +260,9 @@ impl App {
                 };
                 ui.horizontal(|ui| {
                     mark(ui, icon, color);
-                    ui.add(egui::Label::new(RichText::new(&i.title).strong()).wrap());
+                    ui.add(egui::Label::new(RichText::new(said(&i.title)).strong()).wrap());
                 });
-                ui.label(RichText::new(format!("Page {}.  {}", i.page_index + 1, i.detail)).size(11.0));
+                ui.label(RichText::new(format!("{}.  {}", trf("Page {n}", &[("n", &(i.page_index + 1))]), said(&i.detail))).size(11.0));
                 ui.horizontal(|ui| {
                     if let Some(id) = i.object_id
                         && ui.small_button("Go to it").clicked()
@@ -269,7 +270,7 @@ impl App {
                         self.s.reveal(id);
                     }
                     if let Some(f) = i.fix
-                        && ui.small_button(f.label()).clicked()
+                        && ui.small_button(tr(f.label())).clicked()
                     {
                         fix = Some(i.clone());
                     }

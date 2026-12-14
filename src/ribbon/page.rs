@@ -5,10 +5,11 @@ use pubcraft_core::fields;
 use pubcraft_core::model::*;
 use pubcraft_core::ops::{AlignTo, FONT_SCHEMES};
 
+use super::looks::shade;
 use crate::app::App;
 use crate::commands as cmd;
 use crate::dialogs::Dialog;
-use crate::files::Purpose;
+use crate::lang::tr;
 use crate::widgets::{self as w, State};
 
 fn scheme_tile(ui: &mut Ui, t: &crate::theme::ThemeTokens, s: ColorSchemeId, size: egui::Vec2, label: &str, on: bool) -> bool {
@@ -69,7 +70,7 @@ impl App {
             w::menu(&b, false, |ui| {
                 let (at, n) = (self.s.doc.active_page, self.s.doc.pages.len());
                 for (name, to) in [("Earlier", at.saturating_sub(1)), ("Later", (at + 1).min(n - 1)), ("To the Start", 0), ("To the End", n - 1)] {
-                    if ui.add_enabled(to != at, egui::Button::new(name)).clicked() {
+                    if ui.add_enabled(to != at, egui::Button::new(tr(name))).clicked() {
                         self.s.change("Move Page", |m| m.doc.move_page(at, to));
                     }
                 }
@@ -123,7 +124,7 @@ impl App {
             let now = self.s.doc.margins;
             for (name, m) in [("Wide", Margins::wide()), ("Moderate", Margins::moderate()), ("Narrow", Margins::narrow()), ("None", Margins::none())]
             {
-                if w::check(ui, &format!("{name}  ({})", self.prefs.unit.format(m.left)), m == now) {
+                if w::check(ui, &format!("{}  ({})", tr(name), self.prefs.unit.format(m.left)), m == now) {
                     self.s.change("Margins", |s| s.doc.margins = m);
                 }
             }
@@ -151,12 +152,12 @@ impl App {
             }
             ui.separator();
             for (kind, sizes) in PageSizePreset::MORE {
-                ui.menu_button(*kind, |ui| {
+                ui.menu_button(tr(kind), |ui| {
                     for (name, [a, b]) in *sizes {
                         let u = self.prefs.unit;
                         let (s, o) = (PageSizePreset::Custom(*a, *b), Orientation::of([*a, *b]));
                         let on = self.s.doc.page_size == s && self.s.doc.orientation == o;
-                        if w::check(ui, &format!("{name}   {} \u{d7} {}", u.format(*a), u.format(*b)), on) {
+                        if w::check(ui, &format!("{}   {} \u{d7} {}", tr(name), u.format(*a), u.format(*b)), on) {
                             self.s.change("Page Size", |m| m.doc.resize_pages(s, o, false));
                             self.view.zoom_to(crate::canvas::Zoom::Page);
                         }
@@ -251,7 +252,7 @@ impl App {
             let mut chosen = None;
             w::gallery(ui, 280.0, 360.0, |ui| {
                 for (name, fonts) in FONT_SCHEMES {
-                    if w::check(ui, &format!("{name}   {fonts}"), now == fonts) {
+                    if w::check(ui, &format!("{}   {fonts}", tr(name)), now == fonts) {
                         chosen = Some(fonts);
                     }
                 }
@@ -269,7 +270,7 @@ impl App {
         });
     }
 
-    fn background_menu(&mut self, ui: &mut Ui) {
+    pub(super) fn background_menu(&mut self, ui: &mut Ui) {
         let t = self.theme;
         let p = self.s.doc.palette();
         let pale = |c: Rgba, k: f32| [0, 1, 2].map(|i| (f32::from(c[i]) + (255.0 - f32::from(c[i])) * k).round() as u8);
@@ -312,22 +313,39 @@ impl App {
                 }
             }
         });
-        let now = self.s.doc.current_page().and_then(|p| match p.background {
-            PageBackground::Solid(c) => Some(c),
-            PageBackground::TopGradient(..) => None,
-        });
+        let (plain, fill) = self.s.doc.background();
+        let now = match plain {
+            PageBackground::Solid(c) if fill.is_none() => Some(c),
+            _ => None,
+        };
         if let Some(c) = w::colors(ui, &t, &p, now, None) {
             chosen = Some((PageBackground::Solid(c), None));
         }
-        w::heading(ui, &t, "Patterns");
-        if let Some(f) = self.pattern_tiles(ui, p.primary) {
-            chosen = Some((PageBackground::default(), Some(f)));
+        ui.menu_button(tr("Patterns"), |ui| {
+            if let Some(f) = self.pattern_tiles(ui, p.primary) {
+                chosen = Some((PageBackground::default(), Some(f)));
+            }
+        });
+        ui.menu_button(tr("Textures"), |ui| {
+            if let Some(f) = self.texture_tiles(ui) {
+                chosen = Some((PageBackground::default(), Some(f)));
+            }
+        });
+        self.menu_cmd(ui, cmd::BACKGROUND_PICTURE);
+        if let Some(FillStyle::Picture { image, tile, cover, opacity }) = fill {
+            let with = |tile, cover, opacity| (plain, Some(FillStyle::Picture { image: image.clone(), tile, cover, opacity }));
+            for (label, t, c) in [("Fill the Page", false, true), ("Stretch to the Page", false, false), ("Tile", true, false)] {
+                if w::check(ui, label, tile == t && (tile || cover == c)) {
+                    chosen = Some(with(t, c, opacity));
+                }
+            }
+            let mut k = (1.0 - opacity) * 100.0;
+            if shade(ui, "Transparency", &mut k, 0.0..=100.0, 1.0, "%") {
+                chosen = Some(with(tile, cover, 1.0 - k / 100.0));
+            }
         }
-        if w::item(ui, "Picture...") {
-            self.ask_file(Purpose::BackgroundPicture);
-            ui.close();
-        }
-        if w::item(ui, "Use on All Pages") {
+        ui.separator();
+        if !self.s.doc.editing_master && w::item(ui, "Use on All Pages") {
             self.s.change("Background", |m| {
                 let Some((b, f)) = m.doc.current_page().map(|p| (p.background, p.background_fill.clone())) else { return };
                 for p in &mut m.doc.pages {
@@ -381,7 +399,7 @@ impl App {
                     self.use_master(now, false);
                 }
                 ui.separator();
-                ui.label("Work on");
+                ui.label(tr("Work on"));
                 let list: Vec<(u64, String)> = self.s.doc.masters.iter().map(|m| (m.id, m.name.clone())).collect();
                 for (id, name) in list {
                     if w::check(ui, &name, now == Some(id)) {
@@ -390,6 +408,10 @@ impl App {
                     }
                 }
             });
+        });
+        w::group(ui, &t, "Page Background", None, |ui| {
+            let b = w::big(ui, &t, "Background", "background", State::default(), true);
+            w::menu(&b, true, |ui| self.background_menu(ui));
         });
         w::group(ui, &t, "Header & Footer", None, |ui| {
             if w::big(ui, &t, "Header &\nFooter", "header", State::default(), false).clicked() {

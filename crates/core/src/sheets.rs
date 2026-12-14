@@ -5,6 +5,7 @@ use kurbo::Affine;
 
 use crate::model::{PrintSettings, Publication, SheetLayout};
 use crate::props::Recolor;
+use crate::reading::Meaning;
 use crate::render::{RenderOptions, Renderer};
 use crate::scene::{Group, Node, Paint, Picture, Scene, rect_path};
 
@@ -192,6 +193,7 @@ pub struct SheetRenderer<'a> {
 
 impl<'a> SheetRenderer<'a> {
     pub fn new(doc: &'a Publication, settings: PrintSettings, opts: RenderOptions) -> Self {
+        let opts = RenderOptions { bleed: settings.bleed, ..opts };
         Self { doc, settings, opts, current: None }
     }
 
@@ -205,7 +207,11 @@ impl<'a> SheetRenderer<'a> {
                 self.current = Some((record, Renderer::new(self.doc, RenderOptions { record, ..self.opts.clone() })));
             }
             let Some((_, r)) = &self.current else { continue };
-            let inner = Group { transform: Affine::translate((f64::from(p.at[0]), f64::from(p.at[1]))), ..Group::of(r.page(index).nodes) };
+            let inner = Group {
+                transform: Affine::translate((f64::from(p.at[0]), f64::from(p.at[1]))),
+                meaning: Some(Meaning::Page),
+                ..Group::of(r.page(index).nodes)
+            };
             let [x, y, w, h] = p.clip;
             nodes.push(Node::Group(Group { clip: Some(rect_path(x, y, w, h)), ..Group::of(vec![Node::Group(inner)]) }));
         }

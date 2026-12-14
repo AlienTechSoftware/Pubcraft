@@ -135,6 +135,18 @@ impl Args {
         self.get(name).map(read).transpose()
     }
 
+    /// One of some choices, by its word.
+    pub fn one_of<T: Copy>(&self, name: &str, all: &[(String, T)]) -> Result<Option<T>, String> {
+        let pick = |v: &str| {
+            let found = all.iter().find(|c| c.0.eq_ignore_ascii_case(v.trim()));
+            found.map(|c| c.1).ok_or_else(|| {
+                let words: Vec<&str> = all.iter().map(|c| c.0.as_str()).collect();
+                format!("{name} must be one of {}, not \u{201c}{v}\u{201d}", words.join(", "))
+            })
+        };
+        self.get(name).map(pick).transpose()
+    }
+
     pub fn length(&self, name: &str) -> Result<Option<f32>, String> {
         self.get(name).map(|v| length(name, v)).transpose()
     }

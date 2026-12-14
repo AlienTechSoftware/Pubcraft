@@ -8,7 +8,7 @@ fn tb(text: &str) -> TextBoxData {
     TextBoxData { text: text.to_owned(), margin_pt: 0.0, line_spacing: 1.0, ..Default::default() }
 }
 fn lay(tb: &TextBoxData, w: f32, h: f32) -> Layout {
-    flow(&Story::of_box(tb), &[Frame::of_box(tb, w, h)], tb.rich.drop_cap)
+    flow(&Story::of_box(tb), &[Frame::of_box(tb, w, h)], tb.rich.drop_cap.as_ref())
 }
 fn shown(l: &Layout, text: &str) -> Vec<String> {
     l.lines.iter().map(|x| text[x.range.clone()].trim_end().to_owned()).collect()
@@ -121,7 +121,11 @@ fn linked_frames_carry_on_where_the_last_stopped() {
 fn text_runs_around_an_obstacle() {
     let b = tb(&LOREM.repeat(3));
     let mut f = Frame::of_box(&b, 300.0, 800.0);
-    f.exclusions.push(Exclusion { outline: vec![(100.0, 20.0), (200.0, 20.0), (200.0, 90.0), (100.0, 90.0)], gap: 5.0, full_width: false });
+    f.exclusions.push(Exclusion {
+        outline: vec![(100.0, 20.0), (200.0, 20.0), (200.0, 90.0), (100.0, 90.0)],
+        gaps: [5.0; 4],
+        ..Exclusion::default()
+    });
     let l = flow(&Story::of_box(&b), &[f.clone()], None);
     let beside: Vec<_> = l.lines.iter().filter(|x| x.top + x.height > 15.0 && x.top < 95.0).collect();
     assert!(beside.iter().any(|x| x.x < 95.0) && beside.iter().any(|x| x.x >= 205.0), "both sides");
@@ -149,7 +153,7 @@ fn numbered_lists_count_and_bullets_hang() {
 #[test]
 fn drop_capital_pushes_the_first_lines_aside() {
     let mut b = tb(LOREM);
-    b.rich.drop_cap = Some(DropCap { lines: 3, letters: 1 });
+    b.rich.drop_cap = Some(DropCap { lines: 3, letters: 1, ..DropCap::default() });
     let l = lay(&b, 200.0, 400.0);
     let cap = &l.lines[0];
     assert_eq!(&LOREM[cap.range.clone()], "T");
@@ -337,4 +341,211 @@ fn a_line_break_shows_nothing() {
     assert_eq!(shown(&l, "the\u{2028}book"), ["the", "book"]);
     let plain = lay(&tb("the "), 200.0, 100.0);
     assert_eq!(l.lines[0].runs[0].glyphs.last().map(|g| g.gid), plain.lines[0].runs[0].glyphs.last().map(|g| g.gid), "it is drawn as a space");
+}
+
+fn marks(b: &TextBoxData) -> Vec<String> {
+    lay(b, 300.0, 900.0).lines.iter().filter(|l| l.first).filter_map(|x| x.runs.first()).map(|r| r.text.trim().to_owned()).collect()
+}
+
+fn listed(words: &str, styles: &[(NumberStyle, NumberEnd)]) -> TextBoxData {
+    let mut b = tb(words);
+    b.rich.paras = styles.iter().map(|(s, e)| ParaPatch { list: Some(ListKind::Number(*s)), number_end: Some(*e), ..Default::default() }).collect();
+    b
+}
+
+#[test]
+fn list_numbers_come_with_every_sign_around_them() {
+    use NumberEnd::*;
+    let ends = [Period, Plain, Paren, Parens, Colon, Square, DoubleSquare, Hyphens];
+    for (end, shown) in ends.into_iter().zip(["1.", "1", "1)", "(1)", "1:", "1]", "[1]", "-1-"]) {
+        assert_eq!(marks(&listed("a", &[(NumberStyle::Decimal, end)])), [shown]);
+    }
+    // Another sign begins another list; a number without one carries on.
+    let d = NumberStyle::Decimal;
+    assert_eq!(marks(&listed("a\nb\nc\nd", &[(d, Paren), (d, Period), (d, Plain), (d, Colon)])), ["1)", "1.", "2", "1:"]);
+}
+
+#[test]
+fn list_numbers_can_be_words() {
+    let all = [NumberStyle::LeadingZero, NumberStyle::Ordinal, NumberStyle::Words, NumberStyle::OrdinalWords];
+    for (style, shown) in all.into_iter().zip([["01", "02"], ["1st", "2nd"], ["One", "Two"], ["First", "Second"]]) {
+        let got = marks(&listed("a\nb", &[(style, NumberEnd::Plain); 2]));
+        assert!(got.iter().zip(shown).all(|(g, s)| g.eq_ignore_ascii_case(s)), "{got:?}");
+    }
+}
+
+#[test]
+fn bullets_can_be_any_sign_and_larger_than_the_words() {
+    let mut b = tb("a\nb");
+    let l0 = lay(&b, 300.0, 300.0);
+    b.rich.base_para = ParaPatch { list: Some(ListKind::Bullet(BulletStyle::Own('\u{2665}'))), bullet_scale: Some(2.0), ..Default::default() };
+    let l = lay(&b, 300.0, 300.0);
+    let m = &l.lines[0].runs[0];
+    assert_eq!((m.text.trim(), m.size), ("\u{2665}", 2.0 * l.lines[0].runs[1].size));
+    assert!(l.lines[0].height > l0.lines[0].height * 1.5, "its line grows");
+}
+
+fn columns_of(b: &TextBoxData, w: f32, h: f32) -> Vec<(usize, usize)> {
+    let frames = [Frame::of_box(b, w, h), Frame::of_box(b, w, h)];
+    flow(&Story::of_box(b), &frames, None).lines.iter().map(|l| (l.para, l.frame)).collect()
+}
+
+#[test]
+fn paragraphs_stay_whole_or_with_the_next_when_asked() {
+    // Four lines in the first paragraph, three in the second; five lines have room.
+    let mut b = tb("a\u{2028}a\u{2028}a\u{2028}a\nb\u{2028}b\u{2028}b");
+    let lh = lay(&b, 100.0, 900.0).lines[0].height;
+    let h = lh * 5.0 + 1.0;
+    let first_of_b = |b: &TextBoxData| columns_of(b, 100.0, h).into_iter().filter(|l| l.0 == 1 && l.1 == 0).count();
+    assert_eq!(first_of_b(&b), 1);
+    b.rich.paras = vec![ParaPatch::default(), ParaPatch { keep_lines: Some(true), ..Default::default() }];
+    assert_eq!(first_of_b(&b), 0, "kept whole");
+    b.rich.paras[1] = ParaPatch { widows: Some(true), ..Default::default() };
+    assert_eq!(first_of_b(&b), 0, "no line alone at the foot");
+    b.rich.paras = vec![ParaPatch { keep_next: Some(true), ..Default::default() }, ParaPatch { next_box: Some(true), ..Default::default() }];
+    let at = columns_of(&b, 100.0, h);
+    assert!(at.iter().filter(|l| l.0 == 1).all(|l| l.1 == 1), "starts in the next box: {at:?}");
+    assert!(at.iter().any(|l| l.0 == 0 && l.1 == 1), "what is kept with it goes along: {at:?}");
+}
+
+#[test]
+fn a_raised_capital_stands_above_the_first_line() {
+    let mut b = tb(LOREM);
+    b.rich.drop_cap = Some(DropCap { lines: 3, letters: 1, raised: 1, color: Some([255, 0, 0, 255]), bold: Some(true), ..DropCap::default() });
+    let l = lay(&b, 200.0, 400.0);
+    let (cap, first) = (&l.lines[0], &l.lines[1]);
+    assert_eq!(cap.runs[0].color, [255, 0, 0, 255]);
+    assert!(first.top >= cap.top + first.height * 0.9, "one line lower");
+    assert!(l.lines[3].x > 0.0 && l.lines[4].x == 0.0, "three lines beside it");
+}
+
+#[test]
+fn every_underline_is_drawn_its_own_way() {
+    let mut seen = Vec::new();
+    for style in UnderlineStyle::ALL {
+        let mut b = tb("two words");
+        b.rich.base = CharPatch { underline: Some(true), underline_style: Some(style), ..Default::default() };
+        let l = lay(&b, 200.0, 50.0);
+        assert!(!l.lines[0].bars.is_empty(), "{style:?}");
+        let look = format!("{:?}", l.lines[0].bars);
+        assert!(!seen.contains(&look), "{style:?} looks like another");
+        seen.push(look);
+    }
+}
+
+#[test]
+fn letters_change_with_what_is_asked_of_the_font() {
+    // Sans has ligatures but few other features, so only they can be seen here.
+    let glyphs = |p: CharPatch| {
+        let mut b = tb("office fi AVAVA 0123");
+        b.rich.base = p;
+        lay(&b, 300.0, 50.0).lines[0].runs.iter().flat_map(|r| r.glyphs.iter().map(|g| (g.gid, g.x.to_bits()))).collect::<Vec<_>>()
+    };
+    let usual = glyphs(CharPatch::default());
+    assert_ne!(glyphs(CharPatch { kerning: Some(false), ..Default::default() }), usual, "without kerning");
+    let tags = |p: CharPatch| CharStyle::default().patched(&p).features().len();
+    assert_eq!(tags(CharPatch::default()), 0);
+    assert_eq!(tags(CharPatch { ligatures: Some(Ligatures::None), ..Default::default() }), 2);
+    assert_eq!(tags(CharPatch { figures: Some(Figures::TabularOldStyle), style_set: Some(4), swash: Some(true), ..Default::default() }), 5);
+}
+
+#[test]
+fn words_are_divided_by_the_rules_of_their_language() {
+    let parts = |lang| hyphens("Silbentrennung", lang);
+    assert!(!hyphens("предложение", "ru-RU").is_empty() && hyphens("предложение", "en-US").is_empty());
+    assert!(parts("de-DE").contains(&3), "Sil-ben: {:?}", parts("de-DE"));
+    assert!(parts("xx").is_empty());
+}
+
+#[test]
+fn a_word_is_divided_only_when_much_would_stay_empty() {
+    let mut b = tb("see extraordinary");
+    b.hyphenate = true;
+    let width = lay(&tb("see extraordi"), 900.0, 50.0).lines[0].width;
+    let first = |b: &TextBoxData| shown(&lay(b, width, 100.0), &b.text)[0].trim().to_owned();
+    assert_ne!(first(&b), "see");
+    b.rich.hyphen_zone = 300.0;
+    assert_eq!(first(&b), "see");
+}
+
+/// An object of 40 by 30 points to stand in text.
+fn inline(place: InlinePlace) -> CharPatch {
+    let mut o = crate::blocks::rectangle([5.0, 5.0, 40.0, 30.0], [9; 4], [0; 4], 0.0);
+    o.props.wrap_gap = 2.0;
+    CharPatch { object: Some(Inline::new(place, o)), ..Default::default() }
+}
+
+#[test]
+fn an_object_on_the_line_makes_room_for_itself() {
+    let mut b = tb(&format!("ab{OBJECT}cd\nnext"));
+    let plain = lay(&tb("abcd"), 300.0, 300.0);
+    b.rich.format(2..2 + OBJECT.len_utf8(), &inline(InlinePlace::Line));
+    let l = lay(&b, 300.0, 300.0);
+    let line = &l.lines[0];
+    assert!((line.width - plain.lines[0].width - 44.0).abs() < 0.1, "40 wide and 2 free at each side");
+    assert!(line.height > 34.0 && l.lines[1].height < 30.0);
+    let ([x, y], _) = line.objects[0].clone();
+    let (a, _) = glyph_x(&l, 0, &b.text, "c");
+    assert!((x + 42.0 - a).abs() < 1.0, "{x} {a}");
+    assert!((y + 32.0 - line.baseline).abs() < 0.1, "it stands on the line");
+    // Typing beside it does not make another of it.
+    let old = b.text.clone();
+    let at = old.find('c').unwrap();
+    b.text.insert(at, 'x');
+    b.rich.splice(&old, at, 0, "x");
+    assert!(b.rich.patch_at(at).object.is_none() && b.rich.patch_at(2).object.is_some());
+}
+
+#[test]
+fn an_object_beside_the_text_takes_the_edge() {
+    for (place, left) in [(InlinePlace::Left, true), (InlinePlace::Right, false)] {
+        let mut b = tb(&format!("ab{OBJECT}cd {}", LOREM.repeat(2)));
+        b.rich.format(2..2 + OBJECT.len_utf8(), &inline(place));
+        let l = lay(&b, 200.0, 600.0);
+        let ([x, y], _) = l.lines[0].objects[0].clone();
+        assert_eq!(x, if left { 0.0 } else { 160.0 });
+        assert!((y - l.lines[1].top).abs() < 0.01, "it begins below its line");
+        assert_eq!(l.lines[0].x, 0.0);
+        let beside = l.lines[1..].iter().filter(|l| l.top < y + 30.0);
+        assert!(beside.clone().count() > 0);
+        assert!(beside.clone().all(|l| if left { l.x >= 42.0 } else { l.x + l.width <= 158.1 }));
+        assert_eq!(l.lines.last().unwrap().x, 0.0);
+    }
+}
+
+#[test]
+fn text_keeps_to_the_chosen_side() {
+    let b = tb(&LOREM.repeat(2));
+    let beside = |side, x: f32| {
+        let mut f = Frame::of_box(&b, 300.0, 900.0);
+        f.exclusions.push(Exclusion { outline: vec![(x, 20.0), (x + 60.0, 20.0), (x + 60.0, 90.0), (x, 90.0)], side, ..Exclusion::default() });
+        let l = flow(&Story::of_box(&b), &[f], None);
+        let at: Vec<f32> = l.lines.iter().filter(|l| l.top + l.height > 25.0 && l.top < 85.0).map(|l| l.x).collect();
+        (at.iter().any(|v| *v < x), at.iter().any(|v| *v >= x + 60.0))
+    };
+    assert_eq!(beside(WrapSide::Both, 120.0), (true, true));
+    assert_eq!(beside(WrapSide::Left, 120.0), (true, false));
+    assert_eq!(beside(WrapSide::Right, 120.0), (false, true));
+    assert_eq!(beside(WrapSide::Largest, 60.0), (false, true));
+    assert_eq!(beside(WrapSide::Largest, 180.0), (true, false));
+}
+
+#[test]
+fn text_goes_into_the_hollows_of_an_object() {
+    let b = tb(&LOREM.repeat(3));
+    // The shape of a U, open above.
+    let outline = vec![(40.0, 0.0), (60.0, 0.0), (60.0, 100.0), (240.0, 100.0), (240.0, 0.0), (260.0, 0.0), (260.0, 120.0), (40.0, 120.0)];
+    let inside = |through| {
+        let mut f = Frame::of_box(&b, 300.0, 900.0);
+        f.exclusions.push(Exclusion { outline: outline.clone(), through, ..Exclusion::default() });
+        flow(&Story::of_box(&b), &[f], None).lines.iter().any(|l| l.x >= 60.0 && l.x + l.width <= 240.1 && l.top < 80.0)
+    };
+    assert!(inside(true) && !inside(false));
+}
+
+#[test]
+fn every_language_listed_has_hyphenation_rules() {
+    let without: Vec<&str> = HYPHENATED.into_iter().filter(|l| craft_typeset::hyphen::Lang::for_language(l).is_none()).collect();
+    assert!(without.is_empty(), "{without:?}");
+    assert!(hyphens("Silbentrennung", "zxx").is_empty(), "words in no language stay whole");
 }

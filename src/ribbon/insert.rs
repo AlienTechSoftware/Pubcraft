@@ -11,6 +11,7 @@ use crate::canvas::Tool;
 use crate::commands as cmd;
 use crate::dialogs::Dialog;
 use crate::files::Purpose;
+use crate::lang::{tr, trf, trn};
 use crate::widgets::{self as w, State};
 
 impl App {
@@ -25,9 +26,9 @@ impl App {
             });
             let b = w::big(ui, &t, "Catalog\nPages", "table", State::default(), true);
             w::menu(&b, false, |ui| {
-                ui.label("One entry per recipient, in a grid.");
+                ui.label(tr("One entry per recipient, in a grid."));
                 for (c, r) in [(1, 2), (1, 4), (2, 2), (2, 4), (3, 3), (3, 8)] {
-                    if w::item(ui, &format!("{} entries a page ({c} \u{d7} {r})", c * r)) {
+                    if w::item(ui, &trf("{n} entries a page ({columns} \u{d7} {rows})", &[("n", &(c * r)), ("columns", &c), ("rows", &r)])) {
                         self.catalog(c, r);
                     }
                 }
@@ -45,7 +46,7 @@ impl App {
             }
             let on = self.tool == Tool::PictureFrame;
             if w::big(ui, &t, "Picture\nPlaceholder", "picture", State::on(on), false)
-                .on_hover_text("Draw a frame to put a picture in later")
+                .on_hover_text(tr("Draw a frame to put a picture in later"))
                 .clicked()
             {
                 self.tool = if on { Tool::Select } else { Tool::PictureFrame };
@@ -84,7 +85,7 @@ impl App {
         });
         w::group(ui, &t, "Header & Footer", None, |ui| {
             for (label, icon) in [("Header", "header"), ("Footer", "footer")] {
-                if w::big(ui, &t, label, icon, State::default(), false).on_hover_text("Text on every page of the master").clicked() {
+                if w::big(ui, &t, label, icon, State::default(), false).on_hover_text(tr("Text on every page of the master")).clicked() {
                     self.dialogs.push(Dialog::header_footer(&self.s.doc));
                 }
             }
@@ -174,7 +175,7 @@ impl App {
         w::gallery(ui, 400.0, 430.0, |ui| {
             for cat in cats {
                 if self.own_blocks.iter().any(|b| b.category == *cat) {
-                    w::heading(ui, &t, &format!("My {}", cat.label()));
+                    w::heading(ui, &t, &trf("My {things}", &[("things", &tr(cat.label()))]));
                     ui.horizontal_wrapped(|ui| {
                         for (i, b) in self.own_blocks.iter().enumerate().filter(|(_, b)| b.category == *cat) {
                             let version =
@@ -187,7 +188,7 @@ impl App {
                                 own = Some(i);
                             }
                             r.context_menu(|ui| {
-                                if ui.button("Delete from the gallery").clicked() {
+                                if ui.button(tr("Delete from the gallery")).clicked() {
                                     gone = Some(i);
                                     ui.close();
                                 }
@@ -246,8 +247,9 @@ impl App {
         w::gallery(ui, 420.0, 380.0, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for i in 0..12 {
-                    let r =
-                        w::tile(ui, &t, vec2(98.0, 64.0), "", &format!("WordArt style {}", i + 1), false, |ui, r| self.word_art_picture(ui, r, i));
+                    let r = w::tile(ui, &t, vec2(98.0, 64.0), "", &trf("WordArt style {n}", &[("n", &(i + 1))]), false, |ui, r| {
+                        self.word_art_picture(ui, r, i)
+                    });
                     if r.clicked() {
                         chosen = Some(i);
                     }
@@ -274,7 +276,7 @@ impl App {
         let ids = self.s.selection.clone();
         let r = self.s.change("Catalog Pages", |m| m.doc.catalog_merge(&ids, cols, rows));
         match r {
-            Ok(n) => self.say(format!("{n} catalog pages were added at the end.")),
+            Ok(n) => self.say(trn(n, "{n} catalog page was added at the end.", "{n} catalog pages were added at the end.")),
             Err(e) => self.fail("Catalog Pages", e),
         }
     }
@@ -304,7 +306,7 @@ impl App {
                     }
                 }
                 ui.separator();
-                ui.menu_button("Picture Named by", |ui| {
+                ui.menu_button(tr("Picture Named by"), |ui| {
                     for name in self.s.doc.mail_merge.columns.clone() {
                         if w::item(ui, &name) {
                             self.picture_field(&name);
@@ -336,7 +338,7 @@ impl App {
                         }
                     }
                 });
-                ui.label(RichText::new(format!("Recipient {at} of {}", all.len())).size(11.0));
+                ui.label(RichText::new(trf("Recipient {n} of {all}", &[("n", &at), ("all", &all.len())])).size(11.0));
             });
         });
         w::group(ui, &t, "Finish", None, |ui| {

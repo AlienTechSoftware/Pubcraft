@@ -4,6 +4,8 @@
 use craft_keymap::{Bindable, Binding, CommandRef, Keymap, Platform, Scope, Scopes};
 use craft_menu::{Item, ItemRole, ItemState, LayoutOptions, Menu, MenuBar, MenuRole, Node, Target, apply_keymap, apply_state, layout};
 
+use crate::lang::tr;
+
 macro_rules! commands {
     ($($name:ident = $id:literal, $title:literal, $menu:literal, $keys:expr;)*) => {
         $(pub const $name: &str = $id;)*
@@ -87,11 +89,16 @@ commands! {
     FLIP_H = "arrange.flip_h", "Flip Horizontal", "Arrange", [];
     FLIP_V = "arrange.flip_v", "Flip Vertical", "Arrange", [];
     LOCK = "arrange.lock", "Lock or Unlock", "Arrange", [];
+    MOVE_INTO_TEXT = "arrange.into_text", "Move into Text", "Arrange", [];
+    MOVE_OUT_OF_TEXT = "arrange.out_of_text", "Move out of Text", "Arrange", [];
     EDIT_POINTS = "arrange.edit_points", "Edit Points", "Arrange", [];
     EDIT_WRAP = "arrange.edit_wrap_points", "Edit Wrap Points", "Arrange", [];
 
     PAGE_SETUP = "page.setup", "Page Setup...", "Page", [];
     LAYOUT_GUIDES = "page.guides", "Layout Guides...", "Page", [];
+    BACKGROUND_PICTURE = "page.background_picture", "Background Picture...", "Page", [];
+    PICTURE_BEHIND = "page.picture_behind", "Picture to Background", "Page", [];
+    PICTURE_TILED = "page.picture_tiled", "Picture to Background, Tiled", "Page", [];
     MASTER = "view.master", "Master Page", "View", ["Cmd+M"];
     SPREAD = "view.spread", "Two-Page Spread", "View", ["Cmd+Shift+L"];
     RULERS = "view.rulers", "Rulers", "View", [];
@@ -165,14 +172,14 @@ pub fn build_menu_bar(keymap: &Keymap, state: impl Fn(&str) -> (bool, Option<boo
                 .iter()
                 .filter(|c| of(c.2))
                 .map(|(id, title, ..)| {
-                    let mut item = Item::new(CommandRef::from(*id), *title);
+                    let mut item = Item::new(CommandRef::from(*id), tr(title));
                     if *id == QUIT {
                         item = item.role(ItemRole::Quit);
                     }
                     Node::Item(if state(id).1.is_some() { item.check(false) } else { item })
                 })
                 .collect();
-            let menu = Menu::new(*name, items);
+            let menu = Menu::new(tr(name), items);
             match *name {
                 "File" => menu.role(MenuRole::File),
                 "Edit" => menu.role(MenuRole::Edit),

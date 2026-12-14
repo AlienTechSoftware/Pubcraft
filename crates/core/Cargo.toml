@@ -38,10 +38,17 @@ craft-flow = { workspace = true }
 craft-metafile = { workspace = true }
 craft-mime = { workspace = true }
 craft-eps = { workspace = true }
+craft-ps = { workspace = true }
+craft-math = { workspace = true }
+craft-doc-binary = { workspace = true }
+craft-xls = { workspace = true }
 flate2 = "1"
+getrandom = "0.4"
 
 [dev-dependencies]
+craft-xls = { workspace = true, features = ["test-support"] }
 craft-metafile = { workspace = true, features = ["write"] }
 tempfile = "3"
 # Reads back and draws the PDFs the tests write.
 hayro = "0.7"
+roxmltree = "0.21"

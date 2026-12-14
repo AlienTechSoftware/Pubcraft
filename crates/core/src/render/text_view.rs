@@ -27,7 +27,8 @@ impl TextView {
         self.chain.layout.hit(self.frame, q.x as f32, q.y as f32).unwrap_or(0)
     }
 
-    fn corners(&self, r: [f32; 4]) -> [[f32; 2]; 4] {
+    /// A rectangle of the frame as four corners on the page.
+    pub fn corners(&self, r: [f32; 4]) -> [[f32; 2]; 4] {
         let r = Rect::new(f64::from(r[0]), f64::from(r[1]), f64::from(r[0] + r[2]), f64::from(r[1] + r[3]));
         [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(|p| {
             let q = self.to_page * Point::from(p);
@@ -116,7 +117,8 @@ impl Renderer<'_> {
                 let [x, y, w, h] = crate::hit::cell_rect(t, [w, h], r, c)?;
                 let tb = table_cell(t, r, c)?;
                 let chain = Rc::new(self.compose(&tb, &[Frame::of_box(&tb, w, h)], page, raw, vec![o.id]));
-                Some(TextView { chain, frame: 0, to_page: place * Affine::translate((f64::from(x), f64::from(y))), size: [w, h] })
+                let to_page = place * Affine::translate((f64::from(x), f64::from(y))) * frame_transform(tb.rich.direction, w, h);
+                Some(TextView { chain, frame: 0, to_page, size: [w, h] })
             }
             _ => None,
         }

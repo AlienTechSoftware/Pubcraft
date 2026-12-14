@@ -119,8 +119,18 @@ pub fn whole_patch(s: &CharStyle) -> CharPatch {
         tracking: Some(s.tracking),
         scale: Some(s.scale),
         effect: Some(s.effect),
+        look: Some(s.look.clone().unwrap_or_default()),
         // A link belongs to its words.
         link: None,
+        underline_style: Some(s.underline_style),
+        ligatures: Some(s.ligatures),
+        figures: Some(s.figures),
+        style_set: Some(s.style_set),
+        swash: Some(s.swash),
+        alternates: Some(s.alternates),
+        kerning: Some(s.kerning),
+        lang: Some(s.lang.clone()),
+        object: None,
     }
 }
 
@@ -136,8 +146,15 @@ pub fn whole_para(s: &ParaStyle) -> ParaPatch {
         list: Some(s.list),
         level: Some(s.level),
         number_from: None,
+        number_end: s.number_end,
+        list_indent: Some(s.list_indent),
+        bullet_scale: Some(s.bullet_scale),
         tabs: Some(s.tabs.clone()),
         on_baselines: Some(s.on_baselines),
+        keep_next: Some(s.keep_next),
+        keep_lines: Some(s.keep_lines),
+        widows: Some(s.widows),
+        next_box: Some(s.next_box),
     }
 }
 

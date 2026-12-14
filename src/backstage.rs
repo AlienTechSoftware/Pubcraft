@@ -14,6 +14,7 @@ use crate::app::App;
 use crate::commands as cmd;
 use crate::dialogs::{form, row};
 use crate::files::{After, ExportAs, PdfOptionsChoice, Purpose, templates_dir};
+use crate::lang::{tr, trf};
 use crate::theme::AppTheme;
 use crate::widgets as w;
 
@@ -57,6 +58,9 @@ pub struct Backstage {
     transparent: bool,
     press: bool,
     archive: bool,
+    locked: bool,
+    /// Never kept anywhere.
+    lock: pdf::Lock,
 }
 
 impl Default for Backstage {
@@ -71,6 +75,8 @@ impl Default for Backstage {
             transparent: false,
             press: false,
             archive: false,
+            locked: false,
+            lock: pdf::Lock::default(),
         }
     }
 }
@@ -84,8 +90,8 @@ fn card(ui: &mut Ui, t: &crate::theme::ThemeTokens, icon: &str, title: &str, tex
         });
         ui.vertical(|ui| {
             ui.set_max_width(360.0);
-            ui.label(RichText::new(title.replace('\n', " ")).size(14.0).color(t.accent));
-            ui.label(text);
+            ui.label(RichText::new(tr(title).replace('\n', " ")).size(14.0).color(t.accent));
+            ui.label(tr(text));
         });
     });
     ui.add_space(14.0);
@@ -117,13 +123,13 @@ impl App {
                     ui.painter().line_segment([c + vec2(-6.5, 0.0), c + to], pen);
                 }
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Back"));
-                if resp.on_hover_text("Back to the publication").clicked() {
+                if resp.on_hover_text(tr("Back to the publication")).clicked() {
                     self.backstage = None;
                 }
             });
             ui.add_space(14.0);
             let entry = |ui: &mut Ui, label: &str, on: bool| {
-                let b = egui::Button::new(RichText::new(format!("    {label}")).color(Color32::WHITE).size(13.0))
+                let b = egui::Button::new(RichText::new(format!("    {}", tr(label))).color(Color32::WHITE).size(13.0))
                     .fill(if on { Color32::from_white_alpha(38) } else { Color32::TRANSPARENT })
                     .stroke(Stroke::NONE)
                     .corner_radius(CornerRadius::ZERO)
@@ -146,7 +152,7 @@ impl App {
             }
         });
         egui::CentralPanel::default().frame(Frame::new().fill(t.panel_bg).inner_margin(Margin::same(28))).show(ui, |ui| {
-            ui.label(RichText::new(tab.label()).size(28.0).color(t.text));
+            ui.label(RichText::new(tr(tab.label())).size(28.0).color(t.text));
             ui.add_space(14.0);
             match tab {
                 BackstageTab::Info => self.info(ui),
@@ -154,7 +160,7 @@ impl App {
                 BackstageTab::Open => self.open_page(ui),
                 BackstageTab::Save | BackstageTab::SaveAs => {
                     if let Some(p) = &self.s.doc.file_path {
-                        ui.label(format!("Saved at {p}"));
+                        ui.label(trf("Saved at {file}", &[("file", &p)]));
                         ui.add_space(10.0);
                     }
                     if card(ui, &t, "save", "Pubcraft\nPublication", "Keeps everything: pages, pictures, masters, recipients and settings.") {
@@ -198,7 +204,7 @@ impl App {
             });
             ui.add_space(24.0);
             ui.vertical(|ui| {
-                ui.label(RichText::new("Properties").size(15.0));
+                ui.label(RichText::new(tr("Properties")).size(15.0));
                 ui.add_space(8.0);
                 form(ui, "properties", |ui| {
                     let mut d = (
@@ -225,7 +231,11 @@ impl App {
                         ("Words", self.s.doc.word_count().to_string()),
                         (
                             "Colour scheme",
-                            if self.s.doc.settings.custom_colors.is_some() { "Custom".into() } else { self.s.doc.color_scheme.name().to_owned() },
+                            if self.s.doc.settings.custom_colors.is_some() {
+                                tr("Custom").to_owned()
+                            } else {
+                                tr(self.s.doc.color_scheme.name()).to_owned()
+                            },
                         ),
                         ("Fonts", self.s.doc.font_scheme.clone()),
                     ] {
@@ -244,11 +254,11 @@ impl App {
             return;
         }
         let mut open = None;
-        ui.label(RichText::new("Older Versions").size(14.0).color(self.theme.accent));
+        ui.label(RichText::new(tr("Older Versions")).size(14.0).color(self.theme.accent));
         ScrollArea::vertical().id_salt("versions").max_height(120.0).show(ui, |ui| {
             for v in all {
                 let label = format!("{}  ({} KB)", v.when.format("%-d %B %Y, %H:%M"), v.bytes.div_ceil(1024));
-                if ui.link(label).on_hover_text("Open it as a new publication").clicked() {
+                if ui.link(label).on_hover_text(tr("Open it as a new publication")).clicked() {
                     open = Some(v);
                 }
             }
@@ -268,7 +278,7 @@ impl App {
 
     fn new_page(&mut self, ui: &mut Ui) {
         let t = self.theme;
-        ui.add(egui::TextEdit::singleline(&mut self.back.search).hint_text("Search templates").desired_width(340.0));
+        ui.add(egui::TextEdit::singleline(&mut self.back.search).hint_text(tr("Search templates")).desired_width(340.0));
         ui.add_space(12.0);
         let q = self.back.search.to_lowercase();
         let mut chosen = None;
@@ -277,7 +287,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
                 for k in TemplateKind::ALL {
-                    if q.is_empty() || format!("{} {}", k.label(), k.subtitle()).to_lowercase().contains(&q) {
+                    if q.is_empty() || format!("{} {}", tr(k.label()), tr(k.subtitle())).to_lowercase().contains(&q) {
                         let r = w::tile(ui, &t, vec2(156.0, 172.0), k.label(), k.subtitle(), false, |ui, r| self.template_picture(ui, r, k));
                         if r.clicked() {
                             chosen = Some(Ok(k));
@@ -322,7 +332,7 @@ impl App {
         }
         w::heading(ui, &t, "Recent");
         if self.prefs.recent.is_empty() {
-            ui.label("Publications you open or save are listed here.");
+            ui.label(tr("Publications you open or save are listed here."));
         }
         let mut open = None;
         for p in &self.prefs.recent {
@@ -332,7 +342,7 @@ impl App {
             let r = ui.add_enabled(there, egui::Button::new(RichText::new(name).size(14.0)).frame(false));
             ui.label(RichText::new(p).size(11.0).color(t.muted_text));
             ui.add_space(6.0);
-            if r.on_disabled_hover_text("This file is no longer there").clicked() {
+            if r.on_disabled_hover_text(tr("This file is no longer there")).clicked() {
                 open = Some(path.to_path_buf());
             }
         }
@@ -354,12 +364,12 @@ impl App {
         let was = s.clone();
         form(ui, "sheets", |ui| {
             row(ui, "Pages", |ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.back.range).hint_text("All, or 1-3, 5").desired_width(120.0));
+                ui.add(egui::TextEdit::singleline(&mut self.back.range).hint_text(tr("All, or 1-3, 5")).desired_width(120.0));
             });
             row(ui, "Layout", |ui| {
-                egui::ComboBox::from_id_salt("sheet layout").selected_text(s.layout.label()).width(190.0).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("sheet layout").selected_text(tr(s.layout.label())).width(190.0).show_ui(ui, |ui| {
                     for l in SheetLayout::ALL {
-                        ui.selectable_value(&mut s.layout, l, l.label());
+                        ui.selectable_value(&mut s.layout, l, tr(l.label()));
                     }
                 });
             });
@@ -381,14 +391,14 @@ impl App {
                         })
                         .map_or("Custom", |x| x.label())
                 });
-                egui::ComboBox::from_id_salt("paper").selected_text(name).width(190.0).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut s.paper, None, "Same as the page");
+                egui::ComboBox::from_id_salt("paper").selected_text(tr(name)).width(190.0).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut s.paper, None, tr("Same as the page"));
                     for x in sizes {
-                        ui.selectable_value(&mut s.paper, Some(x.size_pt()), x.label());
+                        ui.selectable_value(&mut s.paper, Some(x.size_pt()), tr(x.label()));
                     }
                 });
                 if let Some(p) = &mut s.paper
-                    && ui.button("Turn").on_hover_text("Portrait or landscape paper").clicked()
+                    && ui.button(tr("Turn")).on_hover_text(tr("Portrait or landscape paper")).clicked()
                 {
                     p.swap(0, 1);
                 }
@@ -397,13 +407,13 @@ impl App {
                 row(ui, "Gap", |ui| self.length(ui, &mut s.gap, 0.0..=144.0));
                 row(ui, "Margin", |ui| self.length(ui, &mut s.margin, 0.0..=144.0));
             }
-            row(ui, "For the press", |ui| ui.checkbox(&mut s.crop_marks, "Crop marks"));
+            row(ui, "For the press", |ui| ui.checkbox(&mut s.crop_marks, tr("Crop marks")));
             row(ui, "Bleed", |ui| self.length(ui, &mut s.bleed, 0.0..=72.0));
-            row(ui, "Colour", |ui| ui.checkbox(&mut s.grayscale, "Shades of grey"));
+            row(ui, "Colour", |ui| ui.checkbox(&mut s.grayscale, tr("Shades of grey")));
             row(ui, "Inks", |ui| {
-                egui::ComboBox::from_id_salt("inks").selected_text(s.inks.label()).width(190.0).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("inks").selected_text(tr(s.inks.label())).width(190.0).show_ui(ui, |ui| {
                     for m in InkMode::ALL {
-                        ui.selectable_value(&mut s.inks, m, m.label());
+                        ui.selectable_value(&mut s.inks, m, tr(m.label()));
                     }
                 });
             });
@@ -412,13 +422,14 @@ impl App {
             }
             if s.inks != InkMode::Rgb {
                 row(ui, "", |ui| {
-                    ui.checkbox(&mut s.separations, "Separations").on_hover_text("A sheet in shades of grey for every ink, to make the plates from")
+                    ui.checkbox(&mut s.separations, tr("Separations"))
+                        .on_hover_text(tr("A sheet in shades of grey for every ink, to make the plates from"))
                 });
             } else {
                 s.separations = false;
             }
             if !self.s.doc.mail_merge.rows.is_empty() {
-                row(ui, "Merge", |ui| ui.checkbox(&mut self.back.merge, "One copy for every recipient"));
+                row(ui, "Merge", |ui| ui.checkbox(&mut self.back.merge, tr("One copy for every recipient")));
             } else {
                 self.back.merge = false;
             }
@@ -438,7 +449,7 @@ impl App {
                         ink.color = [c[0], c[1], c[2], 255];
                     }
                     ui.add(egui::TextEdit::singleline(&mut ink.name).desired_width(110.0).char_limit(60))
-                        .on_hover_text("The ink's name at the printer's");
+                        .on_hover_text(tr("The ink's name at the printer's"));
                     if w::tool(ui, &t.icon_button_style(), "Remove this ink", "delete", w::State::default()).clicked() {
                         gone = Some(i);
                     }
@@ -449,12 +460,12 @@ impl App {
             inks.remove(i);
         }
         let room = inks.len() < pubcraft_core::press::MAX_SPOTS;
-        let add = egui::Button::new("Add an ink");
+        let add = egui::Button::new(tr("Add an ink"));
         row(ui, "", |ui| {
-            if ui.add_enabled(room, add).on_hover_text("Colours that are a tint of an ink are printed with it").clicked() {
+            if ui.add_enabled(room, add).on_hover_text(tr("Colours that are a tint of an ink are printed with it")).clicked() {
                 let used = |c: &Rgba| inks.iter().any(|i| i.color[..3] == c[..3]);
                 let color = [p.primary, p.secondary].into_iter().find(|c| !used(c)).unwrap_or([200, 60, 40, 255]);
-                inks.push(SpotInk { name: format!("Spot {}", inks.len() + 1), color });
+                inks.push(SpotInk { name: trf("Spot {n}", &[("n", &(inks.len() + 1))]), color });
             }
         });
     }
@@ -467,33 +478,33 @@ impl App {
             ui.vertical(|ui| {
                 ui.set_width(330.0);
                 let can = self.print.ready() && pages.is_ok();
-                let b = egui::Button::new(RichText::new("Print").size(15.0).strong()).min_size(vec2(96.0, 46.0));
+                let b = egui::Button::new(RichText::new(tr("Print")).size(15.0).strong()).min_size(vec2(96.0, 46.0));
                 if ui.add_enabled(can, b).clicked() {
                     self.print_now(pages.clone().unwrap_or(None));
                 }
                 ui.add_space(8.0);
                 let labels = Labels {
-                    printer: "Printer",
-                    select_printer: "Select a printer",
-                    refresh: "Look again",
-                    copies: "Copies",
-                    printer_default: "Printer's default",
-                    duplex: "Two-sided",
-                    one_sided: "One side",
-                    long_edge: "Both sides, long edge",
-                    short_edge: "Both sides, short edge",
-                    grayscale: "Shades of grey",
+                    printer: tr("Printer"),
+                    select_printer: tr("Select a printer"),
+                    refresh: tr("Look again"),
+                    copies: tr("Copies"),
+                    printer_default: tr("Printer's default"),
+                    duplex: tr("Two-sided"),
+                    one_sided: tr("One side"),
+                    long_edge: tr("Both sides, long edge"),
+                    short_edge: tr("Both sides, short edge"),
+                    grayscale: tr("Shades of grey"),
                 };
                 self.print.show(ui, Id::unique("pubcraft_print_ui"), &discover(), &labels);
                 if let Some(m) = &self.print.message {
                     ui.label(match m {
-                        Feedback::FindingPrinters => "Looking for printers...".to_owned(),
-                        Feedback::NoPrinters => "No printers were found.".to_owned(),
-                        Feedback::DiscoveryFailed => "The printers could not be listed.".to_owned(),
-                        Feedback::Submitting => "Sending to the printer...".to_owned(),
-                        Feedback::Submitted(s) => format!("Sent to the printer. {s}"),
-                        Feedback::Failed(e) => format!("Printing failed: {e}"),
-                        Feedback::WorkerStopped => "Printing stopped unexpectedly.".to_owned(),
+                        Feedback::FindingPrinters => tr("Looking for printers...").to_owned(),
+                        Feedback::NoPrinters => tr("No printers were found.").to_owned(),
+                        Feedback::DiscoveryFailed => tr("The printers could not be listed.").to_owned(),
+                        Feedback::Submitting => tr("Sending to the printer...").to_owned(),
+                        Feedback::Submitted(s) => format!("{} {s}", tr("Sent to the printer.")),
+                        Feedback::Failed(e) => trf("Printing failed: {error}", &[("error", &e)]),
+                        Feedback::WorkerStopped => tr("Printing stopped unexpectedly.").to_owned(),
                     });
                 }
                 ui.separator();
@@ -512,7 +523,7 @@ impl App {
         let jobs = sheets::jobs(&self.s.doc, pages.as_deref(), self.back.merge);
         let plan = sheets::plan(&self.s.doc, &set, &jobs);
         if plan.is_empty() {
-            ui.label("There is nothing to print.");
+            ui.label(tr("There is nothing to print."));
             return;
         }
         self.back.sheet = self.back.sheet.min(plan.len() - 1);
@@ -523,7 +534,12 @@ impl App {
             if w::tool(ui, &style, "Previous sheet", "prev", w::State::enabled(self.back.sheet > 0)).clicked() {
                 self.back.sheet -= 1;
             }
-            ui.label(format!("Sheet {} of {}   {} \u{d7} {}", self.back.sheet + 1, plan.len(), u.format(sheet.size[0]), u.format(sheet.size[1])));
+            ui.label(format!(
+                "{}   {} \u{d7} {}",
+                trf("Sheet {n} of {all}", &[("n", &(self.back.sheet + 1)), ("all", &plan.len())]),
+                u.format(sheet.size[0]),
+                u.format(sheet.size[1])
+            ));
             if w::tool(ui, &style, "Next sheet", "next", w::State::enabled(self.back.sheet + 1 < plan.len())).clicked() {
                 self.back.sheet += 1;
             }
@@ -589,18 +605,39 @@ impl App {
                             pages: p.clone(),
                             merge: self.back.merge,
                             archive: self.back.archive,
+                            lock: if self.back.locked && !self.back.archive { self.back.lock.clone() } else { pdf::Lock::default() },
                             settings,
                         })));
                     }
-                    ui.checkbox(&mut self.back.archive, "For keeping (PDF/A)")
-                        .on_hover_text("PDF/A-2b holds everything it needs to look the same in many years");
-                    ui.checkbox(&mut self.back.press, "Use these sheet and ink settings");
+                    ui.checkbox(&mut self.back.archive, tr("For keeping (PDF/A)"))
+                        .on_hover_text(tr("PDF/A-2b holds everything it needs to look the same in many years"));
+                    if !self.back.archive {
+                        ui.checkbox(&mut self.back.locked, tr("Lock with a password"));
+                    }
+                    if self.back.locked && !self.back.archive {
+                        let lock = &mut self.back.lock;
+                        let field = |ui: &mut Ui, v: &mut String| ui.add(egui::TextEdit::singleline(v).password(true).desired_width(160.0));
+                        form(ui, "pdf lock", |ui| {
+                            row(ui, "To open it", |ui| field(ui, &mut lock.open));
+                            row(ui, "To change it", |ui| field(ui, &mut lock.change));
+                        });
+                        ui.add_enabled_ui(!lock.change.is_empty(), |ui| {
+                            ui.checkbox(&mut lock.no_printing, tr("Nobody else may print it"));
+                            ui.checkbox(&mut lock.no_copying, tr("Nobody else may copy from it"));
+                        });
+                        ui.label(
+                            RichText::new(tr("Nobody can open the file again without the password, Pubcraft neither."))
+                                .size(11.0)
+                                .color(t.muted_text),
+                        );
+                    }
+                    ui.checkbox(&mut self.back.press, tr("Use these sheet and ink settings"));
                     if self.back.press || !self.s.doc.mail_merge.rows.is_empty() {
                         self.sheet_settings(ui);
                     } else {
                         form(ui, "pdf pages", |ui| {
                             row(ui, "Pages", |ui| {
-                                ui.add(egui::TextEdit::singleline(&mut self.back.range).hint_text("All, or 1-3, 5").desired_width(120.0))
+                                ui.add(egui::TextEdit::singleline(&mut self.back.range).hint_text(tr("All, or 1-3, 5")).desired_width(120.0))
                             });
                         });
                     }
@@ -611,7 +648,7 @@ impl App {
                 ui.add_space(20.0);
                 ui.vertical(|ui| {
                     ui.set_width(430.0);
-                    ui.label(RichText::new("Pictures of the pages").size(14.0).color(t.accent));
+                    ui.label(RichText::new(tr("Pictures of the pages")).size(14.0).color(t.accent));
                     form(ui, "pictures", |ui| {
                         row(ui, "Resolution", |ui| {
                             for d in [96.0, 150.0, 300.0, 600.0] {
@@ -619,10 +656,10 @@ impl App {
                             }
                         });
                         row(ui, "Pages", |ui| {
-                            ui.selectable_value(&mut self.back.all_pages, false, "This page");
-                            ui.selectable_value(&mut self.back.all_pages, true, "All pages");
+                            ui.selectable_value(&mut self.back.all_pages, false, tr("This page"));
+                            ui.selectable_value(&mut self.back.all_pages, true, tr("All pages"));
                         });
-                        row(ui, "Paper", |ui| ui.checkbox(&mut self.back.transparent, "Transparent, where the format can"));
+                        row(ui, "Paper", |ui| ui.checkbox(&mut self.back.transparent, tr("Transparent, where the format can")));
                     });
                     ui.horizontal(|ui| {
                         for k in ImageKind::ALL {
@@ -643,6 +680,8 @@ impl App {
                     }
                     for (icon, title, text, how) in [
                         ("web", "Web Page", "One file any browser can open.", ExportAs::Html),
+                        ("print", "XPS\nDocument", "Pages for the XPS viewer and printers of Windows.", ExportAs::Xps),
+                        ("print", "PostScript", "Pages for older printers and print shops.", ExportAs::PostScript),
                         ("file_text", "Word\nDocument", "The text and tables, to go on with in a word processor.", ExportAs::Word),
                         ("file_text", "Rich Text", "The text with its formatting, for other programs.", ExportAs::Rtf),
                         ("file_text", "Plain Text", "Only the words.", ExportAs::Text),
@@ -665,35 +704,47 @@ impl App {
         form(ui, "options", |ui| {
             row(ui, "Theme", |ui| {
                 for t in AppTheme::ALL {
-                    ui.selectable_value(&mut self.prefs.theme, t, t.label());
+                    ui.selectable_value(&mut self.prefs.theme, t, tr(t.label()));
                 }
             });
             row(ui, "Measurements", |ui| {
                 for (u, n) in [(MeasureUnit::Inches, "Inches"), (MeasureUnit::Centimeters, "Centimetres"), (MeasureUnit::Points, "Points")] {
-                    ui.selectable_value(&mut self.prefs.unit, u, n);
+                    ui.selectable_value(&mut self.prefs.unit, u, tr(n));
                 }
             });
-            row(ui, "Spelling", |ui| ui.checkbox(&mut self.prefs.check_spelling, "Underline misspelled words"));
+            row(ui, "Language", |ui| {
+                let name = |code: &str| crate::lang::all().find(|l| l.0 == code).map_or(tr("The computer\u{2019}s"), |l| l.1);
+                egui::ComboBox::from_id_salt("language").selected_text(name(&self.prefs.language)).width(190.0).show_ui(ui, |ui| {
+                    for code in std::iter::once("").chain(crate::lang::all().map(|l| l.0)) {
+                        ui.selectable_value(&mut self.prefs.language, code.to_owned(), name(code));
+                    }
+                });
+            });
+            row(ui, "Spelling", |ui| ui.checkbox(&mut self.prefs.check_spelling, tr("Underline misspelled words")));
             row(ui, "Window", |ui| {
-                ui.checkbox(&mut self.prefs.show_rulers, "Rulers");
-                ui.checkbox(&mut self.prefs.show_nav_pane, "Page navigation");
-                ui.checkbox(&mut self.prefs.show_classic_menu, "Menu bar");
+                ui.checkbox(&mut self.prefs.show_rulers, tr("Rulers"));
+                ui.checkbox(&mut self.prefs.show_nav_pane, tr("Page navigation"));
+                ui.checkbox(&mut self.prefs.show_classic_menu, tr("Menu bar"));
             });
             row(ui, "Older versions", |ui| {
                 ui.add(egui::DragValue::new(&mut self.prefs.versions).range(0..=50));
-                ui.label("kept of each file when it is saved");
+                ui.label(tr("kept of each file when it is saved"));
             });
             row(ui, "Shortcuts", |ui| {
-                if ui.button("Change them\u{2026}").clicked() {
+                if ui.button(tr("Change them\u{2026}")).clicked() {
                     self.dialogs.push(crate::dialogs::Dialog::Shortcuts(Box::default()));
                 }
             });
             row(ui, "Recent files", |ui| {
-                if ui.button("Forget them").clicked() {
+                if ui.button(tr("Forget them")).clicked() {
                     self.prefs.recent.clear();
                 }
             });
         });
+        if self.prefs.language != was.language {
+            crate::lang::set(&self.prefs.language);
+            crate::theme::add_symbols(ui.ctx());
+        }
         if self.prefs != was {
             self.save_prefs();
         }

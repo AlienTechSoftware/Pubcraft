@@ -9,6 +9,7 @@ use pubcraft_core::ops::{self, AlignOp, AlignTo, CaseOp, TableFormat, built_in_s
 use crate::app::App;
 use crate::canvas::{Pen, Tool};
 use crate::commands as cmd;
+use crate::lang::{tr, trf};
 use crate::widgets::{self as w, State};
 
 pub const SIZES: [f32; 19] = [6.0, 7.0, 8.0, 9.0, 10.0, 10.5, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0, 96.0, 144.0];
@@ -28,7 +29,7 @@ impl App {
                 let on = matches!(self.tool, Tool::Painter { .. });
                 let st = State { on, off: !self.state_of(cmd::COPY_FORMAT).0 && !on };
                 let b = w::small(ui, &t, "Format Painter", "brush", st, false);
-                let b = b.on_hover_text("Copy formatting to what is clicked next. Double-click to keep painting.");
+                let b = b.on_hover_text(tr("Copy formatting to what is clicked next. Double-click to keep painting."));
                 if b.double_clicked() {
                     self.tool = Tool::Painter { keep: true };
                 } else if b.clicked() {
@@ -100,7 +101,7 @@ impl App {
                 self.use_font(&f);
             }
             let mut size = c.size;
-            let drag = ui.add(egui::DragValue::new(&mut size).range(0.5..=2000.0).speed(0.25).max_decimals(1)).on_hover_text("Font size");
+            let drag = ui.add(egui::DragValue::new(&mut size).range(0.5..=2000.0).speed(0.25).max_decimals(1)).on_hover_text(tr("Font size"));
             if drag.changed() {
                 self.s.format("Font Size", &CharPatch { size: Some(size), ..Default::default() });
             }
@@ -120,6 +121,17 @@ impl App {
             self.tool_cmd(ui, "bold", cmd::BOLD, c.bold);
             self.tool_cmd(ui, "italic", cmd::ITALIC, c.italic);
             self.tool_cmd(ui, "underline", cmd::UNDERLINE, c.underline);
+            let b = w::drop_arrow(ui, &t, "Underline styles");
+            w::menu(&b, false, |ui| {
+                for s in UnderlineStyle::ALL {
+                    if w::check(ui, s.label(), c.underline && c.underline_style == s) {
+                        self.s.format("Underline", &CharPatch { underline: Some(true), underline_style: Some(s), ..Default::default() });
+                    }
+                }
+                if w::item(ui, "No Underline") {
+                    self.s.format("Underline", &CharPatch { underline: Some(false), ..Default::default() });
+                }
+            });
             if w::tool(ui, &style, "Strikethrough", "strike", State::on(c.strike)).clicked() {
                 self.s.format("Strikethrough", &CharPatch { strike: Some(!c.strike), ..Default::default() });
             }
@@ -128,7 +140,7 @@ impl App {
                     self.run(id);
                 }
             }
-            let b = w::letter(ui, &t, "Change case", RichText::new("Aa").size(12.0), State::default());
+            let b = w::letter(ui, &t, "Change case", RichText::new(tr("Aa")).size(12.0), State::default());
             w::menu(&b, false, |ui| {
                 for (op, name) in CaseOp::ALL {
                     if w::item(ui, name) {
@@ -143,7 +155,7 @@ impl App {
                     }
                 }
             });
-            let b = w::letter(ui, &t, "Character spacing", RichText::new("AV").size(9.5), State::default());
+            let b = w::letter(ui, &t, "Character spacing", RichText::new(tr("AV")).size(9.5), State::default());
             w::menu(&b, false, |ui| {
                 for (v, name) in [(-0.06, "Very Tight"), (-0.03, "Tight"), (0.0, "Normal"), (0.05, "Loose"), (0.12, "Very Loose")] {
                     if w::check(ui, name, (c.tracking - v * c.size).abs() < 0.01) {
@@ -167,14 +179,14 @@ impl App {
     pub fn font_picker(&mut self, ui: &mut Ui, id: &str, now: &str, width: f32) -> Option<String> {
         let t = self.theme;
         let b = egui::Button::new(RichText::new(now).size(12.0)).truncate().min_size(vec2(width, 20.0));
-        let b = ui.add_sized(vec2(width, 20.0), b.right_text("  ")).on_hover_text("Font");
+        let b = ui.add_sized(vec2(width, 20.0), b.right_text("  ")).on_hover_text(tr("Font"));
         let tint = if ui.is_enabled() { t.text } else { t.text.gamma_multiply(0.35) };
         w::arrow(ui, b.rect.right_center() - vec2(9.0, 0.0), tint);
         let key = ui.scope_id().with(id);
         w::menu(&b, true, |ui| {
             let mut out = None;
             let mut find = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
-            let field = ui.add(egui::TextEdit::singleline(&mut find).hint_text("Search fonts").desired_width(230.0));
+            let field = ui.add(egui::TextEdit::singleline(&mut find).hint_text(tr("Search fonts")).desired_width(230.0));
             if !field.has_focus() && ui.memory(|m| m.focused().is_none()) {
                 field.request_focus();
             }
@@ -257,6 +269,15 @@ impl App {
                         }
                     }
                 });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Any other sign"));
+                    let mut own = if let ListKind::Bullet(BulletStyle::Own(c)) = p.list { c.to_string() } else { String::new() };
+                    if ui.add(egui::TextEdit::singleline(&mut own).desired_width(28.0)).changed()
+                        && let Some(c) = own.chars().rev().find(|c| !c.is_whitespace() && !c.is_control())
+                    {
+                        self.para("Bullets", ParaPatch { list: Some(ListKind::Bullet(BulletStyle::Own(c))), ..Default::default() });
+                    }
+                });
                 w::heading(ui, &t, "Numbers");
                 for s in NumberStyle::ALL {
                     if w::check(ui, &format!("{}  {}  {}", s.format(1), s.format(2), s.format(3)), p.list == ListKind::Number(s)) {
@@ -264,7 +285,15 @@ impl App {
                     }
                 }
                 ui.horizontal(|ui| {
-                    ui.label("Start at");
+                    ui.label(tr("With"));
+                    for e in NumberEnd::ALL {
+                        if w::check(ui, &e.around("1"), p.number_end == Some(e)) {
+                            self.para("Numbering", ParaPatch { number_end: Some(e), ..Default::default() });
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Start at"));
                     let mut n = p.number_from.unwrap_or(1);
                     if ui.add(egui::DragValue::new(&mut n).range(1..=9999)).changed() {
                         self.para("Numbering", ParaPatch { number_from: Some(n), ..Default::default() });
@@ -330,7 +359,7 @@ impl App {
                 w::heading(ui, &t, title);
                 for (i, s) in list.iter().enumerate() {
                     ui.horizontal(|ui| {
-                        let mut text = RichText::new(&s.name).size(s.chars.size.unwrap_or(12.0).clamp(10.0, 20.0));
+                        let mut text = RichText::new(tr(&s.name)).size(s.chars.size.unwrap_or(12.0).clamp(10.0, 20.0));
                         if s.chars.bold == Some(true) {
                             text = text.strong();
                         }
@@ -341,7 +370,7 @@ impl App {
                             self.s.apply_style(s);
                             ui.close();
                         }
-                        if mine && ui.small_button("\u{d7}").on_hover_text("Delete this style").clicked() {
+                        if mine && ui.small_button("\u{d7}").on_hover_text(tr("Delete this style")).clicked() {
                             gone = Some(i);
                         }
                     });
@@ -365,7 +394,7 @@ impl App {
         let t = self.theme;
         let key = egui::Id::unique("table size");
         let (rows, cols) = ui.data(|d| d.get_temp::<(usize, usize)>(key)).unwrap_or((0, 0));
-        ui.label(if rows > 0 { format!("{rows} \u{d7} {cols} table") } else { "Insert table".to_owned() });
+        ui.label(if rows > 0 { trf("{rows} \u{d7} {columns} table", &[("rows", &rows), ("columns", &cols)]) } else { tr("Insert table").to_owned() });
         let (r, resp) = ui.allocate_exact_size(vec2(10.0 * 17.0, 8.0 * 17.0), egui::Sense::click());
         let mut now = (0, 0);
         if let Some(p) = resp.hover_pos() {
@@ -451,6 +480,18 @@ impl App {
         });
     }
 
+    /// What can be done with the object at the caret.
+    pub fn in_text_menu(&mut self, ui: &mut Ui) {
+        let Some((_, o)) = self.s.object_in_text() else { return };
+        for p in InlinePlace::ALL {
+            if w::check(ui, p.label(), o.place == p) {
+                self.s.change_object_in_text("Object in Text", |o| o.place = p);
+                ui.close();
+            }
+        }
+        self.menu_cmd(ui, cmd::MOVE_OUT_OF_TEXT);
+    }
+
     pub fn arrange_group(&mut self, ui: &mut Ui) {
         let t = self.theme;
         let picked = !self.s.selection.is_empty();
@@ -465,11 +506,22 @@ impl App {
                     }
                 }
                 self.menu_cmd(ui, cmd::EDIT_WRAP);
+                self.menu_cmd(ui, cmd::MOVE_INTO_TEXT);
+                let side = self.s.selected_objects().next().map(|o| o.props.wrap_side);
+                if let Some(side) = side {
+                    ui.menu_button(tr("Text on"), |ui| {
+                        for s in WrapSide::ALL {
+                            if w::check(ui, s.label(), side == s) {
+                                self.s.update("Wrap Text", |o| o.props.wrap_side = s);
+                            }
+                        }
+                    });
+                }
                 if let Some((_, mut gap)) = now {
                     ui.horizontal(|ui| {
-                        ui.label("Distance");
+                        ui.label(tr("Distance"));
                         if self.length(ui, &mut gap, 0.0..=144.0) {
-                            self.s.update("Wrap Text", |o| o.props.wrap_gap = gap);
+                            self.s.update("Wrap Text", |o| (o.props.wrap_gap, o.props.wrap_gaps) = (gap, None));
                         }
                     });
                 }
@@ -498,7 +550,7 @@ impl App {
                     }
                     if let Some(mut a) = self.s.selected().map(|o| o.rotation_deg) {
                         ui.horizontal(|ui| {
-                            ui.label("Angle");
+                            ui.label(tr("Angle"));
                             if w::number(ui, &mut a, -360.0..=360.0, 1.0, "\u{b0}", 1) {
                                 self.s.update("Rotate", |o| o.rotation_deg = a.rem_euclid(360.0));
                             }
@@ -565,7 +617,7 @@ impl App {
             ui.vertical(|ui| {
                 for (label, axis, now) in [("Height", 3, oh), ("Width", 2, ow)] {
                     ui.horizontal(|ui| {
-                        ui.add_sized(vec2(38.0, 18.0), egui::Label::new(RichText::new(label).size(11.0)));
+                        ui.add_sized(vec2(38.0, 18.0), egui::Label::new(RichText::new(tr(label)).size(11.0)));
                         let mut v = now;
                         if self.length(ui, &mut v, 0.0..=7200.0) {
                             let ids = self.s.selection.clone();

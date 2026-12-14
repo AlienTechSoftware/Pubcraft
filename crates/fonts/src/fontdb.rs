@@ -296,6 +296,16 @@ impl FontFace {
     pub fn location(&self) -> LocationRef<'_> {
         (&self.location).into()
     }
+    /// A font can forbid being put in documents, or its outlines being so.
+    pub fn may_be_embedded(&self) -> bool {
+        use skrifa::raw::TableProvider as _;
+        self.skrifa().and_then(|f| f.os2().ok()).is_none_or(|t| t.fs_type() & 0x202 == 0)
+    }
+    /// May it only go into a document with all its glyphs?
+    pub fn is_embedded_whole(&self) -> bool {
+        use skrifa::raw::TableProvider as _;
+        self.skrifa().and_then(|f| f.os2().ok()).is_some_and(|t| t.fs_type() & 0x100 != 0)
+    }
     /// Is this a named instance of a variable font?
     pub fn is_variable(&self) -> bool {
         !self.coords.is_empty()

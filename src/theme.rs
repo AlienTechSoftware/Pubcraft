@@ -1,6 +1,7 @@
 use craft_menu::BarStyle;
 use craft_ui::buttons::{ButtonVisuals, IconButtonStyle};
 use craft_ui::docking::chrome::ChromeStyle;
+use craft_ui::fonts::{I18nScripts, UiFonts};
 use craft_ui::layout::ResizeHandleStyle;
 use craft_ui::theme::WidgetPalette;
 use egui::{Color32, CornerRadius, FontId, Stroke, Visuals};
@@ -194,6 +195,11 @@ pub fn add_symbols(ctx: &egui::Context) {
         && let Ok(bytes) = std::fs::read("/System/Library/Fonts/Apple Symbols.ttf")
     {
         add("keys", egui::FontData::from_owned(bytes));
+    }
+    let lang = crate::lang::now();
+    if matches!(lang, "ja" | "zh") {
+        // Their letters come from the fonts of the computer, in the shapes that language has.
+        UiFonts::new(&I18nScripts).ui_language(lang).install(ctx);
     }
     ctx.set_fonts(fonts);
 }

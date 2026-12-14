@@ -1,16 +1,24 @@
 //! Spelling and synonyms for the text on the page.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::path::PathBuf;
 
 use pubcraft_core::model::Publication;
 use pubcraft_proofing::{Catalog, Meaning, Personal, Proofer, Status, Thesaurus};
 
+/// Stretches of a text in a language other than the publication's.
+pub type Marked = Vec<(Range<usize>, String)>;
+
+/// The tag of text that is in no language, such as part numbers: it is not checked.
+pub const NO_LANGUAGE: &str = "zxx";
+
 pub struct Proofing {
     catalog: Option<Catalog>,
-    proofer: Option<(String, Proofer)>,
-    /// Misspelled byte ranges by text.
-    found: HashMap<String, Vec<(usize, usize)>>,
+    /// The checkers in use, by language.
+    proofers: HashMap<String, Proofer>,
+    /// Misspelled byte ranges by publication language, text and the languages marked in it.
+    found: HashMap<(String, String, Marked), Vec<(usize, usize)>>,
     thesaurus: Option<(String, Option<Thesaurus>)>,
     folder: PathBuf,
 }
@@ -18,7 +26,7 @@ pub struct Proofing {
 impl Default for Proofing {
     fn default() -> Self {
         let folder = craft_settings::paths::data_dir("pubcraft").unwrap_or_else(|| PathBuf::from(".")).join("dictionaries");
-        Self { catalog: None, proofer: None, found: HashMap::new(), thesaurus: None, folder }
+        Self { catalog: None, proofers: HashMap::new(), found: HashMap::new(), thesaurus: None, folder }
     }
 }
 
@@ -40,53 +48,70 @@ impl Proofing {
         self.catalog().automatic(system.as_deref()).unwrap_or_else(|| "en-US".to_owned())
     }
 
-    pub fn proofer(&mut self, doc: &Publication) -> &mut Proofer {
-        let tag = self.language(doc);
-        let current = self.proofer.take().filter(|(t, _)| *t == tag);
-        let entry = current.unwrap_or_else(|| {
-            self.found.clear();
+    /// The language at byte `at` of a text.
+    pub fn language_at(&mut self, doc: &Publication, marked: &Marked, at: usize) -> String {
+        marked.iter().find(|m| m.0.contains(&at)).map_or_else(|| self.language(doc), |m| m.1.clone())
+    }
+
+    pub fn proofer(&mut self, tag: &str) -> &mut Proofer {
+        if !self.proofers.contains_key(tag) {
             let personal = Personal::load(&self.folder.join("personal.txt"));
-            (tag.clone(), Proofer::open(self.catalog(), &tag, personal).0)
-        });
-        &mut self.proofer.insert(entry).1
+            let p = Proofer::open(self.catalog(), tag, personal).0;
+            self.proofers.insert(tag.to_owned(), p);
+        }
+        self.proofers.entry(tag.to_owned()).or_insert_with(|| Proofer::open(&Catalog::default(), tag, Personal::load(&self.folder.join("-"))).0)
     }
 
     pub fn can_check(&mut self, doc: &Publication) -> bool {
-        matches!(self.proofer(doc).status(), Status::Checking { .. })
+        let tag = self.language(doc);
+        matches!(self.proofer(&tag).status(), Status::Checking { .. })
     }
 
-    /// Byte ranges of the words of `text` that are not in the dictionary. Field codes are passed
-    /// over.
-    pub fn wrong(&mut self, doc: &Publication, text: &str) -> Vec<(usize, usize)> {
-        self.proofer(doc);
-        if let Some(f) = self.found.get(text) {
+    /// Byte ranges of the words of `text` that are not in the dictionary of their language. Field
+    /// codes are passed over, and so is what there is no dictionary for.
+    pub fn wrong(&mut self, doc: &Publication, text: &str, marked: &Marked) -> Vec<(usize, usize)> {
+        let key = (self.language(doc), text.to_owned(), marked.clone());
+        if let Some(f) = self.found.get(&key) {
             return f.clone();
         }
-        let p = self.proofer.as_ref().map(|p| &p.1);
-        let out = p.map(|p| check(p, text)).unwrap_or_default();
+        let mut out = Vec::new();
+        let mut at = 0;
+        let parts = marked.iter().map(|(r, l)| (r.clone(), l.as_str())).chain([(text.len()..text.len(), "")]);
+        for (r, lang) in parts {
+            for (range, lang) in [(at..r.start, key.0.as_str()), (r.clone(), lang)] {
+                let Some(part) = text.get(range.clone()).filter(|p| !p.trim().is_empty()) else { continue };
+                // Its own checks have no word that reaches over from one language into the next.
+                if lang != NO_LANGUAGE {
+                    out.extend(check(self.proofer(lang), part).into_iter().map(|(a, b)| (range.start + a, range.start + b)));
+                }
+            }
+            at = r.end;
+        }
         if self.found.len() > 500 {
             self.found.clear();
         }
-        self.found.insert(text.to_owned(), out.clone());
+        self.found.insert(key, out.clone());
         out
     }
 
-    pub fn ignore(&mut self, doc: &Publication, word: &str) {
-        self.proofer(doc).ignore(word);
+    pub fn ignore(&mut self, tag: &str, word: &str) {
+        self.proofer(tag).ignore(word);
         self.found.clear();
     }
 
-    pub fn learn(&mut self, doc: &Publication, word: &str) -> std::io::Result<()> {
+    pub fn learn(&mut self, tag: &str, word: &str) -> std::io::Result<()> {
         self.found.clear();
-        self.proofer(doc).add(word)
+        let done = self.proofer(tag).add(word);
+        // The others read the list again.
+        self.proofers.retain(|t, _| t == tag);
+        done
     }
 
     /// What else could be said for `word`; `None` without a thesaurus for the language.
-    pub fn synonyms(&mut self, doc: &Publication, word: &str) -> Option<Vec<Meaning>> {
-        let tag = self.language(doc);
-        if self.thesaurus.as_ref().is_none_or(|(t, _)| *t != tag) {
-            let path = self.catalog().thesaurus(&tag).map(|(_, p)| p.to_path_buf());
-            self.thesaurus = Some((tag, path.and_then(|p| Thesaurus::open(&p).ok())));
+    pub fn synonyms(&mut self, tag: &str, word: &str) -> Option<Vec<Meaning>> {
+        if self.thesaurus.as_ref().is_none_or(|(t, _)| t != tag) {
+            let path = self.catalog().thesaurus(tag).map(|(_, p)| p.to_path_buf());
+            self.thesaurus = Some((tag.to_owned(), path.and_then(|p| Thesaurus::open(&p).ok())));
         }
         self.thesaurus.as_ref().and_then(|t| t.1.as_ref()).map(|t| t.lookup(word))
     }
@@ -127,11 +152,16 @@ mod tests {
             return;
         }
         let text = "Caf\u{e9} <<Adress Blok>> the hous\u{2019}s recieve house";
-        let wrong = p.wrong(&doc, text);
+        let wrong = p.wrong(&doc, text, &Vec::new());
         let words: Vec<&str> = wrong.iter().map(|(a, b)| &text[*a..*b]).collect();
         assert!(words.contains(&"recieve"), "{words:?}");
         assert!(!words.iter().any(|w| w.contains("Blok") || *w == "house"), "{words:?}");
-        p.ignore(&doc, "recieve");
-        assert!(!p.wrong(&doc, text).iter().any(|(a, b)| &text[*a..*b] == "recieve"));
+        // What is marked as no language is left alone, and other languages are not judged by this one.
+        let at = text.find("hous").unwrap();
+        let marked = vec![(at..text.len(), NO_LANGUAGE.to_owned())];
+        assert!(p.wrong(&doc, text, &marked).iter().all(|w| w.1 <= at));
+        assert!(p.wrong(&doc, text, &vec![(at..text.len(), "tlh".to_owned())]).iter().all(|w| w.1 <= at));
+        p.ignore("en-US", "recieve");
+        assert!(!p.wrong(&doc, text, &Vec::new()).iter().any(|(a, b)| &text[*a..*b] == "recieve"));
     }
 }

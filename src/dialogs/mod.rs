@@ -16,6 +16,7 @@ use pubcraft_core::ops::{FindOptions, Found};
 
 use crate::app::App;
 use crate::files::After;
+use crate::lang::{tr, trf};
 
 pub enum Dialog {
     Message { title: String, text: String },
@@ -73,6 +74,8 @@ pub struct Find {
 pub struct Spelling {
     pub at: Option<Found>,
     pub word: String,
+    /// The language it was checked in.
+    pub lang: String,
     pub to: String,
     pub suggestions: Vec<String>,
     /// Passed over in this run.
@@ -101,7 +104,7 @@ pub const RULES: [(&str, fn(String) -> FilterRule); 7] = [
 /// The only button of a dialog whose changes are already made; Escape does the same.
 fn done(ui: &mut Ui, label: &str) -> bool {
     ui.add_space(8.0);
-    ui.add(egui::Button::new(label).min_size(vec2(84.0, 24.0))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape))
+    ui.add(egui::Button::new(tr(label)).min_size(vec2(84.0, 24.0))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape))
 }
 
 /// The OK and Cancel row: `Some(true)` for OK, which Enter presses too.
@@ -110,10 +113,10 @@ pub fn answer(ui: &mut Ui, ok: &str, can: bool) -> Option<bool> {
     let (enter, escape) = ui.input(|i| (i.key_pressed(Key::Enter) && !i.modifiers.any(), i.key_pressed(Key::Escape)));
     let mut out = None;
     ui.horizontal(|ui| {
-        if ui.add_enabled(can, egui::Button::new(RichText::new(ok).strong()).min_size(vec2(84.0, 24.0))).clicked() {
+        if ui.add_enabled(can, egui::Button::new(RichText::new(tr(ok)).strong()).min_size(vec2(84.0, 24.0))).clicked() {
             out = Some(true);
         }
-        if ui.add(egui::Button::new("Cancel").min_size(vec2(84.0, 24.0))).clicked() {
+        if ui.add(egui::Button::new(tr("Cancel")).min_size(vec2(84.0, 24.0))).clicked() {
             out = Some(false);
         }
     });
@@ -138,7 +141,7 @@ pub fn lines(ui: &mut Ui, text: &mut String, rows: usize, width: f32) -> egui::R
 
 /// A field that has the keyboard when its dialog opens.
 pub fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> egui::Response {
-    let r = ui.add(egui::TextEdit::singleline(text).hint_text(hint).desired_width(width));
+    let r = ui.add(egui::TextEdit::singleline(text).hint_text(tr(hint)).desired_width(width));
     let key = r.id.with("opened");
     if !ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false) {
         ui.data_mut(|d| d.insert_temp(key, true));
@@ -149,7 +152,7 @@ pub fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> egui::Re
 
 /// A row of a form: the label in front, what it is for after it.
 pub fn row<R>(ui: &mut Ui, label: &str, contents: impl FnOnce(&mut Ui) -> R) -> R {
-    let l = ui.label(label);
+    let l = ui.label(tr(label));
     let r = ui.horizontal(contents);
     r.response.labelled_by(l.id);
     ui.end_row();
@@ -213,7 +216,7 @@ impl App {
         let list = std::mem::take(&mut self.dialogs);
         let mut kept = Vec::new();
         for (i, mut d) in list.into_iter().enumerate() {
-            let title = d.title().to_owned();
+            let title = tr(d.title()).to_owned();
             let act = if d.lets_keys_through() {
                 let mut open = true;
                 let out = egui::Window::new(&title)
@@ -254,7 +257,7 @@ impl App {
                 ui.label(text.as_str());
                 ui.add_space(10.0);
                 let key = ui.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape));
-                if ui.add(egui::Button::new("OK").min_size(vec2(84.0, 24.0))).clicked() || key { Act::Close } else { Act::Keep }
+                if ui.add(egui::Button::new(tr("OK")).min_size(vec2(84.0, 24.0))).clicked() || key { Act::Close } else { Act::Keep }
             }
             Dialog::Shortcuts(state) => {
                 let size = (ui.ctx().content_rect().size() * 0.75).clamp(vec2(560.0, 360.0), vec2(1000.0, 640.0));
@@ -264,7 +267,8 @@ impl App {
                 // The editor fills the place it is given, from the top.
                 let (r, _) = ui.allocate_exact_size(size, egui::Sense::hover());
                 let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(r));
-                let editor = craft_keymap::ui::ShortcutsDialog::new(&mut self.keymap, &craft_keymap::ui::English).options(&options);
+                let words = crate::lang::shortcuts();
+                let editor = craft_keymap::ui::ShortcutsDialog::new(&mut self.keymap, &words).options(&options);
                 match editor.ui(ui, state) {
                     Some(craft_keymap::ui::Outcome::Ok) => {
                         self.prefs.shortcuts = self.keymap.overrides().clone();
@@ -276,12 +280,12 @@ impl App {
                 }
             }
             Dialog::Unsaved(after) => {
-                ui.label(format!("\u{201c}{}\u{201d} has changes that are not saved.", self.s.doc.title));
+                ui.label(trf("\u{201c}{name}\u{201d} has changes that are not saved.", &[("name", &self.s.doc.title)]));
                 ui.add_space(10.0);
                 let after = after.clone();
                 let mut act = Act::Keep;
                 ui.horizontal(|ui| {
-                    let b = |t: &str| egui::Button::new(t).min_size(vec2(84.0, 24.0));
+                    let b = |t: &str| egui::Button::new(tr(t)).min_size(vec2(84.0, 24.0));
                     if ui.add(b("Save")).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
                         self.save(after.clone());
                         act = Act::Close;
@@ -297,15 +301,18 @@ impl App {
                 act
             }
             Dialog::Recover(doc) => {
-                ui.label(format!("Pubcraft did not close properly the last time. Open what was kept of \u{201c}{}\u{201d}?", doc.title));
+                ui.label(trf(
+                    "Pubcraft did not close properly the last time. Open what was kept of \u{201c}{name}\u{201d}?",
+                    &[("name", &doc.title)],
+                ));
                 ui.add_space(10.0);
                 let mut act = Act::Keep;
                 ui.horizontal(|ui| {
-                    if ui.button("Open It").clicked() {
+                    if ui.button(tr("Open It")).clicked() {
                         self.show_document((**doc).clone());
                         act = Act::Close;
                     }
-                    if ui.button("Throw It Away").clicked() {
+                    if ui.button(tr("Throw It Away")).clicked() {
                         self.forget_recovery();
                         act = Act::Close;
                     }
@@ -314,7 +321,7 @@ impl App {
             }
             Dialog::Autoflow => {
                 ui.set_max_width(400.0);
-                ui.label("The text is longer than its box. Add pages with linked text boxes until all of it fits?");
+                ui.label(tr("The text is longer than its box. Add pages with linked text boxes until all of it fits?"));
                 let a = answer(ui, "Add Pages", true);
                 if a == Some(true) {
                     self.autoflow();
@@ -323,7 +330,7 @@ impl App {
             }
             Dialog::GoToPage(text) => {
                 let n = self.s.doc.pages.len();
-                ui.label(format!("Page 1 to {n}:"));
+                ui.label(trf("Page 1 to {n}:", &[("n", &n)]));
                 field(ui, text, "", 100.0);
                 let to = text.trim().parse::<usize>().ok().filter(|p| (1..=n).contains(p));
                 let a = answer(ui, "Go", to.is_some());
