@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use pubcraft_core::checker::{IssueSeverity, run_design_checker};
+use pubcraft_core::dates::Locale;
 use pubcraft_core::export::{self, ImageKind};
 use pubcraft_core::gallery::{self, PARTS};
 use pubcraft_core::import;
@@ -327,12 +328,21 @@ commands! {
     };
     "insert.part" Changes "Add a page part: a heading, sidebar, calendar, advertisement or border" [
         PAGE, X, Y, WIDTH, HEIGHT, need("part", Text, "one of `list.parts`"),
+        opt("locale", Text, "for calendars: en-US, de-DE, es-ES, fr-FR, pt-BR or zh-CN; defaults to en-US"),
     ] |s, a| {
         let want = a.text("part")?;
         let full = |p: &gallery::Part| format!("{}/{}", p.category.label(), p.name);
         let part = PARTS.iter().find(|p| same(&full(p), want)).or_else(|| PARTS.iter().find(|p| same(p.name, want)));
         let part = part.ok_or_else(|| format!("there is no part called {want}; see list.parts"))?;
-        let objects = part.build(&s.doc);
+        let locale = if let Some(tag) = a.get("locale") {
+            if part.category != gallery::PartCategory::Calendars {
+                return Err("locale applies to calendar parts.".to_owned());
+            }
+            Locale::from_language(tag).ok_or_else(|| format!("unsupported calendar locale {tag}"))?
+        } else {
+            Locale::default()
+        };
+        let objects = part.build_with_locale(&s.doc, locale);
         put(s, a, part.name, objects)
     };
 

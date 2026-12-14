@@ -38,7 +38,7 @@ pub enum Dialog {
     Table { rows: usize, cols: usize },
     QrCode(String),
     Symbol { font: String, block: usize, find: String },
-    DateTime { update: bool },
+    DateTime { update: bool, locale: pubcraft_core::dates::Locale },
     Hyperlink { text: String, link: String, letters: bool, kind: usize },
     Bookmark { id: Option<u64>, name: String },
     Business(Box<(BusinessInfo, String)>),

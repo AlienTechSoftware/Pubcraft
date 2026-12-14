@@ -825,9 +825,21 @@ impl Session {
     /// Type into the story: a field code, a symbol or the date. With no text being edited it gets
     /// a text box of its own.
     pub fn insert_text(&mut self, label: &str, s: &str, view: Option<[f32; 4]>) {
+        self.insert_text_with_patch(label, s, &CharPatch::default(), view);
+    }
+
+    /// Insert text and format the inserted range in the same undo step.
+    pub fn insert_text_with_patch(&mut self, label: &str, s: &str, patch: &CharPatch, view: Option<[f32; 4]>) {
         if self.edit.is_some() {
             self.change(label, |m| {
-                m.with_text(|t, ed| ed.insert(t, s));
+                m.with_text(|t, ed| {
+                    ed.clamp(&t.text);
+                    let start = ed.selection().start;
+                    ed.insert(t, s);
+                    if !patch.is_empty() {
+                        t.rich.format(start..ed.caret, patch);
+                    }
+                });
             });
             self.follow_caret();
             return;
@@ -835,6 +847,7 @@ impl Session {
         let mut o = self.doc.new_text_box([0.0, 0.0, 200.0, 36.0]);
         if let Some(t) = text_of_mut(&mut o) {
             s.clone_into(&mut t.text);
+            t.rich.base = t.rich.base.merged(patch);
         }
         self.add(label, vec![o], view);
     }

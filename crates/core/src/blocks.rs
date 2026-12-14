@@ -5,6 +5,8 @@
 
 use chrono::{Datelike, NaiveDate};
 
+use crate::dates::{Locale, NameLength, Weekday};
+
 use crate::model::*;
 
 fn object(rect_pt: [f32; 4], name: &str, kind: PubObjectKind) -> PubObject {
@@ -62,6 +64,10 @@ const NONE: Rgba = [0, 0, 0, 0];
 
 /// The objects a block placed at `rect` is made of, back to front. Their ids are 0.
 pub fn parts(bb: &BuildingBlockData, rect: [f32; 4]) -> Vec<PubObject> {
+    parts_with_locale(bb, rect, Locale::default())
+}
+
+pub(crate) fn parts_with_locale(bb: &BuildingBlockData, rect: [f32; 4], locale: Locale) -> Vec<PubObject> {
     let [x, y, w, h] = rect;
     let mut out = Vec::new();
     match bb.block_kind {
@@ -128,8 +134,14 @@ pub fn parts(bb: &BuildingBlockData, rect: [f32; 4]) -> Vec<PubObject> {
             out.push(rectangle([x, y, w, head], bb.accent, NONE, 0.0));
             let mut title = label([x + 6.0, y, (w - 12.0).max(1.0), head], &bb.title, 12.0, WHITE, TextAlign::Center, VAlign::Middle);
             shrink(&mut title, true);
+            if locale != Locale::English
+                && let PubObjectKind::TextBox(t) = &mut title.kind
+            {
+                t.rich.base.lang = Some(locale.tag().to_owned());
+            }
             out.push(title);
-            let mut grid = object([x, y + head, w, (h - head).max(1.0)], "Days", PubObjectKind::Table(calendar_table(year, month, bb)));
+            let days = calendar_table_with_locale(year, month, bb, locale);
+            let mut grid = object([x, y + head, w, (h - head).max(1.0)], "Days", PubObjectKind::Table(days));
             grid.name = format!("{} days", bb.title);
             out.push(grid);
         }
@@ -159,11 +171,19 @@ pub fn days_in_month(year: i32, month: u32) -> u32 {
 
 /// A month as a table of weeks, Sunday first.
 pub fn calendar_table(year: i32, month: u32, bb: &BuildingBlockData) -> TableData {
+    calendar_table_with_locale(year, month, bb, Locale::default())
+}
+
+fn calendar_table_with_locale(year: i32, month: u32, bb: &BuildingBlockData, locale: Locale) -> TableData {
     let month = month.clamp(1, 12);
-    let start = NaiveDate::from_ymd_opt(year, month, 1).map_or(0, |d| d.weekday().num_days_from_sunday()) as usize;
+    let dates = locale.dates();
+    let first_day = dates.first_weekday();
+    let first = Weekday::ALL.iter().position(|&d| d == first_day).unwrap_or(0);
+    let start = NaiveDate::from_ymd_opt(year, month, 1).map_or(0, |d| (d.weekday().num_days_from_monday() as usize + 7 - first) % 7);
     let days = days_in_month(year, month) as usize;
     let weeks = (start + days).div_ceil(7);
-    let mut cells = vec![["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(str::to_owned).to_vec()];
+    let names = Weekday::ALL.into_iter().cycle().skip(first).take(7).map(|day| dates.weekday_name(day, NameLength::Abbreviated));
+    let mut cells = vec![names.collect()];
     for w in 0..weeks {
         cells.push(
             (0..7)
@@ -182,7 +202,9 @@ pub fn calendar_table(year: i32, month: u32, bb: &BuildingBlockData) -> TableDat
         for c in 0..7 {
             let (align, valign) = if r == 0 { (TextAlign::Center, VAlign::Middle) } else { (TextAlign::Left, VAlign::Top) };
             let fill = if r == 0 { [242, 242, 242, 255] } else { bb.background };
-            layout.cells.push((r, c, CellStyle { align: Some(align), valign: Some(valign), fill: Some(fill), ..Default::default() }));
+            let lang = (r == 0 && locale != Locale::English).then(|| locale.tag().to_owned());
+            let text = CharPatch { lang, ..Default::default() };
+            layout.cells.push((r, c, CellStyle { align: Some(align), valign: Some(valign), fill: Some(fill), text, ..Default::default() }));
         }
     }
     TableData {
@@ -222,6 +244,17 @@ mod tests {
         assert_eq!((days_in_month(2024, 2), days_in_month(2100, 2), days_in_month(2026, 12)), (29, 28, 31));
         // February 2026 fills exactly four weeks.
         assert_eq!(calendar_table(2026, 2, &block(BuildingBlockKind::BadgeRibbon)).rows, 5);
+    }
+
+    #[test]
+    fn localized_calendar_rotates_the_weekdays_and_the_dates_together() {
+        let bb = block(BuildingBlockKind::MonthlyCalendar { year: 2026, month: 3 });
+        let french = calendar_table_with_locale(2026, 3, &bb, Locale::French);
+        assert_eq!(french.cells[0], ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]);
+        assert_eq!(french.cells[1], ["", "", "", "", "", "", "1"]);
+        assert_eq!(french.cells.last().unwrap(), &["30", "31", "", "", "", "", ""]);
+        assert_eq!(french.layout.cells[0].2.text.lang.as_deref(), Some("fr-FR"));
+        assert_eq!(calendar_table_with_locale(2026, 3, &bb, Locale::SimplifiedChinese).cells[0][0], "周一");
     }
 
     #[test]

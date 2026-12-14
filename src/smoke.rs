@@ -810,6 +810,33 @@ fn dropping_a_vcard_opens_the_recipient_list() {
 }
 
 #[test]
+fn inserting_dates_and_calendars_uses_the_chosen_language() {
+    use pubcraft_core::dates::Locale;
+    use pubcraft_core::fields::DateField;
+    use pubcraft_core::model::PubObjectKind;
+
+    let mut w = Window::new("template=blankletter,tab=insert");
+    w.app.s.doc.settings.language = "fr-FR".into();
+    w.app.run(crate::commands::DATE_TIME);
+    let buttons = w.buttons(860.0);
+    w.click(buttons.iter().find(|(label, _)| label == "Update automatically").unwrap().1);
+    let buttons = w.buttons(860.0);
+    let date = DateField::Date.format(Locale::French, chrono::Local::now());
+    w.click(buttons.iter().find(|(label, _)| *label == date).unwrap().1);
+    assert!(w.app.s.doc.pages[0].objects.iter().filter_map(pubcraft_core::ops::text_of).any(|t| t.text == "<<Date:fr-FR>>"));
+
+    w.app.s.stop_editing();
+    w.app.tab = Tab::Insert;
+    let buttons = w.buttons(160.0);
+    w.click(buttons.iter().find(|(label, _)| label == "Calendars").unwrap().1);
+    let buttons = w.buttons(860.0);
+    w.click(buttons.iter().find(|(label, _)| label == "Portuguese (Brazil)").unwrap().1);
+    let buttons = w.buttons(860.0);
+    w.click(buttons.iter().find(|(label, _)| label == "This Month").unwrap().1);
+    assert!(w.app.s.doc.pages[0].objects.iter().any(|o| matches!(&o.kind, PubObjectKind::Table(t) if t.cells[0][0] == "dom.")));
+}
+
+#[test]
 fn every_word_on_the_screen_can_be_translated() {
     let mut w = everything();
     // Spelling suggestions are document data. Use a fixed dictionary so the audit still opens
@@ -825,15 +852,18 @@ fn every_word_on_the_screen_can_be_translated() {
     crate::lang::set("pseudo");
     w.app.prefs.show_classic_menu = true;
     let mut seen = std::collections::BTreeSet::new();
+    let started = chrono::Local::now();
     look_at_everything(&mut w, &mut |out| out.shapes.iter().for_each(|s| texts(&s.shape, &mut seen)));
     crate::lang::set("en");
+    let dates: Vec<_> = [started, chrono::Local::now()].into_iter().flat_map(|time| pubcraft_core::dates::Locale::English.examples(time)).collect();
     // Names of keys, fonts, files and the program, and placeholders for document text.
     let names = "Pubcraft DPI BMP GIF JPG PNG TIF WordArt Wordart https Hello Segoe Calibri Sans January December Monday pubx Untitled Your Text Here \
         Ctrl Shift Alt Super Ins Del Home End PgUp PgDn Esc Space Backspace Enter Tab Caps Lock";
     // This computer's own printers.
     let mine = w.app.print.printers.iter().fold(mine, |all, p| all + &p.name + &p.label);
     let known = |word: &str| word.chars().count() < 3 || mine.contains(word) || names.contains(word) || word.eq_ignore_ascii_case(dictionary_word);
-    let plain: Vec<String> = seen.iter().filter(|t| !unmarked(t).split(|c: char| !c.is_alphabetic()).all(known)).cloned().collect();
+    let plain: Vec<String> =
+        seen.iter().filter(|t| !dates.contains(t) && !unmarked(t).split(|c: char| !c.is_alphabetic()).all(known)).cloned().collect();
     assert!(plain.is_empty(), "not given to lang::tr:\n{}", plain.join("\n"));
 
     // Texts that are the same in every language, and the names of symbols, masters and dictionaries.

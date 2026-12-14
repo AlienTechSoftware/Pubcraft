@@ -2,6 +2,7 @@
 
 use chrono::{DateTime, Local};
 
+use crate::dates::{DateLength, DateStyle, Locale};
 use crate::model::{Publication, RichText};
 
 pub const PAGE_NUMBER: &str = "Page Number";
@@ -11,6 +12,52 @@ pub const TIME: &str = "Time";
 
 /// Codes that stand for the business information set.
 pub const BUSINESS: [&str; 7] = ["My Organization", "My Name", "My Job Title", "My Tagline", "My Address", "My Phone", "My Email"];
+
+/// An updating date or time. An explicit locale travels with the field in the publication.
+#[derive(Clone, Copy)]
+pub enum DateField {
+    Date,
+    Time,
+}
+
+impl DateField {
+    pub const ALL: [Self; 2] = [Self::Date, Self::Time];
+
+    pub fn code(self, locale: Locale) -> String {
+        let name = match self {
+            Self::Date => DATE,
+            Self::Time => TIME,
+        };
+        if locale == Locale::English { name.to_owned() } else { format!("{name}:{}", locale.tag()) }
+    }
+
+    fn parse(code: &str) -> Option<(Self, Locale)> {
+        let (name, tag) = code.split_once(':').unwrap_or((code, Locale::English.tag()));
+        let field = match name {
+            DATE => Self::Date,
+            TIME => Self::Time,
+            _ => return None,
+        };
+        let locale = Locale::ALL.into_iter().find(|locale| locale.tag() == tag)?;
+        Some((field, locale))
+    }
+
+    pub fn format(self, locale: Locale, now: DateTime<Local>) -> String {
+        if locale == Locale::English {
+            // Keep the date and clock conventions of existing <<Date>> and <<Time>> fields.
+            let pattern = match self {
+                Self::Date => "%B %-d, %Y",
+                Self::Time => "%-I:%M %p",
+            };
+            return now.format(pattern).to_string();
+        }
+        let style = match self {
+            Self::Date => DateStyle { date: Some(DateLength::Long), time: None },
+            Self::Time => DateStyle::TIME,
+        };
+        locale.format(now, style)
+    }
+}
 
 /// Where a text is shown, which decides what its codes say.
 #[derive(Clone, Copy, Debug)]
@@ -29,8 +76,6 @@ impl FieldContext<'_> {
         let s = match name {
             PAGE_NUMBER => self.publication.page_label(self.page),
             PAGE_COUNT => self.publication.pages.len().to_string(),
-            DATE => self.now.format("%B %-d, %Y").to_string(),
-            TIME => self.now.format("%-I:%M %p").to_string(),
             "My Organization" => b.organization.clone(),
             "My Name" => b.individual.clone(),
             "My Job Title" => b.job_title.clone(),
@@ -38,7 +83,12 @@ impl FieldContext<'_> {
             "My Address" => b.address.clone(),
             "My Phone" => b.phone.clone(),
             "My Email" => b.email.clone(),
-            _ => return self.record.and_then(|r| self.publication.mail_merge.value(r, name)),
+            _ => {
+                if let Some((field, locale)) = DateField::parse(name) {
+                    return Some(field.format(locale, self.now));
+                }
+                return self.record.and_then(|r| self.publication.mail_merge.value(r, name));
+            }
         };
         Some(s)
     }
@@ -62,7 +112,10 @@ impl FieldContext<'_> {
             match self.value(name) {
                 Some(v) => {
                     // The value takes the formatting of the code's first character.
-                    let keep = fmt.patch_at(open);
+                    let mut keep = fmt.patch_at(open);
+                    if let Some((_, locale)) = DateField::parse(name).filter(|(_, locale)| *locale != Locale::English) {
+                        keep.lang = Some(locale.tag().to_owned());
+                    }
                     let len = len + 2;
                     fmt.splice(&out, open, len, &v);
                     fmt.clear_format(open..open + v.len());
@@ -99,6 +152,21 @@ mod tests {
         assert_eq!((fmt.spans.len(), fmt.spans[0].start, fmt.spans[0].end), (1, 5, 11));
         let cx = FieldContext { record: None, ..cx };
         assert!(cx.resolve("<<First Name>>", &rich).is_none(), "merge codes stay until a record is shown");
+    }
+
+    #[test]
+    fn updating_dates_and_times_keep_their_inserted_locale() {
+        let doc = Publication::from_template(TemplateKind::BlankLetter);
+        let now = Local.with_ymd_and_hms(2026, 3, 9, 14, 5, 0).unwrap();
+        let cx = FieldContext { publication: &doc, page: 0, record: None, now };
+        let text = "<<Date>> / <<Date:de-DE>> / <<Date:es-ES>> / <<Date:fr-FR>> / <<Date:pt-BR>> / <<Date:zh-CN>> / <<Time:de-DE>>";
+        let (resolved, rich) = cx.resolve(text, &RichText::default()).unwrap();
+        assert_eq!(resolved, "March 9, 2026 / 9. März 2026 / 9 de marzo de 2026 / 9 mars 2026 / 9 de março de 2026 / 2026年3月9日 / 14:05");
+        assert_eq!(rich.patch_at(resolved.find("mars").unwrap()).lang.as_deref(), Some("fr-FR"));
+        let next_day = FieldContext { now: Local.with_ymd_and_hms(2026, 3, 10, 8, 0, 0).unwrap(), ..cx };
+        assert_eq!(next_day.value("Date:fr-FR").as_deref(), Some("10 mars 2026"));
+        assert_eq!(next_day.value("Time").as_deref(), Some("8:00 AM"));
+        assert_eq!(next_day.value("Date:invalid"), None);
     }
 
     #[test]

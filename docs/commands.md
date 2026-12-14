@@ -521,6 +521,7 @@ Add a page part: a heading, sidebar, calendar, advertisement or border (changes 
 | `width` | length | width |
 | `height` | length | height |
 | `part` | text, required | one of `list.parts` |
+| `locale` | text | for calendars: en-US, de-DE, es-ES, fr-FR, pt-BR or zh-CN; defaults to en-US |
 
 ## Text
 

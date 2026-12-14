@@ -5,6 +5,7 @@ use craft_drawingml::preset;
 use qrcodegen::{QrCode, QrCodeEcc};
 
 use crate::blocks::{self, label, rectangle};
+use crate::dates::Locale;
 use crate::model::*;
 
 pub use craft_drawingml::preset::{CATALOG as SHAPES, Category as ShapeCategory, PresetInfo, is_line_like};
@@ -208,12 +209,16 @@ impl PartCategory {
 pub struct Part {
     pub category: PartCategory,
     pub name: &'static str,
-    build: fn(&Publication) -> Vec<PubObject>,
+    build: fn(&Publication, Locale) -> Vec<PubObject>,
 }
 
 impl Part {
     pub fn build(&self, doc: &Publication) -> Vec<PubObject> {
-        let mut out = (self.build)(doc);
+        self.build_with_locale(doc, Locale::default())
+    }
+
+    pub fn build_with_locale(&self, doc: &Publication, locale: Locale) -> Vec<PubObject> {
+        let mut out = (self.build)(doc, locale);
         let (head, body) = doc.scheme_fonts();
         for t in out.iter_mut().filter_map(crate::ops::text_of_mut) {
             if t.font_family.is_empty() {
@@ -225,27 +230,29 @@ impl Part {
 }
 
 fn block(kind: BuildingBlockKind, rect: [f32; 4], title: &str, body: &str, d: &Publication) -> Vec<PubObject> {
-    let p = d.palette();
-    let light = matches!(kind, BuildingBlockKind::HeaderBanner);
-    blocks::parts(
-        &BuildingBlockData {
-            block_kind: kind,
-            title: title.to_owned(),
-            body: body.to_owned(),
-            accent: p.primary,
-            background: if light { p.secondary } else { p.accent2 },
-            text_color: if light { WHITE } else { p.text_dark },
-        },
-        rect,
-    )
+    blocks::parts(&block_data(kind, title, body, d), rect)
 }
 
-fn calendar(d: &Publication, ahead: u32) -> Vec<PubObject> {
+fn block_data(kind: BuildingBlockKind, title: &str, body: &str, d: &Publication) -> BuildingBlockData {
+    let p = d.palette();
+    let light = matches!(kind, BuildingBlockKind::HeaderBanner);
+    BuildingBlockData {
+        block_kind: kind,
+        title: title.to_owned(),
+        body: body.to_owned(),
+        accent: p.primary,
+        background: if light { p.secondary } else { p.accent2 },
+        text_color: if light { WHITE } else { p.text_dark },
+    }
+}
+
+fn calendar(d: &Publication, ahead: u32, locale: Locale) -> Vec<PubObject> {
     use chrono::Datelike as _;
     let today = chrono::Local::now().date_naive();
     let day = today.checked_add_months(chrono::Months::new(ahead)).unwrap_or(today);
-    let title = day.format("%B %Y").to_string();
-    block(BuildingBlockKind::MonthlyCalendar { year: day.year(), month: day.month() }, [0.0, 0.0, 220.0, 190.0], &title, "", d)
+    let title = locale.dates().year_month(day.year().into(), day.month() as u8);
+    let data = block_data(BuildingBlockKind::MonthlyCalendar { year: day.year(), month: day.month() }, &title, "", d);
+    blocks::parts_with_locale(&data, [0.0, 0.0, 220.0, 190.0], locale)
 }
 
 fn bold(mut o: PubObject) -> PubObject {
@@ -263,14 +270,14 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Headings,
         name: "Banner",
-        build: |d| {
+        build: |d, _| {
             block(BuildingBlockKind::HeaderBanner, [0.0, 0.0, 500.0, 80.0], "Title of the Publication", "A line that says what it is about", d)
         },
     },
     Part {
         category: PartCategory::Headings,
         name: "Underlined",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 bold(label([0.0, 0.0, 400.0, 30.0], "Heading", 22.0, p.primary, TextAlign::Left, VAlign::Bottom)),
@@ -281,7 +288,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Headings,
         name: "Between Rules",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 rectangle([0.0, 0.0, 400.0, 1.0], p.text_dark, NONE, 0.0),
@@ -293,7 +300,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Headings,
         name: "Side Bar",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 rectangle([0.0, 0.0, 8.0, 50.0], p.primary, NONE, 0.0),
@@ -305,7 +312,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Sidebars,
         name: "Boxed",
-        build: |d| {
+        build: |d, _| {
             block(
                 BuildingBlockKind::Sidebar,
                 [0.0, 0.0, 170.0, 230.0],
@@ -318,7 +325,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Sidebars,
         name: "Coloured Column",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 rectangle([0.0, 0.0, 160.0, 420.0], p.primary, NONE, 0.0),
@@ -337,7 +344,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Sidebars,
         name: "Table of Contents",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             let mut t = d.new_table(5, 2, [0.0, 26.0, 200.0, 110.0]);
             if let PubObjectKind::Table(t) = &mut t.kind {
@@ -354,7 +361,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Stories,
         name: "Two Columns",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             let mut body = label([0.0, 34.0, 420.0, 200.0], &[STORY; 4].join("\n"), 10.5, p.text_dark, TextAlign::Left, VAlign::Top);
             if let Some(t) = crate::ops::text_of_mut(&mut body) {
@@ -366,7 +373,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Stories,
         name: "With Picture",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             let mut pic = d.new_picture_frame([0.0, 34.0, 150.0, 110.0]);
             pic.props.wrap = WrapMode::Square;
@@ -380,7 +387,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::PullQuotes,
         name: "Accent Bar",
-        build: |d| {
+        build: |d, _| {
             block(
                 BuildingBlockKind::PullQuote,
                 [0.0, 0.0, 200.0, 90.0],
@@ -393,7 +400,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::PullQuotes,
         name: "Large Marks",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 label([0.0, 0.0, 40.0, 60.0], "\u{201c}", 60.0, p.accent1, TextAlign::Left, VAlign::Top),
@@ -411,7 +418,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::PullQuotes,
         name: "Centred",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 rectangle([50.0, 0.0, 100.0, 2.0], p.primary, NONE, 0.0),
@@ -430,7 +437,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Borders,
         name: "Double Frame",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![rectangle([0.0, 0.0, 300.0, 200.0], NONE, p.primary, 3.0), rectangle([6.0, 6.0, 288.0, 188.0], NONE, p.primary, 0.75)]
         },
@@ -438,7 +445,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Borders,
         name: "Star Border",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             let mut o = rectangle([0.0, 0.0, 320.0, 220.0], NONE, NONE, 0.0);
             o.props.border_art = Some(BorderArt { shape: "star5".into(), size: 16.0, color: p.accent1, second: Some(p.primary), pictures: None });
@@ -448,7 +455,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Borders,
         name: "Corner Accents",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             [([0.0, 0.0], false, false), ([250.0, 0.0], true, false), ([0.0, 150.0], false, true), ([250.0, 150.0], true, true)]
                 .into_iter()
@@ -465,7 +472,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Borders,
         name: "Dotted Bar",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             (0..24)
                 .map(|i| {
@@ -481,7 +488,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Borders,
         name: "Colour Band",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             [p.primary, p.secondary, p.accent1, p.accent3]
                 .into_iter()
@@ -493,7 +500,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Advertisements,
         name: "Coupon",
-        build: |d| {
+        build: |d, _| {
             block(
                 BuildingBlockKind::CouponBox,
                 [0.0, 0.0, 230.0, 100.0],
@@ -506,7 +513,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Advertisements,
         name: "Burst",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             let mut s = blocks::shape("star16", p.accent1, NONE, 0.0);
             let mut words = label([0.0, 0.0, 1.0, 1.0], "SALE!", 24.0, WHITE, TextAlign::Center, VAlign::Middle);
@@ -521,7 +528,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Advertisements,
         name: "Price Tag",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 object([0.0, 0.0, 180.0, 70.0], "Tag", PubObjectKind::Shape(blocks::shape("homePlate", p.primary, NONE, 0.0))),
@@ -533,7 +540,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Advertisements,
         name: "Advertisement",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 rectangle([0.0, 0.0, 260.0, 180.0], WHITE, p.primary, 2.0),
@@ -552,12 +559,12 @@ pub const PARTS: &[Part] = &[
             ]
         },
     },
-    Part { category: PartCategory::Calendars, name: "This Month", build: |d| calendar(d, 0) },
-    Part { category: PartCategory::Calendars, name: "Next Month", build: |d| calendar(d, 1) },
+    Part { category: PartCategory::Calendars, name: "This Month", build: |d, locale| calendar(d, 0, locale) },
+    Part { category: PartCategory::Calendars, name: "Next Month", build: |d, locale| calendar(d, 1, locale) },
     Part {
         category: PartCategory::Business,
         name: "Contact Card",
-        build: |d| {
+        build: |d, _| {
             let p = d.palette();
             vec![
                 bold(label([0.0, 0.0, 240.0, 22.0], "<<My Organization>>", 15.0, p.primary, TextAlign::Left, VAlign::Top)),
@@ -576,7 +583,7 @@ pub const PARTS: &[Part] = &[
     Part {
         category: PartCategory::Business,
         name: "One Line",
-        build: |d| {
+        build: |d, _| {
             vec![label(
                 [0.0, 0.0, 460.0, 18.0],
                 "<<My Organization>>  \u{2022}  <<My Phone>>  \u{2022}  <<My Email>>",

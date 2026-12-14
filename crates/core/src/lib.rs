@@ -1,6 +1,7 @@
 //! Pubcraft core: everything about a publication that is not the window around it.
 pub mod blocks;
 pub mod checker;
+pub mod dates;
 mod distance;
 pub mod drawing;
 pub mod editor;

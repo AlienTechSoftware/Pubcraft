@@ -2,11 +2,34 @@
 
 use craft_ui::buttons::{IconButton, IconButtonStyle};
 use egui::{Align2, Color32, CornerRadius, FontId, Popup, PopupCloseBehavior, Rect, Response, ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use pubcraft_core::dates::Locale;
 use pubcraft_core::props::Rgba;
 
 use crate::icons::icon_source;
 use crate::lang::tr;
 use crate::theme::ThemeTokens;
+
+pub fn date_locale_name(locale: Locale) -> &'static str {
+    tr(match locale {
+        Locale::English => "English",
+        Locale::German => "German",
+        Locale::Spanish => "Spanish",
+        Locale::French => "French",
+        Locale::BrazilianPortuguese => "Portuguese (Brazil)",
+        Locale::SimplifiedChinese => "Simplified Chinese",
+    })
+}
+
+pub fn date_locale_picker(ui: &mut Ui, locale: &mut Locale) {
+    ui.horizontal(|ui| {
+        ui.label(tr("Language"));
+        egui::ComboBox::from_id_salt("date language").selected_text(date_locale_name(*locale)).show_ui(ui, |ui| {
+            for value in Locale::ALL {
+                ui.selectable_value(locale, value, date_locale_name(value));
+            }
+        });
+    });
+}
 
 pub fn color(c: Rgba) -> Color32 {
     Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3])

@@ -1,6 +1,10 @@
 //! Insert and Mailings: what can be put on a page.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
+use chrono::Datelike;
 use egui::{RichText, Ui, vec2};
+use pubcraft_core::dates::Locale;
 use pubcraft_core::fields;
 use pubcraft_core::gallery::{PARTS, PartCategory};
 use pubcraft_core::model::*;
@@ -172,7 +176,19 @@ impl App {
         let t = self.theme;
         let mut chosen = None;
         let (mut own, mut gone) = (None, None);
+        let calendars = cats.contains(&PartCategory::Calendars);
+        let language_key = ui.make_persistent_id(("calendar language", self.default_date_locale().tag()));
+        let mut locale = ui.data(|d| d.get_temp(language_key)).unwrap_or_else(|| self.default_date_locale());
         w::gallery(ui, 400.0, 430.0, |ui| {
+            if calendars {
+                ui.label(tr("Language"));
+                ui.horizontal_wrapped(|ui| {
+                    for choice in Locale::ALL {
+                        ui.selectable_value(&mut locale, choice, w::date_locale_name(choice));
+                    }
+                });
+                ui.data_mut(|d| d.insert_temp(language_key, locale));
+            }
             for cat in cats {
                 if self.own_blocks.iter().any(|b| b.category == *cat) {
                     w::heading(ui, &t, &trf("My {things}", &[("things", &tr(cat.label()))]));
@@ -200,11 +216,17 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     for (i, p) in PARTS.iter().enumerate().filter(|(_, p)| p.category == *cat) {
                         let key = self.s.doc.palette();
-                        let version = key.primary.iter().chain(&key.accent1).fold(0u64, |a, b| a.wrapping_mul(31) + u64::from(*b));
+                        let mut version = key.primary.iter().chain(&key.accent1).fold(0u64, |a, b| a.wrapping_mul(31) + u64::from(*b));
+                        if *cat == PartCategory::Calendars {
+                            let today = chrono::Local::now().date_naive();
+                            let mut revision = DefaultHasher::new();
+                            (version, locale.tag(), today.year(), today.month()).hash(&mut revision);
+                            version = revision.finish();
+                        }
                         let r = w::tile(ui, &t, vec2(124.0, 78.0), p.name, "", false, |ui, r| {
                             let doc = &self.s.doc;
                             ui.painter().rect_filled(r, 0.0, egui::Color32::WHITE);
-                            self.pics.objects(ui, r, &format!("part {i}"), version, || p.build(doc));
+                            self.pics.objects(ui, r, &format!("part {i}"), version, || p.build_with_locale(doc, locale));
                         });
                         if r.clicked() {
                             chosen = Some(p);
@@ -222,7 +244,7 @@ impl App {
             self.remove_block(i);
         }
         if let Some(p) = chosen {
-            let objects = p.build(&self.s.doc);
+            let objects = p.build_with_locale(&self.s.doc, locale);
             self.add(p.name, objects);
             ui.close();
         }

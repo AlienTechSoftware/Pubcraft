@@ -6,8 +6,8 @@
 
 1. **The rest of `.pub` files.** Most of what is on a page is read, but [not everything](pub-format.md#what-is-not-read),
    and Pubcraft cannot write them.
-2. **Dates and calendars in other languages.** The interface has English and five translations.
-   Native speakers have yet to review the translations.
+2. **More languages.** The interface has English and five translations that still need native-speaker review.
+   Date fields and inserted monthly calendars cover the same six locales. The calendar templates use their supplied labels.
 3. **Hundreds of templates.** There are 12, plus those you save yourself.
 4. **Ribbon customization and direct Outlook and Access connections.** Recipient lists can come from Excel,
    delimited text or vCard files.

@@ -11,6 +11,7 @@ use craft_ui::panes::{Edge, PaneHost, PaneRequest, PaneState, SidePolicy};
 use craft_ui::printing::State as PrintState;
 use egui::{Frame, Id, Margin, Ui};
 use pubcraft_core::checker::{DesignIssue, run_design_checker};
+use pubcraft_core::dates::Locale;
 use pubcraft_core::model::*;
 use pubcraft_core::ops::{AlignTo, Brush, Order};
 use pubcraft_core::outline::{Points, has_points};
@@ -143,6 +144,10 @@ pub struct App {
 }
 
 impl App {
+    pub(crate) fn default_date_locale(&self) -> Locale {
+        Locale::from_language(&self.s.doc.settings.language).or_else(|| Locale::from_language(crate::lang::now())).unwrap_or_default()
+    }
+
     pub fn new(ctx: &egui::Context, startup: Startup) -> Self {
         let snapshot = startup.screenshot.is_some();
         let (store, prefs) = if snapshot {
@@ -407,7 +412,7 @@ impl App {
             cmd::QR_CODE => self.dialogs.push(Dialog::QrCode(String::new())),
             cmd::TEXT_FILE => self.ask_file(Purpose::TextFile),
             cmd::SYMBOL => self.dialogs.push(Dialog::Symbol { font: String::new(), block: 0, find: String::new() }),
-            cmd::DATE_TIME => self.dialogs.push(Dialog::DateTime { update: false }),
+            cmd::DATE_TIME => self.dialogs.push(Dialog::DateTime { update: false, locale: self.default_date_locale() }),
             cmd::HYPERLINK => self.open_hyperlink(),
             cmd::BOOKMARK => self.open_bookmark(),
             cmd::BUSINESS_INFO => {

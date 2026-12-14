@@ -31,9 +31,6 @@ const BLOCKS: [(&str, u32, u32); 18] = [
     ("Basic Latin", 0x21, 0x7e),
 ];
 
-const FORMATS: [&str; 10] =
-    ["%B %-d, %Y", "%-m/%-d/%Y", "%A, %B %-d, %Y", "%-d %B %Y", "%d.%m.%Y", "%Y-%m-%d", "%b %-d, %Y", "%-I:%M %p", "%H:%M", "%-m/%-d/%Y %-I:%M %p"];
-
 /// What a link goes to, as stored.
 const LINK_KINDS: [(&str, &str); 4] = [("Web page", "https://"), ("E-mail", "mailto:"), ("Page", "page:"), ("Bookmark", "bookmark:")];
 
@@ -141,20 +138,20 @@ impl App {
                 close(a)
             }
             Dialog::Symbol { font, block, find } => self.symbols(ui, font, block, find),
-            Dialog::DateTime { update } => {
+            Dialog::DateTime { update, locale } => {
                 let now = chrono::Local::now();
                 let mut chosen = None;
+                w::date_locale_picker(ui, locale);
                 ui.checkbox(update, tr("Update automatically"));
                 ui.add_space(4.0);
                 if *update {
-                    for (name, f) in [(fields::DATE, FORMATS[0]), (fields::TIME, FORMATS[7])] {
-                        if ui.button(now.format(f).to_string()).clicked() {
-                            chosen = Some(format!("<<{name}>>"));
+                    for field in fields::DateField::ALL {
+                        if ui.button(field.format(*locale, now)).clicked() {
+                            chosen = Some(format!("<<{}>>", field.code(*locale)));
                         }
                     }
                 } else {
-                    for f in FORMATS {
-                        let text = now.format(f).to_string();
+                    for text in locale.examples(now) {
                         if ui.button(&text).clicked() {
                             chosen = Some(text);
                         }
@@ -162,7 +159,8 @@ impl App {
                 }
                 if let Some(t) = chosen {
                     let view = self.view.visible_page();
-                    self.s.insert_text("Date and Time", &t, view);
+                    let patch = CharPatch { lang: Some(locale.tag().to_owned()), ..Default::default() };
+                    self.s.insert_text_with_patch("Date and Time", &t, &patch, view);
                     return Act::Close;
                 }
                 cancel(ui)

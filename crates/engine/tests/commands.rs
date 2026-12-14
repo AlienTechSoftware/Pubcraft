@@ -173,6 +173,25 @@ fn vcard_contacts_are_merge_recipients() {
 }
 
 #[test]
+fn calendar_parts_can_use_different_locales_in_the_same_publication() {
+    use pubcraft_core::model::PubObjectKind;
+
+    let mut s = session(TemplateKind::BlankLetter);
+    ok(&mut s, "insert.part", &["part=This Month", "locale=fr-FR"]);
+    ok(&mut s, "insert.part", &["part=Next Month", "locale=pt-BR"]);
+    let days: Vec<_> = s.doc.pages[0]
+        .objects
+        .iter()
+        .filter_map(|obj| match &obj.kind {
+            PubObjectKind::Table(t) => Some(&t.cells[0][..2]),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(days, [&["lun.", "mar."][..], &["dom.", "seg."][..]]);
+    assert!(err(&mut s, "insert.part", &["part=This Month", "locale=und"]).contains("locale"));
+}
+
+#[test]
 fn files_are_not_written_over_unasked() {
     let dir = tempfile::tempdir().unwrap();
     let file = |n: &str| format!("path={}", dir.path().join(n).display());

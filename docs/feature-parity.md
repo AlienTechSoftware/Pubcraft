@@ -18,6 +18,7 @@ what is missing. **No** means no.
 | Pages: insert, duplicate, move, rename, delete, two-page spreads | Yes | `page_operations_and_table_mutations`, `spreads_pair_pages_as_a_bound_book_does` |
 | Sections, with page numbers of their own | Yes | `sections_number_their_pages`, `sections_fold_and_the_selection_is_kept_as_a_block` |
 | Master pages, headers and footers, page numbers, date and time | Yes | `page_numbers_come_out_on_every_page`, `master_objects_are_the_active_ones_in_master_view` |
+| Localized dates, times and monthly calendars | Partly. Inserted dates and calendar blocks support six locales, including locale-specific weekday order. Calendar templates use their supplied labels | `updating_dates_and_times_keep_their_inserted_locale`, `localized_calendar_rotates_the_weekdays_and_the_dates_together`, `inserting_dates_and_calendars_uses_the_chosen_language` |
 | Business information sets | Yes: new publications start with the first | `codes_resolve_and_keep_their_formatting` |
 | Earlier versions of a saved file | Yes (Publisher leaves it to OneDrive) | `what_a_save_replaces_is_kept_up_to_a_number` |
 | Undo and redo of everything | Yes | `every_command_runs_and_can_be_undone`, `undo_survives_whatever_is_selected` |

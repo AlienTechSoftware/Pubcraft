@@ -23,3 +23,16 @@
   picture's proportions and crops the excess.
 
 To change the language of the window, open **File > Options** and choose the interface language.
+
+## Dates and calendars
+
+- Choose **Insert > Date & Time**, select a language, and click a format to insert it. For a date or
+  time that refreshes when the publication opens or prints, tick **Update automatically** first.
+  Each updating field retains the language chosen when you insert it.
+- Open **Insert > Calendars**, select a language and choose **This Month** or **Next Month**. The
+  month title, weekday names and first day of the week follow the selected locale. The inserted
+  calendar is editable text and a table.
+
+These controls initially use the publication language when supported, then the interface language.
+Available locales are US English, German (Germany), Spanish (Spain), French (France), Brazilian
+Portuguese and Simplified Chinese (China).
