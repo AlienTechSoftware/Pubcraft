@@ -57,6 +57,7 @@ craft-text = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0
 craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-csv = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
+craft-vcard = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-docx = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }

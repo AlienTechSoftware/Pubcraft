@@ -507,15 +507,9 @@ commands! {
         opt("email", Text, "<<My Email>>"),
     ] business;
 
-    "merge.load" Changes "Read the recipients from a CSV, text or Excel file; its first row names the fields" [PATH] |s, a| {
+    "merge.load" Changes "Read recipients from a vCard file or from a CSV, text or Excel list whose first row names the fields" [PATH] |s, a| {
         let path = Path::new(a.text("path")?);
-        let records = import::read_capped(path).and_then(|b| import::records_from_bytes(&b))?;
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-        let missing = s.change("Use List", |m| {
-            m.doc.mail_merge.load(records, name)?;
-            m.doc.mail_merge.folder = path.parent().map(Path::to_path_buf);
-            Ok::<_, String>(m.doc.gather_merge_pictures().1)
-        })?;
+        let (_, missing) = s.load_recipients(path)?;
         let mut all = recipients(&s.doc);
         all["pictures_missing"] = json!(missing);
         Ok(all)

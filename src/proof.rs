@@ -31,6 +31,11 @@ impl Default for Proofing {
 }
 
 impl Proofing {
+    #[cfg(test)]
+    pub(crate) fn from_test_folder(folder: PathBuf) -> Self {
+        Self { catalog: Some(Catalog::scan(std::slice::from_ref(&folder))), folder, ..Self::default() }
+    }
+
     fn catalog(&mut self) -> &Catalog {
         self.catalog.get_or_insert_with(|| Catalog::of_computer(&self.folder))
     }

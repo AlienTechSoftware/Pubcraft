@@ -1,5 +1,5 @@
-//! Bringing in text from Word, RTF and plain text files, and recipient lists from CSV and
-//! Excel files.
+//! Bringing in text from Word, RTF and plain text files, and recipient lists from CSV, Excel
+//! and vCard files.
 
 use std::path::Path;
 
@@ -40,7 +40,7 @@ impl Story {
 const MAX_TEXT_FILE: u64 = 512 << 20;
 
 pub const TEXT_EXTENSIONS: [&str; 8] = ["docx", "docm", "dotx", "doc", "dot", "rtf", "txt", "md"];
-pub const LIST_EXTENSIONS: [&str; 6] = ["csv", "tsv", "txt", "xlsx", "xlsm", "xls"];
+pub const LIST_EXTENSIONS: [&str; 7] = ["csv", "tsv", "txt", "xlsx", "xlsm", "xls", "vcf"];
 
 pub fn read_capped(path: &Path) -> Result<Vec<u8>, String> {
     let size = std::fs::metadata(path).map_err(|e| format!("The file could not be opened: {e}"))?.len();
@@ -380,6 +380,52 @@ pub fn records_from_bytes(bytes: &[u8]) -> Result<Vec<Vec<String>>, String> {
     let mut rows = craft_csv::records(&text, delim, '"', max_rows, max_cols);
     rows.retain(|r| r.iter().any(|c| !c.trim().is_empty()));
     if rows.is_empty() { Err("The file has no records.".to_owned()) } else { Ok(rows) }
+}
+
+/// The recipients in a local list, with a header row for the merge fields.
+pub fn read_recipient_list(path: &Path) -> Result<Vec<Vec<String>>, String> {
+    let bytes = read_capped(path)?;
+    if !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("vcf")) {
+        return records_from_bytes(&bytes);
+    }
+
+    let columns = [
+        "First Name",
+        "Last Name",
+        "Full Name",
+        "Email",
+        "Phone",
+        "Organization",
+        "Job Title",
+        "Street Address",
+        "City",
+        "State",
+        "ZIP Code",
+        "Country",
+    ];
+    let mut rows = vec![columns.map(str::to_owned).to_vec()];
+    for contact in craft_vcard::parse_bytes(&bytes) {
+        let address = contact.addresses.into_iter().next().unwrap_or_default();
+        let first_value = |values: Vec<craft_vcard::Labeled>| values.into_iter().next().map(|v| v.value).unwrap_or_default();
+        let row = [
+            contact.first,
+            contact.last,
+            contact.display_name,
+            first_value(contact.emails),
+            first_value(contact.phones),
+            contact.company,
+            contact.title,
+            address.street,
+            address.city,
+            address.region,
+            address.postal_code,
+            address.country,
+        ];
+        if row.iter().any(|v| !v.trim().is_empty()) {
+            rows.push(row.into());
+        }
+    }
+    if rows.len() == 1 { Err("The file has no records.".to_owned()) } else { Ok(rows) }
 }
 
 /// The first sheet with anything on it of an Excel 97 to 2003 workbook.

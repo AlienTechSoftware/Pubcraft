@@ -87,6 +87,7 @@ goes on (4 bytes), then an entry each with its length, name, number, place and s
 | `FDPC`, `FDPP` | Pages of 512 bytes with formatting of characters and paragraphs |
 | `TCD ` | Where each cell of a table's story ends |
 | `TOKN` | Page numbers and links |
+| `EOBJ` | Positions and identifiers of objects anchored in the text |
 
 A paragraph ends with 0D. Line breaks are 0B, or 0A in some files. The numbers of `TCD` are
 the places of the last character of each cell, except the last number, which is the length of the story.
@@ -129,8 +130,10 @@ number and how their adjustments become those of today's shapes.
 ## What is not read
 
 - Files of Publisher 98 and 2000
-- 3-D effects, and shadows in perspective
-- Lists that count in words or as 1st, 2nd; kinds of underline; more than one look in a cell of a table
-- BorderArt, forms and web objects, catalog and merge data, embedded objects other than their picture
+- Forms and web objects, catalog and merge data, embedded objects beyond their picture previews
 - Where Publisher keeps that a text box is not to be hyphenated: it is always taken to be
 - What files saved by other versions than 2019 do differently, if anything: none was at hand to compare
+
+The [Publisher 2019 fixtures](../crates/core/tests/fixtures/pub/) cover underline styles, numbering,
+drop caps, mixed formatting in cells, wrap sides, embedded pictures anchored in text, and picture
+backgrounds. They also cover imported bevel and 3-D depth, soft edges, shadows and reflections.

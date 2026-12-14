@@ -6,12 +6,12 @@
 
 1. **The rest of `.pub` files.** Most of what is on a page is read, but [not everything](pub-format.md#what-is-not-read),
    and Pubcraft cannot write them.
-2. **Languages of the interface.** English and five more (`i18n/`). No native speaker has checked the
-   translations, and dates and calendars are in English only.
-3. **What is on the page, told to screen readers.**
-4. **Hundreds of templates.** There are 12, and those you save yourself.
-5. **Stylistic sets and number styles of fonts**, textures, bevel and 3-D effects, your own BorderArt.
-6. **Objects of other programs, macros, scanning and online pictures.**
+2. **Dates and calendars in other languages.** The interface has English and five translations.
+   Native speakers have yet to review the translations.
+3. **Hundreds of templates.** There are 12, plus those you save yourself.
+4. **Ribbon customization and direct Outlook and Access connections.** Recipient lists can come from Excel,
+   delimited text or vCard files.
+5. **Objects of other programs, macros, scanning and online pictures.**
 
 ## Not proven
 
@@ -28,7 +28,8 @@
 - **PDF/A.** The files pass the checks of the library that writes them. No outside validator was run.
 - **Mail programs.** Messages follow the standards and are read back by other software. How each mail
   program shows them was not checked.
-- **Screen readers.** Buttons, tabs and fields are announced.
+- **Screen readers.** Automated tests inspect the accessibility tree for controls, page objects and the text caret.
+  Reading and editing with specific screen readers still needs hands-on testing.
 - **Very large publications.** There is no measured limit.
 
 ## Partly there

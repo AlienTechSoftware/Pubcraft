@@ -2,6 +2,7 @@
 //! clipboard. The window translates input into these calls and draws the result.
 
 use std::ops::Range;
+use std::path::Path;
 
 use crate::editor::{Editor, Move};
 use crate::hit;
@@ -179,6 +180,17 @@ impl Session {
     /// Make the next typing a step of its own.
     pub fn end_run(&mut self) {
         self.run = None;
+    }
+
+    /// Replace the recipient list in one undo step, returning its size and any missing picture files.
+    pub fn load_recipients(&mut self, path: &Path) -> Result<(usize, Vec<String>), String> {
+        let records = crate::import::read_recipient_list(path)?;
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        self.change("Use List", |m| {
+            let n = m.doc.mail_merge.load(records, name)?;
+            m.doc.mail_merge.folder = path.parent().map(Path::to_path_buf);
+            Ok((n, m.doc.gather_merge_pictures().1))
+        })
     }
 
     pub fn undo_label(&self) -> Option<&str> {

@@ -303,11 +303,17 @@ impl MailMergeState {
     pub fn value(&self, row: usize, name: &str) -> Option<String> {
         let r = self.rows.get(row)?;
         let get = |n: &str| self.column(n).and_then(|c| r.values.get(c)).map(|v| v.trim().to_owned()).unwrap_or_default();
-        let full = || format!("{} {}", get("First Name"), get("Last Name")).trim().to_owned();
+        let full = || {
+            let name = format!("{} {}", get("First Name"), get("Last Name"));
+            if name.trim().is_empty() { get("Full Name") } else { name.trim().to_owned() }
+        };
         match norm(name).as_str() {
             "recipientname" => Some(full()),
             "greetingline" => {
-                let first = get("First Name");
+                let mut first = get("First Name");
+                if first.is_empty() {
+                    first = get("Full Name");
+                }
                 Some(if first.is_empty() { "Dear Friend,".to_owned() } else { format!("Dear {first},") })
             }
             "addressblock" => {
@@ -316,7 +322,7 @@ impl MailMergeState {
                     let tail = format!("{} {}", get("State"), get("ZIP Code")).trim().to_owned();
                     city = [get("City"), tail].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
                 }
-                let lines = [full(), get("Organization"), get("Street Address"), city];
+                let lines = [full(), get("Organization"), get("Street Address"), city, get("Country")];
                 Some(lines.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"))
             }
             _ => self.column(name).map(|c| r.values.get(c).cloned().unwrap_or_default()),

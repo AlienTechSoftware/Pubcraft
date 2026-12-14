@@ -2,8 +2,9 @@
 
 1. Make the publication for one person. For labels, badges or cards choose the size of **one** of them
    under **Page Design > Size**.
-2. **Mailings > Select Recipients > Use a File** takes a CSV or Excel list whose first row names the
-   columns, or type them in. A new publication has three made-up people in it: delete them.
+2. Choose **Mailings > Select Recipients > Use an Existing List**. Open a CSV or Excel list whose first row
+   names the columns, or open a [vCard](https://datatracker.ietf.org/doc/html/rfc6350) (`.vcf`) exported
+   from your contacts. You can also type the recipients in and delete the three sample rows.
 3. Untick who should not get one. **Edit Recipients** sorts, filters and finds people listed twice.
 4. Put the caret where something from the list belongs, and **Mailings > Insert Merge Field**. *Address
    Block* and *Greeting Line* leave no gaps where the list has none.
@@ -11,6 +12,13 @@
 6. **Finish & Merge** prints, saves a PDF or makes a new publication with a page for each person.
 
 Many small ones on one sheet: under **File > Print** choose *Multiple pages per sheet* as the layout.
+
+## From your contacts
+
+Each contact in a `.vcf` file becomes one row. Pubcraft reads names, organization, job title, the
+first postal address, the first email address and the first phone number. Check the address and
+email in **Edit Recipients** when a contact has more than one of either. For a list from Outlook,
+export the contacts as a CSV and open the exported file.
 
 ## A different picture for everyone
 

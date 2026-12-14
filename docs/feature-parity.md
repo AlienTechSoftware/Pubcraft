@@ -10,7 +10,7 @@ what is missing. **No** means no.
 |---|---|---|
 | Open and save publications, recover after a crash | Yes, in Pubcraft's own `.pubx` | `saving_and_opening_brings_everything_back`, `damaged_files_are_put_right` |
 | Files of earlier versions | Yes | `version_0_1_files_open_with_everything_in_them` |
-| **Open Publisher's `.pub` files** | Partly: pages, masters, text, shapes, pictures, tables, groups and WordArt. [What is not read](pub-format.md#what-is-not-read). Files of Publisher 98 and 2000 are turned down | `words_come_with_their_looks`, `shapes_have_their_form_colour_and_line`, `tables_keep_cells_sizes_and_merges`, `pages_pictures_and_masters_are_there`, `damaged_files_do_no_harm` |
+| **Open Publisher's `.pub` files** | Partly. Imports pages, masters, text, shapes, pictures, tables, groups, WordArt and picture backgrounds from Publisher 2019 files. [Import gaps](pub-format.md#what-is-not-read) | `words_come_with_their_looks`, `shapes_have_their_form_colour_and_line`, `tables_keep_cells_sizes_and_merges`, `pages_pictures_and_masters_are_there`, `pictures_behind_pages_are_shown`, `damaged_files_do_no_harm` |
 | Save as `.pub` | No | |
 | Templates | Partly: 12, and any you save yourself. Publisher has hundreds, most of them online | `every_template_renders_with_ink_on_it`, `templates_are_clean` |
 | Change template | Yes | `changing_the_template_loses_nothing` |
@@ -29,7 +29,8 @@ what is missing. **No** means no.
 | Mixed fonts, sizes, colours and styles in one box | Yes | `formatting_splits_and_joins_spans` |
 | Font dialog: capitals, super- and subscript, spacing, scaling, highlight | Yes | `superscript_caps_and_tracking` |
 | Shadow, outline, engrave and emboss | Yes | `rich_text_prints_as_it_looks` |
-| Ligatures, stylistic sets, number styles | No: fonts' usual ligatures only | |
+| Ligatures, stylistic sets, number styles | Partly. Controls use the OpenType features available in the selected font | `letters_change_with_what_is_asked_of_the_font`, `every_text_option_can_be_scripted` |
+| Underline styles | Yes | `every_underline_is_drawn_its_own_way`, `every_underline_and_letter_form_is_read` |
 | Alignment, indents, spacing, line spacing | Yes | `alignment_places_lines`, `justified_lines_reach_both_edges_except_the_last` |
 | Bullets and numbering | Yes | `numbered_lists_count_and_bullets_hang`, `lists_end_with_an_empty_item` |
 | Tab stops: left, centred, right and decimal, with leaders | Yes | `tabs_go_to_their_own_stops`, `tab_stops_are_written_in_words` |
@@ -38,8 +39,9 @@ what is missing. **No** means no.
 | Columns, margins, vertical alignment, direction | Yes | `columns_fill_one_after_the_other`, `vertical_alignment_moves_text_down` |
 | Text fit: shrink, best fit, grow the box | Yes | `shrink_on_overflow_and_best_fit_fill_the_box` |
 | Drop caps | Yes | `drop_capital_pushes_the_first_lines_aside` |
-| Hyphenation | Partly: English | `hyphenation_breaks_long_words_with_a_hyphen` |
-| Text around objects | Yes: square, tight, top and bottom, and wrap points you can move | `text_runs_around_an_obstacle`, `text_keeps_to_the_wrap_points`, `text_wraps_only_around_objects_in_front` |
+| Hyphenation and languages within a story | Partly. Hyphenation uses the language of each passage where there are rules. Spell checking depends on installed dictionaries and the bundled English dictionary | `words_are_divided_by_the_rules_of_their_language`, `every_language_listed_has_hyphenation_rules`, `codes_are_not_checked_and_offsets_are_bytes` |
+| Text around objects | Yes. Square, tight, through, top and bottom, individual sides and movable wrap points | `text_keeps_to_the_chosen_side`, `text_goes_into_the_hollows_of_an_object`, `text_keeps_to_the_wrap_points`, `text_wraps_only_around_objects_in_front` |
+| Objects anchored in text | Yes. On the line or beside the passage | `an_object_on_the_line_makes_room_for_itself`, `an_object_beside_the_text_takes_the_edge`, `objects_in_text_stay_at_their_letter` |
 | Styles | Yes | `styles_use_the_publications_fonts_and_colours` |
 | Format painter | Yes | `the_brush_keeps_the_shape_and_its_words` |
 | Find and replace | Yes | `find_and_replace_everywhere` |
@@ -57,10 +59,10 @@ what is missing. **No** means no.
 | AutoShapes with yellow handles, and text in them | Yes | `every_autoshape_draws_something`, `yellow_handles_follow_the_pointer`, `shapes_take_text_and_lose_it_when_left_empty` |
 | Curves, freeforms and scribbles, and editing their points | Yes | `pens_draw_and_points_move`, `a_curve_goes_through_the_points_it_was_drawn_with` |
 | Connectors that follow what they join | Yes: straight, elbow and curved | `connectors_join_objects_and_follow_them`, `elbows_turn_at_right_angles_and_leave_the_right_way` |
-| Gradient, pattern and picture fills | Yes. No textures | `shapes_fills_and_effects_print_as_they_look`, `every_pattern_draws_both_colours` |
+| Gradient, pattern, texture and picture fills | Yes | `shapes_fills_and_effects_print_as_they_look`, `every_texture_is_its_own_and_meets_itself_at_the_edges`, `every_look_in_the_menus_can_be_picked_and_undone` |
 | Outlines, dashes, arrows | Yes | `shapes_fills_and_effects_print_as_they_look` |
 | Shadow, glow, reflection | Yes | `shadows_are_soft_and_one_colour` |
-| Bevel and 3-D | No | |
+| Bevel and 3-D | Yes. Bevel, depth, lighting and perspective controls | `a_bevel_is_light_towards_the_light_and_dark_away_from_it`, `seen_from_nearby_the_far_side_is_smaller`, `every_look_in_the_menus_can_be_picked_and_undone` |
 | Pictures: insert, paste, drop, change, swap, placeholders | Yes: PNG, JPEG, GIF, BMP, TIFF, WebP, EMF, WMF, CGM, PICT. EPS is drawn, or shows its preview | `large_pictures_fit_the_page`, `metafiles_are_drawings_with_a_size`, `an_eps_file_is_drawn_or_shows_its_preview`, `empty_picture_frames_show_on_screen_only` |
 | Crop, crop to shape, fit and fill | Yes | `cropping_keeps_what_is_left_in_place`, `impossible_crops_leave_something` |
 | Brightness, contrast, recolour, transparent colour, compress, reset | Yes | `brightness_contrast_and_transparent_colour`, `crop_and_recolour`, `compressing_shrinks_to_the_printed_size` |
@@ -68,7 +70,7 @@ what is missing. **No** means no.
 | Online pictures, scanner | No | |
 | WordArt | Yes | `every_wordart_warp_fills_its_box`, `word_art_styles_all_draw` |
 | Building blocks: page parts, calendars, borders, advertisements | Yes, and your own | `every_part_draws_on_the_page`, `a_kept_block_comes_back_the_same`, `calendars_start_on_the_right_weekday` |
-| BorderArt | Partly: 12 borders, none of your own | `shapes_fills_and_effects_print_as_they_look` |
+| BorderArt | Partly. Built-in borders and custom picture borders. Publisher's full gallery is absent | `shapes_fills_and_effects_print_as_they_look`, `every_look_in_the_menus_can_be_picked_and_undone` |
 | QR codes | Yes (not in Publisher) | `qr_codes_hold_their_text` |
 | Objects of other programs (OLE) | No | |
 
@@ -88,7 +90,7 @@ what is missing. **No** means no.
 |---|---|---|
 | Order, group, align, distribute, rotate, flip | Yes | `groups_move_turn_and_stack_together`, `aligning_and_spacing`, `flipping_twice_changes_nothing` |
 | Layout guides, ruler guides, snapping | Yes | `snapping_picks_the_nearest_line` |
-| Margins, orientation, backgrounds | Yes | `every_ribbon_button_can_be_pressed` |
+| Margins, orientation, backgrounds | Yes. Picture backgrounds can fill, stretch or tile across a page | `every_ribbon_button_can_be_pressed`, `a_picture_goes_behind_the_page_from_the_window` |
 | Colour schemes and your own | Yes | `colour_schemes_replace_only_their_own_colours` |
 | Font schemes | Yes | `styles_use_the_publications_fonts_and_colours` |
 | Scratch area, rulers, page navigation, Graphics Manager | Yes | `every_file_page_draws_in_every_theme` |
@@ -98,7 +100,7 @@ what is missing. **No** means no.
 
 | Feature | Pubcraft | Tests |
 |---|---|---|
-| Recipients: typed, CSV, Excel | Yes. No Outlook or Access | `lists_from_csv`, `numbers_and_dates_read_as_written` |
+| Recipients: typed, CSV, Excel and vCard | Partly. Direct Outlook and Access connections are missing | `lists_from_csv`, `numbers_and_dates_read_as_written`, `vcard_contacts_are_merge_recipients`, `dropping_a_vcard_opens_the_recipient_list` |
 | Sort, filter, duplicates | Yes | `filters_sorting_and_duplicates` |
 | Fields, address block, greeting line, preview | Yes | `fields_match_by_meaning_not_spelling`, `preview_steps_over_excluded_rows` |
 | Merge to the printer, PDF or a new publication | Yes | `merges_print_each_included_record`, `merging_to_a_new_publication_fills_in_every_record` |
@@ -114,7 +116,8 @@ what is missing. **No** means no.
 | Booklets, several pages or copies on a sheet, tiled posters | Yes | `booklets_fold_in_order`, `business_cards_fill_a_sheet`, `tiles_cover_the_whole_page` |
 | Crop marks and bleed, shades of grey | Yes | `crop_marks_grow_the_sheet_and_stay_off_the_page`, `grayscale_leaves_no_colour` |
 | CMYK, spot colours, separations | Yes. On one printing condition, coated paper (FOGRA39); no PANTONE names, as they are not free | `process_colours_look_the_same_and_keep_black_text_black`, `a_spot_colour_gets_a_plate_of_its_own`, `everything_can_be_printed_with_every_kind_of_ink` |
-| PDF with embedded fonts, links and bookmarks | Yes, and PDF/A-2b. No password | `every_template_prints_as_it_looks`, `a_pdf_can_be_made_for_a_press`, `sheets_reach_the_pdf` |
+| PDF with embedded fonts, links and bookmarks | Yes. Includes tagged PDF, PDF/A-2b and password protection for regular PDFs | `every_template_prints_as_it_looks`, `a_pdf_can_be_made_for_a_press`, `a_screen_reader_hears_headings_lists_tables_and_pictures`, `a_locked_pdf_opens_with_its_password_only` |
+| XPS and PostScript | Yes | `an_xps_document_holds_pages_fonts_and_words`, `postscript_draws_the_pages` |
 | Pictures of pages | Yes: PNG, JPEG, TIFF, BMP, GIF | `pictures_have_the_right_size_and_resolution` |
 | Web page | Yes, one file | `web_pages_hold_their_text_safely` |
 | Word, RTF and text | Yes, the text and tables | `word_export_comes_back_with_its_formatting` |
@@ -129,6 +132,6 @@ what is missing. **No** means no.
 | Customising shortcuts and the quick access bar | Yes | `shortcuts_can_be_changed` |
 | Customising the ribbon | No | |
 | Automation | Yes, its own: command line, control channel, MCP server | `a_publication_is_made_changed_and_exported_in_a_shell`, `scripts_reach_the_window`, `a_card_is_made_looked_at_and_saved_through_the_tools` |
-| Screen readers | Partly: controls are announced, the page's contents are not | |
+| Screen readers | Partly. Controls and page objects are exposed, including the text and caret in an edited story. Use with individual screen readers still needs checking | `a_screen_reader_is_told_what_is_on_the_page` |
 | Languages of the interface | Partly: English, German, Spanish, French, Brazilian Portuguese and Simplified Chinese. No native speaker has checked the translations | `every_word_on_the_screen_can_be_translated`, `every_catalog_can_be_read_and_has_the_same_texts` |
 | Macros (VBA), COM add-ins | No | |

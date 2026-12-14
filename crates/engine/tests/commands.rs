@@ -143,6 +143,36 @@ fn a_mail_merge_from_a_list_to_a_pdf() {
 }
 
 #[test]
+fn vcard_contacts_are_merge_recipients() {
+    let dir = tempfile::tempdir().unwrap();
+    let list = dir.path().join("contacts.VCF");
+    std::fs::write(
+        &list,
+        concat!(
+            "BEGIN:VCARD\r\nVERSION:2.1\r\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:M=C3=BCller;J=C3=BCrgen\r\n",
+            "ORG:Print Shop\r\nADR;WORK:;;Gartenweg 12;Berlin;;10115;Germany\r\nEMAIL:j@example.org\r\nEND:VCARD\r\n",
+            "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Print Guild\r\nTEL;VALUE=uri:tel:+1-202-555-0100\r\nEND:VCARD\r\n",
+        ),
+    )
+    .unwrap();
+    let mut s = session(TemplateKind::BlankLetter);
+    let before = s.doc.mail_merge.clone();
+    let path = format!("path={}", list.display());
+    assert_eq!(ok(&mut s, "merge.load", &[&path])["recipients"], 2);
+    assert_eq!(s.doc.mail_merge.value(0, "Email").as_deref(), Some("j@example.org"));
+    assert_eq!(s.doc.mail_merge.value(0, "Address Block").as_deref(), Some("Jürgen Müller\nPrint Shop\nGartenweg 12\nBerlin, 10115\nGermany"));
+    assert_eq!(s.doc.mail_merge.value(1, "Recipient Name").as_deref(), Some("Print Guild"));
+    assert_eq!(s.doc.mail_merge.value(1, "Phone").as_deref(), Some("+1-202-555-0100"));
+
+    let imported = s.doc.mail_merge.clone();
+    std::fs::write(&list, "not a contact file").unwrap();
+    err(&mut s, "merge.load", &[&path]);
+    assert_eq!(s.doc.mail_merge, imported);
+    ok(&mut s, "publication.undo", &[]);
+    assert_eq!(s.doc.mail_merge, before);
+}
+
+#[test]
 fn files_are_not_written_over_unasked() {
     let dir = tempfile::tempdir().unwrap();
     let file = |n: &str| format!("path={}", dir.path().join(n).display());

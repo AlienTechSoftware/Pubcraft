@@ -222,7 +222,7 @@ impl App {
                 d.set_title(tr("Insert Picture")).add_filter("Pictures", &pictures)
             }
             Purpose::TextFile => d.set_title(tr("Insert Text File")).add_filter("Word, rich text and text files", &import::TEXT_EXTENSIONS),
-            Purpose::Recipients => d.set_title(tr("Recipient List")).add_filter("Excel and text lists", &import::LIST_EXTENSIONS),
+            Purpose::Recipients => d.set_title(tr("Recipient List")).add_filter(tr("Recipient List"), &import::LIST_EXTENSIONS),
             Purpose::MailFolder(_) => d.set_title(tr("Folder for the Messages")),
             Purpose::Export(how) => {
                 save = true;
@@ -397,17 +397,7 @@ impl App {
     }
 
     fn load_recipients(&mut self, path: &Path) {
-        let records = import::read_capped(path).and_then(|b| import::records_from_bytes(&b));
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-        let folder = path.parent().map(Path::to_path_buf);
-        let loaded = records.and_then(|r| {
-            self.s.change("Use List", |m| {
-                let n = m.doc.mail_merge.load(r, name)?;
-                m.doc.mail_merge.folder = folder;
-                Ok::<_, String>((n, m.doc.gather_merge_pictures().1))
-            })
-        });
-        match loaded {
+        match self.s.load_recipients(path) {
             Ok((n, missing)) => {
                 self.say(trn(n, "{n} recipient", "{n} recipients"));
                 self.pictures_missing(&missing);
@@ -540,7 +530,7 @@ impl App {
             let purpose = match ext.as_str() {
                 "pubx" | "pub" => Purpose::Open,
                 e if import::TEXT_EXTENSIONS.contains(&e) => Purpose::TextFile,
-                "csv" | "tsv" | "xlsx" | "xlsm" | "xls" => Purpose::Recipients,
+                e if import::LIST_EXTENSIONS.contains(&e) => Purpose::Recipients,
                 _ => Purpose::Picture,
             };
             self.file_chosen(&purpose, &path);

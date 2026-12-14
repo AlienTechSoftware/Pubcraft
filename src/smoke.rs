@@ -782,20 +782,57 @@ fn look_at_everything(w: &mut Window, see: &mut dyn FnMut(&FullOutput)) {
 }
 
 #[test]
+fn dropping_a_vcard_opens_the_recipient_list() {
+    #[derive(Debug)]
+    struct DroppedPath(std::path::PathBuf);
+    impl egui::DroppedFile for DroppedPath {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            pubcraft_core::import::read_capped(&self.0)
+        }
+    }
+
+    let mut w = Window::new("template=blankletter,tab=mailings");
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("contacts.vcf");
+    std::fs::write(&path, "BEGIN:VCARD\nVERSION:3.0\nFN:Ada King\nN:King;Ada;;;\nEMAIL:ada@example.org\nEND:VCARD\n").unwrap();
+    w.ctx.input_mut(|i| i.raw.dropped_files.push(std::sync::Arc::new(DroppedPath(path))));
+    w.app.take_drops();
+    assert_eq!(w.app.s.doc.mail_merge.rows.len(), 1);
+    assert!(matches!(w.app.dialogs.last(), Some(crate::dialogs::Dialog::Recipients { .. })));
+    let out = w.frames(2);
+    let mut shown = std::collections::BTreeSet::new();
+    out.shapes.iter().for_each(|s| texts(&s.shape, &mut shown));
+    assert!(shown.contains("ada@example.org"), "{shown:?}");
+}
+
+#[test]
 fn every_word_on_the_screen_can_be_translated() {
     let mut w = everything();
+    // Spelling suggestions are document data. Use a fixed dictionary so the audit still opens
+    // the spelling dialog and can identify its data on any runner.
+    let dictionaries = tempfile::tempdir().unwrap();
+    let dictionary_word = "Prescreening";
+    std::fs::write(dictionaries.path().join("en_US.aff"), "SET UTF-8\n").unwrap();
+    std::fs::write(dictionaries.path().join("en_US.dic"), format!("1\n{dictionary_word}\n")).unwrap();
+    w.app.proof = crate::proof::Proofing::from_test_folder(dictionaries.path().to_owned());
+    w.app.s.doc.settings.language = "en-US".into();
+    assert!(w.app.proof.can_check(&w.app.s.doc));
     let mine = serde_json::to_string(&w.app.s.doc).unwrap() + &serde_json::to_string(&pubcraft_core::model::BusinessInfo::default()).unwrap();
     crate::lang::set("pseudo");
     w.app.prefs.show_classic_menu = true;
     let mut seen = std::collections::BTreeSet::new();
     look_at_everything(&mut w, &mut |out| out.shapes.iter().for_each(|s| texts(&s.shape, &mut seen)));
     crate::lang::set("en");
-    // Names of keys, fonts, files and the program, synonyms found, and what stands for the user's own words.
+    // Names of keys, fonts, files and the program, and placeholders for document text.
     let names = "Pubcraft DPI BMP GIF JPG PNG TIF WordArt Wordart https Hello Segoe Calibri Sans January December Monday pubx Untitled Your Text Here \
-        printmaking imprinters Ctrl Shift Alt Super Ins Del Home End PgUp PgDn Esc Space Backspace Enter Tab Caps Lock";
+        Ctrl Shift Alt Super Ins Del Home End PgUp PgDn Esc Space Backspace Enter Tab Caps Lock";
     // This computer's own printers.
     let mine = w.app.print.printers.iter().fold(mine, |all, p| all + &p.name + &p.label);
-    let known = |word: &str| word.chars().count() < 3 || mine.contains(word) || names.contains(word);
+    let known = |word: &str| word.chars().count() < 3 || mine.contains(word) || names.contains(word) || word.eq_ignore_ascii_case(dictionary_word);
     let plain: Vec<String> = seen.iter().filter(|t| !unmarked(t).split(|c: char| !c.is_alphabetic()).all(known)).cloned().collect();
     assert!(plain.is_empty(), "not given to lang::tr:\n{}", plain.join("\n"));
 

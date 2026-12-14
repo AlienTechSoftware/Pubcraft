@@ -743,7 +743,7 @@ Set the business information that <<My Name>> and its like stand for (changes th
 
 ### `merge.load`
 
-Read the recipients from a CSV, text or Excel file; its first row names the fields (changes the publication)
+Read recipients from a vCard file or from a CSV, text or Excel list whose first row names the fields (changes the publication)
 
 | Parameter | Holds | Meaning |
 |---|---|---|
