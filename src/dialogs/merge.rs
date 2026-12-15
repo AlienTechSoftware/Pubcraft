@@ -116,6 +116,10 @@ impl App {
                     self.dialogs.push(Dialog::mail(&self.s.doc, true));
                     act = Act::Close;
                 }
+                if ui.button(tr("Send E-mail Merge...")).clicked() {
+                    self.dialogs.push(Dialog::mail_delivery(&self.s.doc, None));
+                    act = Act::Close;
+                }
                 if ui.button(tr("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) { Act::Close } else { act }
             }
             Dialog::Mail { options: o, merge } => {
@@ -156,6 +160,11 @@ impl App {
                 if a == Some(true) {
                     let o = o.clone();
                     self.ask_file(if *merge { Purpose::MailFolder(o) } else { Purpose::Export(ExportAs::Mail(o)) });
+                }
+                if *merge && ui.add_enabled(ready, egui::Button::new(tr("Review & Send..."))).clicked() {
+                    let o = (**o).clone();
+                    self.dialogs.push(Dialog::mail_delivery(&self.s.doc, Some(o)));
+                    return Act::Close;
                 }
                 close(a)
             }

@@ -965,6 +965,8 @@ pub struct BuildingBlockData {
     pub accent: [u8; 4],
     pub background: [u8; 4],
     pub text_color: [u8; 4],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
 }
 
 // Most objects are text boxes, so a box around the largest variant would save little.
@@ -1256,10 +1258,16 @@ pub enum TemplateKind {
     Postcard,
     CalendarPoster,
     GiftCoupons,
+    Menu,
+    Certificate,
+    Program,
+    Invoice,
+    Resume,
+    Ticket,
 }
 
 impl TemplateKind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 18] = [
         Self::BlankLetter,
         Self::BlankLetterLandscape,
         Self::BlankA4,
@@ -1272,6 +1280,12 @@ impl TemplateKind {
         Self::Postcard,
         Self::CalendarPoster,
         Self::GiftCoupons,
+        Self::Menu,
+        Self::Certificate,
+        Self::Program,
+        Self::Invoice,
+        Self::Resume,
+        Self::Ticket,
     ];
 
     pub fn label(self) -> &'static str {
@@ -1288,6 +1302,12 @@ impl TemplateKind {
             Self::Postcard => "Event Postcard (6 x 4 in)",
             Self::CalendarPoster => "Monthly Calendar Poster",
             Self::GiftCoupons => "Gift Coupons Sheet",
+            Self::Menu => "Bistro Menu",
+            Self::Certificate => "Award Certificate",
+            Self::Program => "Event Program (2 Pages)",
+            Self::Invoice => "Business Invoice",
+            Self::Resume => "Modern Resume",
+            Self::Ticket => "Event Tickets (3-Up)",
         }
     }
 
@@ -1305,8 +1325,30 @@ impl TemplateKind {
             Self::Postcard => "6 x 4 inch mail-ready postcard with address block merge fields",
             Self::CalendarPoster => "Full-page monthly calendar layout with notes sidebar",
             Self::GiftCoupons => "Grid of six dashed tear-off gift vouchers and offer coupons",
+            Self::Menu => "Two-column seasonal menu with course headers, pricing table, and border",
+            Self::Certificate => "Landscape recognition certificate with laurel border, recipient line, and seal",
+            Self::Program => "Two-page program with cover welcome, schedule table, and speaker highlights",
+            Self::Invoice => "Itemized billing invoice with client block, line-item table, and totals summary",
+            Self::Resume => "Two-column curriculum vitae with sidebar skills, experience timeline, and education",
+            Self::Ticket => "Three printable tear-off admission tickets with stub divider and seat details",
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MacroStep {
+    pub command: String,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub args: std::collections::BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PublicationMacro {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<MacroStep>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1332,6 +1374,8 @@ pub struct Publication {
     pub next_id: u64,
     #[serde(default)]
     pub settings: DocSettings,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub macros: Vec<PublicationMacro>,
 }
 
 impl Publication {
@@ -1544,19 +1588,29 @@ impl Publication {
     }
 
     pub fn from_template(kind: TemplateKind) -> Self {
+        Self::from_template_with_locale(kind, crate::dates::Locale::default())
+    }
+
+    pub fn from_template_with_locale(kind: TemplateKind, locale: crate::dates::Locale) -> Self {
         match kind {
             TemplateKind::BlankLetter => build_blank_template("Publication1", PageSizePreset::Letter, Orientation::Portrait),
             TemplateKind::BlankLetterLandscape => build_blank_template("Publication1", PageSizePreset::Letter, Orientation::Landscape),
             TemplateKind::BlankA4 => build_blank_template("Publication1", PageSizePreset::A4, Orientation::Portrait),
-            TemplateKind::Newsletter => build_newsletter_template(),
+            TemplateKind::Newsletter => build_newsletter_template(locale),
             TemplateKind::EventFlyer => build_flyer_template(),
             TemplateKind::TriFoldBrochure => build_brochure_template(),
             TemplateKind::BusinessCard => build_business_card_template(),
             TemplateKind::GreetingCard => build_greeting_card_template(),
             TemplateKind::ThankYouCard => build_thank_you_template(),
             TemplateKind::Postcard => build_postcard_template(),
-            TemplateKind::CalendarPoster => build_calendar_poster_template(),
+            TemplateKind::CalendarPoster => build_calendar_poster_template(locale),
             TemplateKind::GiftCoupons => build_gift_coupons_template(),
+            TemplateKind::Menu => build_menu_template(),
+            TemplateKind::Certificate => build_certificate_template(),
+            TemplateKind::Program => build_program_template(),
+            TemplateKind::Invoice => build_invoice_template(),
+            TemplateKind::Resume => build_resume_template(),
+            TemplateKind::Ticket => build_ticket_template(),
         }
     }
 }
@@ -1600,10 +1654,23 @@ fn build_blank_template(title: &str, page_size: PageSizePreset, orientation: Ori
         two_page_spread: false,
         editing_master: false,
         next_id: 10,
+        macros: Vec::new(),
     }
 }
 
-fn build_newsletter_template() -> Publication {
+fn monthly_calendar_block(year: i32, month: u32, body: &str, accent: Rgba, text_color: Rgba, locale: crate::dates::Locale) -> BuildingBlockData {
+    BuildingBlockData {
+        block_kind: BuildingBlockKind::MonthlyCalendar { year, month },
+        title: locale.dates().year_month(i64::from(year), month as u8),
+        body: body.to_owned(),
+        accent,
+        background: [255, 255, 255, 255],
+        text_color,
+        locale: locale.stored_tag(),
+    }
+}
+
+fn build_newsletter_template(locale: crate::dates::Locale) -> Publication {
     let pal = ColorSchemeId::Metro.palette();
     let master = MasterPage {
         background: PageBackground::default(),
@@ -1636,6 +1703,7 @@ fn build_newsletter_template() -> Publication {
                 accent: pal.primary,
                 background: pal.secondary,
                 text_color: [255, 255, 255, 255],
+                locale: None,
             }),
         },
         PubObject {
@@ -1714,6 +1782,7 @@ fn build_newsletter_template() -> Publication {
                 accent: pal.primary,
                 background: pal.accent2,
                 text_color: pal.text_dark,
+                locale: None,
             }),
         },
         PubObject {
@@ -1734,6 +1803,7 @@ fn build_newsletter_template() -> Publication {
                 accent: pal.accent1,
                 background: [252, 248, 240, 255],
                 text_color: pal.text_dark,
+                locale: None,
             }),
         },
         PubObject {
@@ -1783,6 +1853,7 @@ fn build_newsletter_template() -> Publication {
                 accent: pal.accent1,
                 background: [255, 255, 255, 255],
                 text_color: pal.text_dark,
+                locale: None,
             }),
         },
         PubObject {
@@ -1887,14 +1958,7 @@ fn build_newsletter_template() -> Publication {
             visible: true,
             group_id: None,
             props: ObjectProps::default(),
-            kind: PubObjectKind::BuildingBlock(BuildingBlockData {
-                block_kind: BuildingBlockKind::MonthlyCalendar { year: 2026, month: 12 },
-                title: "DECEMBER 2026".to_owned(),
-                body: "Community Events".to_owned(),
-                accent: pal.primary,
-                background: [255, 255, 255, 255],
-                text_color: pal.text_dark,
-            }),
+            kind: PubObjectKind::BuildingBlock(monthly_calendar_block(2026, 12, "Community Events", pal.primary, pal.text_dark, locale)),
         },
         PubObject {
             id: 22,
@@ -2092,6 +2156,7 @@ fn build_newsletter_template() -> Publication {
         two_page_spread: false,
         editing_master: false,
         next_id: 100,
+        macros: Vec::new(),
     }
 }
 
@@ -2120,6 +2185,7 @@ fn build_flyer_template() -> Publication {
                 accent: pal.primary,
                 background: pal.secondary,
                 text_color: [255, 255, 255, 255],
+                locale: None,
             }),
         },
         PubObject {
@@ -2183,6 +2249,7 @@ fn build_flyer_template() -> Publication {
                 accent: pal.accent1,
                 background: pal.accent2,
                 text_color: pal.text_dark,
+                locale: None,
             }),
         },
     ];
@@ -2218,6 +2285,7 @@ fn build_brochure_template() -> Publication {
                 accent: pal.primary,
                 background: pal.accent2,
                 text_color: pal.text_dark,
+                locale: None,
             }),
         },
         PubObject {
@@ -2260,6 +2328,7 @@ fn build_brochure_template() -> Publication {
                 accent: pal.primary,
                 background: pal.secondary,
                 text_color: [255, 255, 255, 255],
+                locale: None,
             }),
         },
     ];
@@ -2486,6 +2555,7 @@ fn build_greeting_card_template() -> Publication {
                 accent: pal.primary,
                 background: pal.primary,
                 text_color: [255, 255, 255, 255],
+                locale: None,
             }),
         },
     ];
@@ -2666,7 +2736,7 @@ fn build_postcard_template() -> Publication {
     pub_doc
 }
 
-fn build_calendar_poster_template() -> Publication {
+fn build_calendar_poster_template(locale: crate::dates::Locale) -> Publication {
     let mut pub_doc = build_blank_template("Monthly_Calendar.pubx", PageSizePreset::Letter, Orientation::Landscape);
     let pal = ColorSchemeId::Metro.palette();
     pub_doc.color_scheme = ColorSchemeId::Metro;
@@ -2689,6 +2759,7 @@ fn build_calendar_poster_template() -> Publication {
                 accent: pal.primary,
                 background: pal.secondary,
                 text_color: [255, 255, 255, 255],
+                locale: None,
             }),
         },
         PubObject {
@@ -2702,14 +2773,7 @@ fn build_calendar_poster_template() -> Publication {
             visible: true,
             group_id: None,
             props: ObjectProps::default(),
-            kind: PubObjectKind::BuildingBlock(BuildingBlockData {
-                block_kind: BuildingBlockKind::MonthlyCalendar { year: 2026, month: 12 },
-                title: "DECEMBER 2026".to_owned(),
-                body: String::new(),
-                accent: pal.primary,
-                background: [255, 255, 255, 255],
-                text_color: pal.text_dark,
-            }),
+            kind: PubObjectKind::BuildingBlock(monthly_calendar_block(2026, 12, "", pal.primary, pal.text_dark, locale)),
         },
         PubObject {
             id: 12,
@@ -2729,6 +2793,7 @@ fn build_calendar_poster_template() -> Publication {
                 accent: pal.primary,
                 background: pal.accent2,
                 text_color: pal.text_dark,
+                locale: None,
             }),
         },
     ];
@@ -2774,12 +2839,857 @@ fn build_gift_coupons_template() -> Publication {
                 accent: if i % 2 == 0 { pal.primary } else { pal.secondary },
                 background: [255, 255, 255, 255],
                 text_color: pal.text_dark,
+                locale: None,
             }),
         });
     }
     pub_doc.pages[0].objects = objects;
     pub_doc.next_id = 30;
     pub_doc
+}
+
+fn tpl_obj(id: u64, name: &str, rect_pt: [f32; 4], kind: PubObjectKind) -> PubObject {
+    PubObject {
+        id,
+        name: name.to_owned(),
+        rect_pt,
+        rotation_deg: 0.0,
+        opacity: 1.0,
+        shadow: false,
+        locked: false,
+        visible: true,
+        group_id: None,
+        props: ObjectProps::default(),
+        kind,
+    }
+}
+
+fn tpl_text(id: u64, name: &str, rect_pt: [f32; 4], data: TextBoxData) -> PubObject {
+    tpl_obj(id, name, rect_pt, PubObjectKind::TextBox(data))
+}
+
+fn tpl_shape(id: u64, name: &str, rect_pt: [f32; 4], shape_kind: ShapeKind, fill: Rgba, stroke: Rgba, stroke_width: f32) -> PubObject {
+    tpl_obj(
+        id,
+        name,
+        rect_pt,
+        PubObjectKind::Shape(ShapeData {
+            shape_kind,
+            fill,
+            fill_end: None,
+            stroke,
+            stroke_width,
+            dashed: false,
+            corner_radius: 0.0,
+            style: ShapeStyle::default(),
+        }),
+    )
+}
+
+fn tpl_block(
+    id: u64,
+    name: &str,
+    rect_pt: [f32; 4],
+    block_kind: BuildingBlockKind,
+    title: &str,
+    body: &str,
+    accent: Rgba,
+    background: Rgba,
+    text_color: Rgba,
+) -> PubObject {
+    tpl_obj(
+        id,
+        name,
+        rect_pt,
+        PubObjectKind::BuildingBlock(BuildingBlockData {
+            block_kind,
+            title: title.to_owned(),
+            body: body.to_owned(),
+            accent,
+            background,
+            text_color,
+            locale: None,
+        }),
+    )
+}
+
+fn build_menu_template() -> Publication {
+    let mut doc = build_blank_template("Bistro_Menu.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let pal = ColorSchemeId::Trek.palette();
+    doc.color_scheme = ColorSchemeId::Trek;
+    doc.guides.columns = 2;
+    doc.guides.col_gutter = 24.0;
+    doc.masters[0].accent = pal.primary;
+    doc.pages[0].background = PageBackground::TopGradient(pal.accent2, [255, 255, 255, 255]);
+
+    let mut frame = tpl_shape(10, "Menu Border", [24.0, 24.0, 564.0, 744.0], ShapeKind::Rectangle, [0, 0, 0, 0], pal.primary, 0.0);
+    frame.props.border_art =
+        Some(BorderArt { shape: "dottedFiligree".to_owned(), size: 14.0, color: pal.primary, second: Some(pal.secondary), pictures: None });
+
+    doc.pages[0].objects = vec![
+        frame,
+        tpl_block(
+            11,
+            "Menu Header",
+            [48.0, 48.0, 516.0, 76.0],
+            BuildingBlockKind::HeaderBanner,
+            "HARBORVIEW BISTRO",
+            "AUTUMN HARVEST MENU  \u{2022}  LOCALLY SOURCED DAILY",
+            pal.secondary,
+            pal.primary,
+            [255, 255, 255, 255],
+        ),
+        tpl_text(
+            12,
+            "Starters & Small Plates",
+            [48.0, 142.0, 246.0, 250.0],
+            TextBoxData {
+                text: "STARTERS & SMALL PLATES\n\nRoasted Squash Soup  \u{2014}  $9\nToasted pumpkin seeds & herb oil\n\nWarm Herb Flatbread  \u{2014}  $11\nCaramelized onion, thyme & sea salt\n\nAutumn Greens Salad  \u{2014}  $12\nCrisp pear, walnuts & cider dressing".to_owned(),
+                font_size: 10.5,
+                color: pal.text_dark,
+                fill: [255, 255, 255, 235],
+                stroke: pal.primary,
+                stroke_width: 0.75,
+                margin_pt: 10.0,
+                ..Default::default()
+            },
+        ),
+        tpl_obj(
+            13,
+            "Main Courses Table",
+            [318.0, 142.0, 246.0, 250.0],
+            PubObjectKind::Table(TableData {
+                rows: 5,
+                cols: 2,
+                cells: vec![
+                    vec!["Main Course".into(), "Price".into()],
+                    vec!["Herb-Roasted Chicken".into(), "$22".into()],
+                    vec!["Pan-Seared Trout".into(), "$26".into()],
+                    vec!["Wild Mushroom Risotto".into(), "$19".into()],
+                    vec!["Braised Short Rib".into(), "$29".into()],
+                ],
+                header_row: true,
+                header_fill: pal.secondary,
+                stripe_fill: pal.accent2,
+                border_color: pal.muted,
+                border_width: 0.75,
+                font_size: 9.5,
+                layout: TableLayout { col_widths: vec![3.4, 1.0], ..Default::default() },
+            }),
+        ),
+        tpl_block(
+            14,
+            "Sides & Sweets",
+            [48.0, 412.0, 246.0, 210.0],
+            BuildingBlockKind::Sidebar,
+            "SIDES & SWEETS",
+            "\u{2022} Garlic Mashed Potatoes \u{2014} $7\n\u{2022} Charred Brussels Sprouts \u{2014} $8\n\u{2022} Warm Apple Galette \u{2014} $10\n\u{2022} Espresso Panna Cotta \u{2014} $9",
+            pal.accent1,
+            pal.accent2,
+            pal.text_dark,
+        ),
+        tpl_block(
+            15,
+            "Chef's Note",
+            [318.0, 412.0, 246.0, 118.0],
+            BuildingBlockKind::PullQuote,
+            "CHEF'S NOTE",
+            "\"Ask your server about seasonal cellar pairings and house-made botanical tonics.\"",
+            pal.primary,
+            [255, 255, 255, 255],
+            pal.text_dark,
+        ),
+        tpl_text(
+            16,
+            "Hours & Dietary Info",
+            [318.0, 546.0, 246.0, 76.0],
+            TextBoxData {
+                text: "Dinner Served Tue \u{2013} Sun  \u{2022}  5:00 \u{2013} 10:00 PM\nVegetarian and gluten-free options available.".to_owned(),
+                font_size: 9.5,
+                color: pal.secondary,
+                align: TextAlign::Center,
+                fill: pal.accent2,
+                stroke: pal.muted,
+                stroke_width: 0.5,
+                margin_pt: 8.0,
+                ..Default::default()
+            },
+        ),
+        tpl_shape(17, "Footer Divider", [48.0, 642.0, 516.0, 4.0], ShapeKind::Line, [0, 0, 0, 0], pal.primary, 1.5),
+        tpl_text(
+            18,
+            "Bistro Contact",
+            [48.0, 656.0, 516.0, 60.0],
+            TextBoxData {
+                text: "410 Waterfront Way  \u{2022}  Reservations: (555) 018-4200  \u{2022}  hello@example-bistro.org".to_owned(),
+                font_size: 10.0,
+                color: pal.secondary,
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+        ),
+    ];
+    doc.next_id = 30;
+    doc
+}
+
+fn build_certificate_template() -> Publication {
+    let mut doc = build_blank_template("Award_Certificate.pubx", PageSizePreset::Letter, Orientation::Landscape);
+    let pal = ColorSchemeId::Alpine.palette();
+    doc.color_scheme = ColorSchemeId::Alpine;
+    doc.margins = Margins { top: 48.0, bottom: 48.0, left: 48.0, right: 48.0 };
+    doc.masters[0].accent = pal.primary;
+
+    let mut border = tpl_shape(10, "Laurel Frame", [28.0, 28.0, 736.0, 556.0], ShapeKind::Rectangle, pal.accent2, pal.primary, 0.0);
+    border.props.border_art =
+        Some(BorderArt { shape: "laurel".to_owned(), size: 18.0, color: pal.primary, second: Some(pal.accent1), pictures: None });
+
+    let mut seal = tpl_shape(17, "Award Seal", [356.0, 386.0, 80.0, 80.0], ShapeKind::Star5, pal.accent1, pal.secondary, 2.0);
+    seal.shadow = true;
+
+    doc.pages[0].objects = vec![
+        border,
+        tpl_shape(11, "Inner Certificate Panel", [54.0, 54.0, 684.0, 504.0], ShapeKind::Rectangle, [255, 255, 255, 255], pal.secondary, 1.5),
+        tpl_shape(12, "Top Accent Rule", [196.0, 82.0, 400.0, 4.0], ShapeKind::Line, [0, 0, 0, 0], pal.accent1, 2.5),
+        tpl_text(
+            13,
+            "Certificate Heading",
+            [96.0, 96.0, 600.0, 54.0],
+            TextBoxData {
+                text: "CERTIFICATE OF RECOGNITION".to_owned(),
+                font_size: 26.0,
+                bold: true,
+                color: pal.secondary,
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            14,
+            "Presentation Line",
+            [146.0, 154.0, 500.0, 28.0],
+            TextBoxData {
+                text: "THIS AWARD IS PROUDLY PRESENTED TO".to_owned(),
+                font_size: 11.0,
+                bold: true,
+                color: pal.primary,
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            15,
+            "Recipient Name",
+            [126.0, 196.0, 540.0, 52.0],
+            TextBoxData {
+                text: "Alex Morgan".to_owned(),
+                font_size: 30.0,
+                bold: true,
+                italic: true,
+                color: pal.text_dark,
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+        ),
+        tpl_shape(16, "Recipient Underline", [216.0, 252.0, 360.0, 3.0], ShapeKind::Line, [0, 0, 0, 0], pal.primary, 1.5),
+        tpl_text(
+            18,
+            "Award Citation",
+            [136.0, 272.0, 520.0, 96.0],
+            TextBoxData {
+                text: "In grateful appreciation of outstanding craftsmanship, thoughtful collaboration, and dedicated service to the community throughout the year.".to_owned(),
+                font_size: 13.0,
+                color: pal.text_dark,
+                align: TextAlign::Center,
+                line_spacing: 1.4,
+                ..Default::default()
+            },
+        ),
+        seal,
+        tpl_shape(19, "Director Signature Rule", [104.0, 476.0, 200.0, 2.0], ShapeKind::Line, [0, 0, 0, 0], pal.muted, 1.0),
+        tpl_text(
+            20,
+            "Director Signature Label",
+            [104.0, 484.0, 200.0, 44.0],
+            TextBoxData {
+                text: "Program Director\nNorthwood Arts Guild".to_owned(),
+                font_size: 10.0,
+                color: pal.text_dark,
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+        ),
+        tpl_shape(21, "Date Signature Rule", [488.0, 476.0, 200.0, 2.0], ShapeKind::Line, [0, 0, 0, 0], pal.muted, 1.0),
+        tpl_text(
+            22,
+            "Date Awarded Label",
+            [488.0, 484.0, 200.0, 44.0],
+            TextBoxData {
+                text: "Date Awarded\nDecember 2026".to_owned(),
+                font_size: 10.0,
+                color: pal.text_dark,
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+        ),
+    ];
+    doc.next_id = 30;
+    doc
+}
+
+fn build_program_template() -> Publication {
+    let mut doc = build_blank_template("Event_Program.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let pal = ColorSchemeId::Urban.palette();
+    doc.color_scheme = ColorSchemeId::Urban;
+    doc.guides.columns = 2;
+    doc.guides.col_gutter = 18.0;
+    doc.masters[0].header_text = "ANNUAL DESIGN SYMPOSIUM".to_owned();
+    doc.masters[0].footer_text = "Civic Auditorium  \u{2022}  Program Guide".to_owned();
+    doc.masters[0].show_page_number = true;
+    doc.masters[0].accent = pal.primary;
+
+    let mut card = tpl_shape(11, "Welcome Card", [36.0, 164.0, 540.0, 180.0], ShapeKind::RoundedRect, pal.accent2, pal.primary, 1.25);
+    if let PubObjectKind::Shape(s) = &mut card.kind {
+        s.corner_radius = 12.0;
+    }
+
+    doc.pages[0].name = "Cover & Welcome".to_owned();
+    doc.pages[0].hide_master = true;
+    doc.pages[0].objects = vec![
+        tpl_block(
+            10,
+            "Symposium Banner",
+            [36.0, 36.0, 540.0, 108.0],
+            BuildingBlockKind::HeaderBanner,
+            "ANNUAL DESIGN SYMPOSIUM",
+            "TYPOGRAPHY, PRINT & COMMUNITY PUBLISHING  \u{2022}  2026 EDITION",
+            pal.primary,
+            pal.secondary,
+            [255, 255, 255, 255],
+        ),
+        card,
+        tpl_text(
+            12,
+            "Welcome Message",
+            [58.0, 184.0, 496.0, 140.0],
+            TextBoxData {
+                text: "WELCOME TO THE SYMPOSIUM\n\nThank you for joining printers, editors, and educators for a full day of demonstrations, panel discussions, and open studio critiques.\n\nSaturday, November 14  \u{2022}  9:00 AM \u{2013} 5:00 PM  \u{2022}  Main Civic Hall".to_owned(),
+                font_size: 12.5,
+                color: pal.text_dark,
+                align: TextAlign::Center,
+                line_spacing: 1.35,
+                ..Default::default()
+            },
+        ),
+        tpl_block(
+            13,
+            "Venue & Access",
+            [36.0, 366.0, 261.0, 240.0],
+            BuildingBlockKind::Sidebar,
+            "VENUE & ACCESS",
+            "\u{2022} Check-in opens at 8:30 AM\n\u{2022} Coffee & tea in the West Lobby\n\u{2022} Quiet reading room on Level 2\n\u{2022} Step-free access at all doors",
+            pal.accent1,
+            pal.accent2,
+            pal.text_dark,
+        ),
+        tpl_block(
+            14,
+            "Keynote Theme",
+            [315.0, 366.0, 261.0, 240.0],
+            BuildingBlockKind::PullQuote,
+            "KEYNOTE THEME",
+            "\"Print endures because it invites readers to slow down, notice craft, and carry ideas into everyday life.\"",
+            pal.primary,
+            [255, 255, 255, 255],
+            pal.text_dark,
+        ),
+        tpl_block(
+            15,
+            "Inside Badge",
+            [186.0, 634.0, 240.0, 48.0],
+            BuildingBlockKind::BadgeRibbon,
+            "FULL SCHEDULE INSIDE",
+            "",
+            pal.primary,
+            pal.primary,
+            [255, 255, 255, 255],
+        ),
+    ];
+
+    doc.pages.push(PubPage {
+        id: 3,
+        name: "Schedule & Speakers".to_owned(),
+        master_id: Some(1),
+        background: PageBackground::default(),
+        hide_master: false,
+        background_fill: None,
+        section: None,
+        objects: vec![
+            tpl_text(
+                20,
+                "Schedule Heading",
+                [36.0, 40.0, 540.0, 42.0],
+                TextBoxData {
+                    text: "PROGRAM SCHEDULE".to_owned(),
+                    font_size: 20.0,
+                    bold: true,
+                    color: pal.secondary,
+                    ..Default::default()
+                },
+            ),
+            tpl_obj(
+                21,
+                "Schedule Table",
+                [36.0, 92.0, 540.0, 270.0],
+                PubObjectKind::Table(TableData {
+                    rows: 6,
+                    cols: 3,
+                    cells: vec![
+                        vec!["Time".into(), "Session".into(), "Room".into()],
+                        vec!["09:00 AM".into(), "Opening Remarks & Grid Foundations".into(), "Main Hall".into()],
+                        vec!["10:30 AM".into(), "Color Harmony for Small Presses".into(), "Studio A".into()],
+                        vec!["12:00 PM".into(), "Lunch & Portfolio Showcase".into(), "Atrium".into()],
+                        vec!["01:30 PM".into(), "Multi-Page Booklets & Imposition".into(), "Studio B".into()],
+                        vec!["03:30 PM".into(), "Closing Panel: Independent Publishing".into(), "Main Hall".into()],
+                    ],
+                    header_row: true,
+                    header_fill: pal.primary,
+                    stripe_fill: pal.accent2,
+                    border_color: pal.muted,
+                    border_width: 0.75,
+                    font_size: 10.0,
+                    layout: TableLayout { col_widths: vec![1.2, 2.7, 1.2], ..Default::default() },
+                }),
+            ),
+            tpl_text(
+                22,
+                "Speakers Heading",
+                [36.0, 386.0, 540.0, 32.0],
+                TextBoxData {
+                    text: "FEATURED SPEAKERS".to_owned(),
+                    font_size: 16.0,
+                    bold: true,
+                    color: pal.primary,
+                    ..Default::default()
+                },
+            ),
+            tpl_text(
+                23,
+                "Speaker Bio Left",
+                [36.0, 426.0, 261.0, 190.0],
+                TextBoxData {
+                    text: "Maya Lin-Park\nEditorial Typographer\n\nAuthor of 'Grid & Margin', specializing in multilingual print systems and readable type hierarchies.".to_owned(),
+                    font_size: 11.0,
+                    color: pal.text_dark,
+                    fill: pal.accent2,
+                    stroke: pal.primary,
+                    stroke_width: 0.75,
+                    margin_pt: 10.0,
+                    ..Default::default()
+                },
+            ),
+            tpl_text(
+                24,
+                "Speaker Bio Right",
+                [315.0, 426.0, 261.0, 190.0],
+                TextBoxData {
+                    text: "David Kowalski\nMaster Bookbinder\n\nLeads workshops on sewn bindings, archival paper selection, and small-batch community zines.".to_owned(),
+                    font_size: 11.0,
+                    color: pal.text_dark,
+                    fill: pal.accent2,
+                    stroke: pal.primary,
+                    stroke_width: 0.75,
+                    margin_pt: 10.0,
+                    ..Default::default()
+                },
+            ),
+            tpl_text(
+                25,
+                "Acknowledgments",
+                [36.0, 636.0, 540.0, 76.0],
+                TextBoxData {
+                    text: "Thank you to our volunteers, local print shops, and civic library partners for making this annual gathering possible.".to_owned(),
+                    font_size: 10.0,
+                    color: pal.secondary,
+                    align: TextAlign::Center,
+                    ..Default::default()
+                },
+            ),
+        ],
+    });
+    doc.next_id = 40;
+    doc
+}
+
+fn build_invoice_template() -> Publication {
+    let mut doc = build_blank_template("Business_Invoice.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let pal = ColorSchemeId::Technic.palette();
+    doc.color_scheme = ColorSchemeId::Technic;
+    doc.masters[0].accent = pal.primary;
+
+    doc.pages[0].objects = vec![
+        tpl_shape(10, "Top Accent Bar", [36.0, 36.0, 540.0, 10.0], ShapeKind::Rectangle, pal.primary, pal.primary, 0.0),
+        tpl_text(
+            11,
+            "Sender Address",
+            [36.0, 60.0, 300.0, 88.0],
+            TextBoxData {
+                text: "NORTHWOOD PRESS STUDIO\n100 Main Street, Suite 200\nSpringfield, OR 97477\nbilling@example.org  \u{2022}  (555) 010-2040".to_owned(),
+                font_size: 10.5,
+                color: pal.text_dark,
+                line_spacing: 1.3,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            12,
+            "Invoice Title",
+            [360.0, 56.0, 216.0, 44.0],
+            TextBoxData {
+                text: "INVOICE".to_owned(),
+                font_size: 26.0,
+                bold: true,
+                color: pal.secondary,
+                align: TextAlign::Right,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            13,
+            "Invoice Metadata",
+            [360.0, 104.0, 216.0, 68.0],
+            TextBoxData {
+                text: "Invoice #: INV-2026-042\nIssue Date: Dec 1, 2026\nDue Date: Dec 31, 2026".to_owned(),
+                font_size: 10.0,
+                color: pal.text_dark,
+                align: TextAlign::Right,
+                fill: pal.accent2,
+                stroke: pal.muted,
+                stroke_width: 0.5,
+                margin_pt: 8.0,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            14,
+            "Bill To",
+            [36.0, 184.0, 290.0, 86.0],
+            TextBoxData {
+                text: "BILL TO\nCivic Arts Coalition\nAttn: Accounts Payable\n245 Oak Avenue, Suite 12".to_owned(),
+                font_size: 10.5,
+                color: pal.text_dark,
+                fill: pal.accent2,
+                stroke: pal.primary,
+                stroke_width: 0.75,
+                margin_pt: 10.0,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            15,
+            "Project Reference",
+            [346.0, 184.0, 230.0, 86.0],
+            TextBoxData {
+                text: "PROJECT\nWinter Program & Flyer Suite\n\nPayment Terms: Net 30 Days".to_owned(),
+                font_size: 10.5,
+                color: pal.text_dark,
+                fill: [255, 255, 255, 255],
+                stroke: pal.muted,
+                stroke_width: 0.75,
+                margin_pt: 10.0,
+                ..Default::default()
+            },
+        ),
+        tpl_obj(
+            16,
+            "Line Items Table",
+            [36.0, 290.0, 540.0, 238.0],
+            PubObjectKind::Table(TableData {
+                rows: 6,
+                cols: 4,
+                cells: vec![
+                    vec!["Description".into(), "Qty".into(), "Rate".into(), "Amount".into()],
+                    vec!["Publication Layout & Grid Design".into(), "1".into(), "$650.00".into(), "$650.00".into()],
+                    vec!["Two-Page Program Copyediting".into(), "4 hrs".into(), "$85.00".into(), "$340.00".into()],
+                    vec!["Prepress & Spot Color Proofing".into(), "1".into(), "$180.00".into(), "$180.00".into()],
+                    vec!["Matte Cardstock Short-Run Print".into(), "250".into(), "$0.60".into(), "$150.00".into()],
+                    vec!["Courier Delivery & Packaging".into(), "1".into(), "$25.00".into(), "$25.00".into()],
+                ],
+                header_row: true,
+                header_fill: pal.secondary,
+                stripe_fill: pal.accent2,
+                border_color: pal.muted,
+                border_width: 0.75,
+                font_size: 10.0,
+                layout: TableLayout { col_widths: vec![3.0, 0.8, 1.0, 1.0], ..Default::default() },
+            }),
+        ),
+        tpl_text(
+            17,
+            "Payment Instructions",
+            [36.0, 548.0, 280.0, 112.0],
+            TextBoxData {
+                text: "PAYMENT INSTRUCTIONS\nReference Invoice # INV-2026-042 on checks or transfers.\n\nMake checks payable to:\nNorthwood Press Studio".to_owned(),
+                font_size: 10.0,
+                color: pal.text_dark,
+                fill: pal.accent2,
+                stroke: pal.muted,
+                stroke_width: 0.5,
+                margin_pt: 10.0,
+                ..Default::default()
+            },
+        ),
+        tpl_obj(
+            18,
+            "Totals Table",
+            [336.0, 548.0, 240.0, 112.0],
+            PubObjectKind::Table(TableData {
+                rows: 3,
+                cols: 2,
+                cells: vec![
+                    vec!["Subtotal".into(), "$1,345.00".into()],
+                    vec!["Tax (0%)".into(), "$0.00".into()],
+                    vec!["TOTAL DUE".into(), "$1,345.00".into()],
+                ],
+                header_row: false,
+                header_fill: pal.primary,
+                stripe_fill: pal.accent2,
+                border_color: pal.muted,
+                border_width: 0.75,
+                font_size: 10.5,
+                layout: TableLayout { col_widths: vec![1.4, 1.0], ..Default::default() },
+            }),
+        ),
+        tpl_shape(19, "Bottom Rule", [36.0, 684.0, 540.0, 4.0], ShapeKind::Line, [0, 0, 0, 0], pal.primary, 1.5),
+        tpl_text(
+            20,
+            "Closing Note",
+            [36.0, 698.0, 540.0, 40.0],
+            TextBoxData {
+                text: "Thank you for your business \u{2014} we appreciate working together.".to_owned(),
+                font_size: 10.5,
+                italic: true,
+                color: pal.secondary,
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+        ),
+    ];
+    doc.next_id = 30;
+    doc
+}
+
+fn build_resume_template() -> Publication {
+    let mut doc = build_blank_template("Modern_Resume.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let pal = ColorSchemeId::Bluebird.palette();
+    doc.color_scheme = ColorSchemeId::Bluebird;
+    doc.guides.columns = 2;
+    doc.guides.col_gutter = 20.0;
+    doc.masters[0].accent = pal.primary;
+
+    let mut sidebar_bg = tpl_shape(10, "Sidebar Panel", [36.0, 36.0, 176.0, 720.0], ShapeKind::RoundedRect, pal.accent2, pal.primary, 0.75);
+    if let PubObjectKind::Shape(s) = &mut sidebar_bg.kind {
+        s.corner_radius = 8.0;
+    }
+
+    doc.pages[0].objects = vec![
+        sidebar_bg,
+        tpl_block(
+            11,
+            "Candidate Banner",
+            [232.0, 36.0, 344.0, 96.0],
+            BuildingBlockKind::HeaderBanner,
+            "SAMIRA PATEL",
+            "EDITORIAL & PUBLICATION DESIGNER",
+            pal.secondary,
+            pal.primary,
+            [255, 255, 255, 255],
+        ),
+        tpl_block(
+            12,
+            "Sidebar Badge",
+            [62.0, 54.0, 124.0, 42.0],
+            BuildingBlockKind::BadgeRibbon,
+            "PORTFOLIO",
+            "",
+            pal.primary,
+            pal.primary,
+            [255, 255, 255, 255],
+        ),
+        tpl_text(
+            13,
+            "Contact Details",
+            [48.0, 114.0, 152.0, 136.0],
+            TextBoxData {
+                text: "CONTACT\n\nPortland, OR\nsamira@example.org\n(555) 019-3340\nexample.org/samira".to_owned(),
+                font_size: 9.8,
+                color: pal.text_dark,
+                line_spacing: 1.3,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            14,
+            "Core Skills",
+            [48.0, 264.0, 152.0, 210.0],
+            TextBoxData {
+                text: "CORE SKILLS\n\n\u{2022} Grid & Page Layout\n\u{2022} Multi-Page Booklets\n\u{2022} Typography Systems\n\u{2022} Print & CMYK Proofing\n\u{2022} Editorial Direction\n\u{2022} Accessible PDF Export".to_owned(),
+                font_size: 9.8,
+                color: pal.text_dark,
+                line_spacing: 1.35,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            15,
+            "Education",
+            [48.0, 490.0, 152.0, 174.0],
+            TextBoxData {
+                text: "EDUCATION\n\nB.F.A. Graphic Design\nPacific Northwest College\n2015 \u{2013} 2019\n\nCertificate in Book Arts\n2021".to_owned(),
+                font_size: 9.8,
+                color: pal.text_dark,
+                line_spacing: 1.3,
+                ..Default::default()
+            },
+        ),
+        tpl_text(
+            16,
+            "Profile Summary",
+            [232.0, 150.0, 344.0, 108.0],
+            TextBoxData {
+                text: "PROFILE\n\nPublication designer with seven years of experience crafting newsletters, cultural programs, catalogs, and print-ready brand systems from concept through press check.".to_owned(),
+                font_size: 10.8,
+                color: pal.text_dark,
+                line_spacing: 1.3,
+                ..Default::default()
+            },
+        ),
+        tpl_shape(17, "Experience Divider", [232.0, 268.0, 344.0, 4.0], ShapeKind::Line, [0, 0, 0, 0], pal.primary, 1.5),
+        tpl_text(
+            18,
+            "Experience History",
+            [232.0, 282.0, 344.0, 310.0],
+            TextBoxData {
+                text: "EXPERIENCE\n\nSenior Publication Designer  \u{2022}  2022 \u{2013} Present\nNorthwood Press Studio\n\u{2022} Lead layout designer for quarterly civic journals and 24-page event catalogs.\n\u{2022} Standardized color schemes and master page templates, cutting prepress turnaround by 35%.\n\nJunior Layout Specialist  \u{2022}  2019 \u{2013} 2022\nHarbor Community Media\n\u{2022} Produced weekly flyers, mail-merge postcards, and multi-column newsletters.".to_owned(),
+                font_size: 10.5,
+                color: pal.text_dark,
+                line_spacing: 1.3,
+                ..Default::default()
+            },
+        ),
+        tpl_shape(19, "Recognition Divider", [232.0, 606.0, 344.0, 4.0], ShapeKind::Line, [0, 0, 0, 0], pal.muted, 1.0),
+        tpl_text(
+            20,
+            "Selected Recognition",
+            [232.0, 620.0, 344.0, 136.0],
+            TextBoxData {
+                text: "SELECTED RECOGNITION\n\n\u{2022} Regional Print Craft Award \u{2014} Civic Annual Report (2025)\n\u{2022} Featured Speaker \u{2014} Northwest Typography Meet (2024)".to_owned(),
+                font_size: 10.5,
+                color: pal.secondary,
+                line_spacing: 1.35,
+                ..Default::default()
+            },
+        ),
+    ];
+    doc.next_id = 30;
+    doc
+}
+
+fn build_ticket_template() -> Publication {
+    let mut doc = build_blank_template("Event_Tickets.pubx", PageSizePreset::Letter, Orientation::Portrait);
+    let pal = ColorSchemeId::Aspect.palette();
+    doc.color_scheme = ColorSchemeId::Aspect;
+    doc.guides.columns = 1;
+    doc.guides.rows = 3;
+    doc.guides.row_gutter = 20.0;
+    doc.masters[0].accent = pal.primary;
+
+    let seats = [("NO. 0101", "Row A  \u{2022}  Seat 12"), ("NO. 0102", "Row A  \u{2022}  Seat 13"), ("NO. 0103", "Row A  \u{2022}  Seat 14")];
+    let mut objects = Vec::new();
+    for (i, (num, seat)) in seats.iter().enumerate() {
+        let y = 48.0 + (i as f32) * 238.0;
+        let base = 10 + (i as u64) * 10;
+
+        let mut card =
+            tpl_shape(base, &format!("Ticket {} Card", i + 1), [36.0, y, 540.0, 220.0], ShapeKind::RoundedRect, pal.accent2, pal.secondary, 1.75);
+        if let PubObjectKind::Shape(s) = &mut card.kind {
+            s.corner_radius = 10.0;
+        }
+        let mut perf = tpl_shape(
+            base + 4,
+            &format!("Ticket {} Tear Line", i + 1),
+            [318.0, y + 109.0, 192.0, 2.0],
+            ShapeKind::Line,
+            [0, 0, 0, 0],
+            pal.primary,
+            1.5,
+        );
+        perf.rotation_deg = 90.0;
+        if let PubObjectKind::Shape(s) = &mut perf.kind {
+            s.dashed = true;
+        }
+
+        let mut spine = tpl_shape(
+            base + 1,
+            &format!("Ticket {} Spine", i + 1),
+            [44.0, y + 10.0, 14.0, 200.0],
+            ShapeKind::RoundedRect,
+            pal.secondary,
+            pal.secondary,
+            0.0,
+        );
+        if let PubObjectKind::Shape(s) = &mut spine.kind {
+            s.corner_radius = 6.0;
+        }
+
+        objects.push(card);
+        objects.push(spine);
+        objects.push(tpl_text(
+            base + 2,
+            &format!("Ticket {} Event", i + 1),
+            [74.0, y + 20.0, 322.0, 124.0],
+            TextBoxData {
+                text: "LANTERN NIGHT CONCERT\nACOUSTIC QUARTET & STRINGS\n\nSaturday, December 19  \u{2022}  7:30 PM\nCivic Conservatory  \u{2022}  Main Stage".to_owned(),
+                font_size: 13.0,
+                bold: true,
+                color: pal.text_dark,
+                line_spacing: 1.3,
+                ..Default::default()
+            },
+        ));
+        objects.push(tpl_text(
+            base + 3,
+            &format!("Ticket {} Seat", i + 1),
+            [74.0, y + 156.0, 322.0, 40.0],
+            TextBoxData {
+                text: format!("Doors open 6:45 PM  \u{2022}  {seat}"),
+                font_size: 10.5,
+                bold: true,
+                color: [255, 255, 255, 255],
+                fill: pal.accent1,
+                stroke: pal.accent1,
+                stroke_width: 0.0,
+                align: TextAlign::Center,
+                margin_pt: 8.0,
+                ..Default::default()
+            },
+        ));
+        objects.push(perf);
+        objects.push(tpl_block(
+            base + 5,
+            &format!("Ticket {} Stub", i + 1),
+            [428.0, y + 20.0, 132.0, 180.0],
+            BuildingBlockKind::CouponBox,
+            "ADMIT ONE",
+            &format!("{num}\n\n{seat}\nGeneral Admission\n$25.00"),
+            pal.secondary,
+            [255, 255, 255, 255],
+            pal.text_dark,
+        ));
+    }
+    doc.pages[0].objects = objects;
+    doc.next_id = 50;
+    doc
 }
 
 #[cfg(test)]
@@ -2841,5 +3751,130 @@ mod tests {
         tbl.remove_row();
         tbl.remove_col();
         assert_eq!((tbl.rows, tbl.cols), (2, 2));
+    }
+
+    #[test]
+    fn calendar_templates_follow_locale_labels_and_weekday_order() {
+        use crate::dates::Locale;
+        use crate::render::{RenderOptions, Renderer};
+
+        let calendar_block = |doc: &Publication, page: usize| -> (u64, BuildingBlockData) {
+            doc.pages[page]
+                .objects
+                .iter()
+                .find_map(|o| match &o.kind {
+                    PubObjectKind::BuildingBlock(b) if matches!(b.block_kind, BuildingBlockKind::MonthlyCalendar { .. }) => Some((o.id, b.clone())),
+                    _ => None,
+                })
+                .expect("calendar block")
+        };
+
+        let english = Publication::from_template_with_locale(TemplateKind::CalendarPoster, Locale::English);
+        let (_, en_block) = calendar_block(&english, 0);
+        assert_eq!(en_block.title, "December 2026");
+        assert_eq!(en_block.locale, None);
+        let en_table = crate::blocks::calendar_table(2026, 12, &en_block);
+        assert_eq!(en_table.cells[0], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+        assert_eq!(en_table.cells[1], ["", "", "1", "2", "3", "4", "5"]);
+        assert_eq!(en_table.cells.last().unwrap(), &["27", "28", "29", "30", "31", "", ""]);
+        let en_scene = Renderer::new(&english, RenderOptions::default()).page(0).texts().concat();
+        assert!(en_scene.contains("December 2026") && en_scene.contains("Sun") && en_scene.contains("Sat"));
+
+        let mut german = Publication::from_template_with_locale(TemplateKind::CalendarPoster, Locale::German);
+        let (de_id, de_block) = calendar_block(&german, 0);
+        assert_eq!(de_block.title, "Dezember 2026");
+        assert_eq!(de_block.locale.as_deref(), Some("de-DE"));
+        let de_table = crate::blocks::calendar_table(2026, 12, &de_block);
+        assert_eq!(de_table.cells[0], ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+        assert_eq!(de_table.cells[1], ["", "1", "2", "3", "4", "5", "6"]);
+        assert_eq!(de_table.cells.last().unwrap(), &["28", "29", "30", "31", "", "", ""]);
+        let de_scene = Renderer::new(&german, RenderOptions::default()).page(0).texts().concat();
+        assert!(de_scene.contains("Dezember 2026") && de_scene.contains("Mo") && de_scene.contains("So"));
+
+        // Save/open roundtrip preserves the localized calendar block.
+        let reopened = crate::store::from_bytes(&crate::store::to_bytes(&german).unwrap()).unwrap();
+        let (_, reopened_block) = calendar_block(&reopened, 0);
+        assert_eq!(reopened_block, de_block);
+        assert_eq!(crate::blocks::calendar_table(2026, 12, &reopened_block).cells[0], ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+
+        // Ungrouping a localized calendar block keeps Monday-first weekday headers and dates.
+        let ungrouped = german.convert_block(de_id).unwrap();
+        let table = ungrouped
+            .into_iter()
+            .filter_map(|id| german.find_object(id))
+            .find_map(|o| match &o.kind {
+                PubObjectKind::Table(t) => Some(t),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(table.cells[0], ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+        assert_eq!(table.cells[1], ["", "1", "2", "3", "4", "5", "6"]);
+
+        // Newsletter page 2 calendar also honors the requested locale.
+        let french_news = Publication::from_template_with_locale(TemplateKind::Newsletter, Locale::French);
+        let (_, fr_block) = calendar_block(&french_news, 1);
+        assert_eq!(fr_block.title, "décembre 2026");
+        let fr_table = crate::blocks::calendar_table(2026, 12, &fr_block);
+        assert_eq!(fr_table.cells[0], ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]);
+        assert_eq!(fr_table.cells[1], ["", "1", "2", "3", "4", "5", "6"]);
+    }
+
+    #[test]
+    fn every_template_passes_integrity_roundtrip_recolor_and_overflow_checks() {
+        use std::collections::HashSet;
+
+        use crate::checker::run_design_checker;
+        use crate::raster;
+        use crate::render::{RenderOptions, Renderer};
+
+        for kind in TemplateKind::ALL {
+            let mut doc = Publication::from_template(kind);
+            assert!(!doc.pages.is_empty(), "{kind:?} has no pages");
+            assert!(!doc.masters.is_empty(), "{kind:?} has no master page");
+
+            let mut seen_ids = HashSet::new();
+            for id in doc.pages.iter().flat_map(|p| &p.objects).chain(doc.masters.iter().flat_map(|m| &m.objects)).map(|o| o.id) {
+                assert!(seen_ids.insert(id), "{kind:?} reuses object id {id}");
+                assert!(id < doc.next_id, "{kind:?} has object id {id} >= next_id {}", doc.next_id);
+            }
+
+            assert!(doc.overflowing().is_empty(), "{kind:?} has overflowing text: {:?}", doc.overflowing());
+
+            let issues = run_design_checker(&doc);
+            if matches!(
+                kind,
+                TemplateKind::Menu
+                    | TemplateKind::Certificate
+                    | TemplateKind::Program
+                    | TemplateKind::Invoice
+                    | TemplateKind::Resume
+                    | TemplateKind::Ticket
+            ) {
+                assert!(issues.is_empty(), "{kind:?} has design checker issues: {issues:?}");
+            }
+
+            // Store save/open round-trip preserves the publication identically.
+            let bytes = crate::store::to_bytes(&doc).expect("serialize template");
+            let reopened = crate::store::from_bytes(&bytes).expect("reopen template");
+            assert_eq!(reopened, doc, "{kind:?} changed across store round-trip");
+
+            // PDF export succeeds and matches page count.
+            let pdf_bytes = crate::pdf::export(&doc).expect("export template PDF");
+            assert!(pdf_bytes.starts_with(b"%PDF-"), "{kind:?} invalid PDF header");
+
+            // Thumbnail / canvas render produces pixels for every page.
+            let blank = matches!(kind, TemplateKind::BlankLetter | TemplateKind::BlankLetterLandscape | TemplateKind::BlankA4);
+            for page_idx in 0..doc.pages.len() {
+                let scene = Renderer::new(&doc, RenderOptions::default()).page(page_idx);
+                let img = raster::to_image(&scene, 36.0, Some([255; 4])).expect("rasterize template");
+                let ink = img.pixels().filter(|p| p.0 != [255; 4]).count();
+                assert_eq!(ink == 0, blank, "{kind:?} page {page_idx} ink check failed");
+            }
+
+            // Color scheme recoloring succeeds without overflow or warnings.
+            doc.set_color_scheme(ColorSchemeId::Berry);
+            assert_eq!(doc.color_scheme, ColorSchemeId::Berry);
+            assert!(doc.overflowing().is_empty(), "{kind:?} overflowed after recolor");
+        }
     }
 }

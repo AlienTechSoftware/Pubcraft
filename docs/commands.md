@@ -14,6 +14,7 @@ Start a publication from a template (opens another publication)
 |---|---|---|
 | `template` | text | one of `list.templates`; a blank page when left out |
 | `discard` | true or false | give up unsaved changes to the open one |
+| `locale` | text | for calendars: en-US, de-DE, es-ES, fr-FR, pt-BR or zh-CN; defaults to en-US |
 
 ### `publication.open`
 
@@ -725,6 +726,7 @@ Pour the publication into another template (changes the publication)
 | Parameter | Holds | Meaning |
 |---|---|---|
 | `template` | text, required | one of `list.templates` |
+| `locale` | text | for calendars: en-US, de-DE, es-ES, fr-FR, pt-BR or zh-CN; defaults to the publication language or en-US |
 
 ### `design.business`
 
@@ -806,6 +808,39 @@ Repeat some objects for every included recipient, several to a page, on new page
 | `ids` | text, required | ids of objects on one page, with commas between |
 | `columns` | number | how many side by side; 2 when left out |
 | `rows` | number | how many one above the other; 4 when left out |
+
+## Macro
+
+### `macro.list`
+
+The macros saved in the publication (reads)
+
+### `macro.save`
+
+Save or replace a named macro of engine commands (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `name` | text, required | the macro's name |
+| `description` | text | what the macro does |
+| `steps` | text, required | JSON array of {command, args} steps |
+
+### `macro.delete`
+
+Delete a saved macro by name (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `name` | text, required | the macro's name |
+
+### `macro.run`
+
+Run a saved macro explicitly and report steps and undo boundaries (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `name` | text, required | the macro's name |
+| `rollback` | true or false | undo partial changes if a step fails; false when left out |
 
 ## List
 

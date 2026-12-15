@@ -111,6 +111,7 @@ commands! {
     SCRATCH = "view.scratch", "Scratch Area", "View", [];
     NAV_PANE = "view.nav_pane", "Page Navigation", "View", [];
     GRAPHICS = "view.graphics", "Graphics Manager", "View", [];
+    MACROS = "view.macros", "Macros...", "View", [];
     ZOOM_IN = "view.zoom_in", "Zoom In", "View", ["Cmd+Equals"];
     ZOOM_OUT = "view.zoom_out", "Zoom Out", "View", ["Cmd+Minus"];
     ZOOM_FIT = "view.zoom_fit", "Whole Page", "View", ["Cmd+0"];
@@ -122,11 +123,14 @@ commands! {
     MERGE_PREVIEW = "mailings.preview", "Preview Results", "Mailings", [];
     SEND_MAIL = "file.send_mail", "Send as E-mail...", "File", [];
     MERGE_FINISH = "mailings.finish", "Finish and Merge...", "Mailings", [];
+    MERGE_SEND = "mailings.send", "Send E-mail Merge...", "Mailings", [];
 
     SPELLING = "review.spelling", "Spelling...", "Review", ["F7"];
     THESAURUS = "review.thesaurus", "Thesaurus...", "Review", ["Shift+F7"];
     CHECKER = "review.design_checker", "Design Checker", "Review", [];
     WORD_COUNT = "review.word_count", "Word Count...", "Review", [];
+
+    HELP_DISCORD = "help.discord", "Discord", "Help", [];
 }
 
 /// What the quick access bar can show, with its icons.
@@ -149,7 +153,7 @@ pub const QUICK: &[(&str, &str)] = &[
     (ZOOM_FIT, "fit"),
 ];
 
-const MENUS: [&str; 8] = ["File", "Edit", "Insert", "Format", "Arrange", "Page", "View", "Review"];
+const MENUS: [&str; 9] = ["File", "Edit", "Insert", "Format", "Arrange", "Page", "View", "Review", "Help"];
 
 pub fn build_keymap(platform: Platform) -> Keymap {
     let catalog = COMMANDS

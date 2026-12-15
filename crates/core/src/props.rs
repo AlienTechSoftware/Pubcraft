@@ -1713,8 +1713,20 @@ impl BorderPictures {
 }
 
 impl BorderArt {
+    /// Original edge-and-corner border designs: name and shape ID.
+    pub const DESIGNS: [(&'static str, &'static str); 8] = [
+        ("Art Deco", "artDeco"),
+        ("Greek Meander", "greekMeander"),
+        ("Celtic Interlace", "celticInterlace"),
+        ("Laurel", "laurel"),
+        ("Scallop Lace", "scallop"),
+        ("Diamond Lattice", "diamondLattice"),
+        ("Dotted Filigree", "dottedFiligree"),
+        ("Stitched Ribbon", "stitchedRibbon"),
+    ];
+
     /// The gallery: name and shape.
-    pub const GALLERY: [(&'static str, &'static str); 24] = [
+    pub const GALLERY: [(&'static str, &'static str); 32] = [
         ("Stars", "star5"),
         ("Hearts", "heart"),
         ("Diamonds", "diamond"),
@@ -1739,7 +1751,20 @@ impl BorderArt {
         ("Six-Pointed Stars", "star6"),
         ("Frames", "frame"),
         ("Waves", "wave"),
+        ("Art Deco", "artDeco"),
+        ("Greek Meander", "greekMeander"),
+        ("Celtic Interlace", "celticInterlace"),
+        ("Laurel", "laurel"),
+        ("Scallop Lace", "scallop"),
+        ("Diamond Lattice", "diamondLattice"),
+        ("Dotted Filigree", "dottedFiligree"),
+        ("Stitched Ribbon", "stitchedRibbon"),
     ];
+
+    /// Whether `shape` names one of the built-in edge-and-corner designs rather than a repeated AutoShape.
+    pub fn is_design(shape: &str) -> bool {
+        Self::DESIGNS.iter().any(|(_, id)| *id == shape)
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -8,17 +8,72 @@
 	, lighter 50%	，浅色 50%
 	, lighter 75%	，浅色 75%
 	. Left out, without an address: {n}	。因没有地址而略去：{n}
+	Check for Updates...	检查更新...
+	Check Now	立即检查
+	Check when Pubcraft opens	打开 Pubcraft 时检查
+	Checking the download…	正在检查下载内容…
+	Downloading Pubcraft {new}…	正在下载 Pubcraft {new}…
+	Looking for a newer version…	正在查找新版本…
+	Open Its Page	打开其页面
+	Pubcraft could not update: {why}	Pubcraft 无法更新：{why}
+	Pubcraft Updates	Pubcraft 更新
+	Pubcraft {new} is out. You have {old}.	Pubcraft {new} 已发布。您的版本是 {old}。
+	Pubcraft {new} is ready. It is put in place when Pubcraft closes, and then Pubcraft opens again.	Pubcraft {new} 已准备就绪。它将在 Pubcraft 关闭时安装，然后 Pubcraft 会重新打开。
+	Pubcraft {new} was handed to the system’s installer. Finish there, then open Pubcraft again.	Pubcraft {new} 已交给系统安装程序。请在那里完成安装，然后重新打开 Pubcraft。
+	Pubcraft {version} is the newest version.	Pubcraft {version} 已是最新版本。
+	Restart Now	立即重新启动
+	Skip This Version	跳过此版本
+	This release has no file for this computer. Download it from its page.	此版本没有适用于这台计算机的文件。请从其页面下载。
+	Update Now	立即更新
+	Updates	更新
+	Version {version}	版本 {version}
+	What is new	新功能
+	{chord}: {label}	{chord}：{label}
+	{file} could not be deleted: {error}	无法删除 {file}：{error}
+	{file} could not be made: {error}	无法创建 {file}：{error}
+	{file} could not be written: {error}	无法写入 {file}：{error}
+	{file} opens in your mail program	{file} 会在您的邮件程序中打开
+	{files} could not be found beside the recipient list or the publication.	在收件人列表或出版物旁找不到 {files}。
+	{folder} already has a file called {name}. Choose an empty folder.	{folder} 中已有名为 {name} 的文件。请选择空文件夹。
+	{item} ({n}, page {page})	{item} ({n}，第 {page} 页)
+	{item} ({n}, pages {pages})	{item} ({n}，第 {pages} 页)
+	{item} ({n}, pages {pages}, document)	{item} ({n}，第 {pages} 页，文档)
+	{label}: {chord}	{label}：{chord}
+	{menu} Menu	{menu}菜单
+	{n} characters do not fit. Enlarge the box, link it to another, or shrink the text.	{n} 个字符放不下。请放大文本框、链接到另一个文本框或缩小文本。
+	{n} entries a page ({columns} × {rows})	每页 {n} 个条目 ({columns} × {rows})
+	{n} found.	找到 {n} 处。
+	{n} found; started again at the beginning.	找到 {n} 处；已从头重新开始。
+	{n} KB smaller	减小了 {n} KB
+	{n} lines	{n} 行
+	{n} messages are in {folder}	{n} 封邮件在 {folder} 中
+	{n} objects	{n} 个对象
+	{n} of {all} ticked	已勾选 {n}/{all}
+	{n} replaced.	已替换 {n} 处。
+	{name} cannot be read	{name} 无法读取
+	{name} has no alternative text	{name} 没有替换文字
+	{name} has no picture	{name} 没有图片
+	{name} has text in overflow	{name} 的文本溢出
+	{name} is empty	{name} 为空
+	{name} is fully transparent	{name} 完全透明
+	{name} is in the scratch area	{name} 在草稿区中
+	{name} is low resolution	{name} 分辨率低
+	{name} is not in proportion	{name} 比例失调
+	{name} runs off the page	{name} 超出页面
+	{problems} problems, {notes} notes	{problems} 个问题，{notes} 条说明
+	{rows} × {columns} table	{rows} × {columns} 表格
+	“{name}” has changes that are not saved.	“{name}”有尚未保存的更改。
+	“{name}” is now among the building blocks of the Insert tab	“{name}”已加入“插入”选项卡的构建基块
+	3-column landscape fold guides with front/back spreads	三栏横向折页参考线，含正反面
 	3-D Colour	三维颜色
 	3-D Depth	三维深度
 	3-D Direction	三维方向
 	3-D Rotation	三维旋转
-	3-column landscape fold guides with front/back spreads	三栏横向折页参考线，含正反面
 	5-Point Star	五角星
 	6 x 4 inch mail-ready postcard with address block merge fields	6 x 4 英寸可直接邮寄的明信片，带地址合并域
 	A message with the pages in it or a PDF attached, for your mail program to send.	包含页面或附有 PDF 的邮件，由您的邮件程序发送。
 	A sheet in shades of grey for every ink, to make the plates from	每种油墨一张灰度页，用于制版
 	A starting point that shows up under New.	显示在“新建”中的起点。
-	AV	AV
 	About Pubcraft	关于 Pubcraft
 	About\nPubcraft	关于\nPubcraft
 	Accent 1	强调 1
@@ -49,6 +104,8 @@
 	Action Button: Video	动作按钮：视频
 	Action Buttons	动作按钮
 	Add	添加
+	Add a shortcut to {label}	为“{label}”添加快捷键
+	Add an ink	添加油墨
 	Add Column	添加列
 	Add Guide	添加参考线
 	Add Horizontal Guide	添加水平参考线
@@ -58,11 +115,10 @@
 	Add Recipient	添加收件人
 	Add Space After	添加段后间距
 	Add Space Before	添加段前间距
+	Add Step	添加步骤
 	Add Tab Stop	添加制表位
-	Add Vertical Guide	添加垂直参考线
-	Add a shortcut to {label}	为“{label}”添加快捷键
-	Add an ink	添加油墨
 	Add to Dictionary	添加到词典
+	Add Vertical Guide	添加垂直参考线
 	Address	地址
 	Address Block	地址块
 	Adjust	调整
@@ -74,39 +130,39 @@
 	After this page	在此页之后
 	Align	对齐
 	Align Bottom	底端对齐
+	Align bottom left	左下对齐
+	Align bottom middle	底部居中对齐
+	Align bottom right	右下对齐
 	Align Cells	对齐单元格
 	Align Center	居中对齐
+	Align centre left	中部左对齐
+	Align centre middle	中部居中对齐
+	Align centre right	中部右对齐
 	Align Left	左对齐
+	Align lines to the baseline guides	将行对齐到基线参考线
 	Align Middle	垂直居中
 	Align Right	右对齐
 	Align Text	对齐文本
 	Align Text Left	文本左对齐
 	Align Text Right	文本右对齐
 	Align To	对齐到
-	Align Top	顶端对齐
-	Align bottom left	左下对齐
-	Align bottom middle	底部居中对齐
-	Align bottom right	右下对齐
-	Align centre left	中部左对齐
-	Align centre middle	中部居中对齐
-	Align centre right	中部右对齐
-	Align lines to the baseline guides	将行对齐到基线参考线
 	Align to Margin Guides	对齐到边距参考线
 	Align to Page	对齐到页面
 	Align to Selected Objects	对齐到所选对象
+	Align Top	顶端对齐
 	Align top left	左上对齐
 	Align top middle	顶部居中对齐
 	Align top right	右上对齐
 	Alignment	对齐方式
 	All	全部
 	All Borders	所有框线
+	All caps	全部大写
 	All Caps	全部大写
 	All Commands	所有命令
-	All Pages	所有页面
-	All caps	全部大写
 	All files	所有文件
 	All ligatures	所有连字
 	All pages	所有页面
+	All Pages	所有页面
 	All, or 1-3, 5	全部，或 1-3, 5
 	Alpine	阿尔卑斯
 	Alternates	替代字形
@@ -119,12 +175,15 @@
 	Apply Master Page	应用母版页
 	Apply To	应用于
 	Apply to Background	应用到背景
+	Approximated item	近似项
+	Approximated items	近似项
 	Aqua	水绿
 	Arc	弧形
 	Arch Down	下弯弧
 	Arch Down Pour	下弯弧，填满
 	Arch Up	上弯弧
 	Arch Up Pour	上弯弧，填满
+	Arguments (JSON)	参数 (JSON)
 	Arrange	排列
 	Arrow	箭头
 	Arrow at the End	末端箭头
@@ -150,9 +209,9 @@
 	Arrow: Right	箭头：向右
 	Arrow: Striped Right	箭头：虚尾向右
 	Arrow: Swoosh	箭头：飞扬
-	Arrow: U-Turn	箭头：掉头
 	Arrow: Up	箭头：向上
 	Arrow: Up-Down	箭头：上下
+	Arrow: U-Turn	箭头：掉头
 	Arrows	箭头
 	Art Deco	装饰艺术
 	As a PDF attached to it	作为附加的 PDF
@@ -163,6 +222,8 @@
 	Author	作者
 	Autoflow	自动排文
 	Automatic	自动
+	AV	AV
+	Award Certificate	荣誉证书
 	Back	返回
 	Back to the publication	返回出版物
 	Background	背景
@@ -180,13 +241,14 @@
 	Behind	衬于文字下方
 	Berry	浆果
 	Best Fit	最佳匹配
-	Between Rules	线条之间
 	Between lines	行间
+	Between Rules	线条之间
 	Bevel	棱台
+	Bistro Menu	小馆菜单
 	Bitmap	位图
 	Black	黑色
-	Black and White	黑白
 	Black and spot colours	黑色和专色
+	Black and White	黑白
 	Blank	空白
 	Blank 11 x 8.5"	空白 11 x 8.5"
 	Blank 8.5 x 11"	空白 8.5 x 11"
@@ -212,10 +274,13 @@
 	Both sides	双面
 	Both sides, long edge	双面，长边
 	Both sides, short edge	双面，短边
+	bottom	底部
 	Bottom	底部
 	Bottom Center	底部居中
 	Bottom Left	左下
+	bottom left corner	左下角
 	Bottom Right	右下
+	bottom right corner	右下角
 	Boundaries	边界
 	Box	框
 	Box Effects	文本框效果
@@ -231,6 +296,7 @@
 	Browse	浏览
 	Building Block	构建基块
 	Building Blocks	构建基块
+	Built-in sending uses plain SMTP; use a local relay or export .eml files for TLS servers.	内置发送使用明文 SMTP；对于 TLS 服务器，请使用本地中继或导出 .eml 文件。
 	Bullet and number styles	项目符号和编号样式
 	Bullets	项目符号
 	Burst	爆炸
@@ -238,6 +304,7 @@
 	Business Card Layout	名片版式
 	Business Information	商业信息
 	Business Information...	商业信息...
+	Business Invoice	商业发票
 	Business\nInformation	商业信息
 	Button	按钮
 	Button Pour	按钮，填满
@@ -273,6 +340,8 @@
 	Cards	卡片
 	Cascade Down	向下阶梯
 	Cascade Up	向上阶梯
+	Catalog merge region	目录合并区域
+	Catalog merge regions	目录合并区域
 	Catalog Pages	目录页
 	Catalog\nPages	目录页
 	Celebration Poster / Card	庆典海报/贺卡
@@ -282,39 +351,37 @@
 	Cell Size	单元格大小
 	Cell\nMargins	单元格\n边距
 	Cells	单元格
+	Celtic Interlace	凯尔特交织
 	Center Text	文本居中
 	Centimetres	厘米
 	Centre	居中
 	Centred	居中
 	Change	更改
 	Change All	全部更改
+	Change case	更改大小写
 	Change Case	更改大小写
 	Change Picture	更改图片
 	Change Picture...	更改图片...
 	Change Shape	更改形状
 	Change Template	更改模板
-	Change case	更改大小写
 	Change them	更改
 	Change them…	更改…
 	Change to	更改为
 	Change\nShape	更改形状
 	Change\nTemplate	更改模板
-	Character Spacing	字符间距
 	Character spacing	字符间距
+	Character Spacing	字符间距
 	Chart Marker: Cross Lines	图表标记：交叉线
 	Chart Marker: Plus Lines	图表标记：加号线
 	Chart Marker: Star Lines	图表标记：星形线
 	Check	检查
-	Check for Updates...	检查更新...
-	Check Now	立即检查
-	Check when Pubcraft opens	打开 Pubcraft 时检查
 	Checkerboard	棋盘
-	Checking the download…	正在检查下载内容…
 	Checks	对勾
 	Chevron	V 形
+	Choose a command...	选择命令...
+	Choose a different text box to link to.	请选择另一个要链接到的文本框。
 	Choose a Folder	选择文件夹
 	Choose a Folder...	选择文件夹...
-	Choose a different text box to link to.	请选择另一个要链接到的文本框。
 	Choose a picture for the frame or remove it.	为图框选择图片，或将其删除。
 	Choose a set	选择一组
 	Chord	弦形
@@ -345,9 +412,9 @@
 	Color Scheme	配色方案
 	Colour	颜色
 	Colour Band	色带
+	Colour scheme	配色方案
 	Colour Scheme	配色方案
 	Colour Theme	颜色主题
-	Colour scheme	配色方案
 	Colour\nTheme	颜色主题
 	Coloured Column	彩色列
 	Colours	颜色
@@ -358,10 +425,14 @@
 	Command	命令
 	Commands	命令
 	Commercial press (300 DPI)	商业印刷 (300 DPI)
+	Community	社区
 	Community Newsletter (3 Pages)	社区通讯（3 页）
 	Compact 3.5 x 2 inch card with monogram stripe and contact block	3.5 x 2 英寸名片，带字母标识条和联系信息
+	Completed {done} of {total} steps before stopping. Rolled back partial changes (0 undo steps pushed).	停止前已完成 {done}/{total} 个步骤。已回滚部分更改（未推入撤销步骤）。
+	Completed {done} of {total} steps before stopping. Undo steps pushed: {undo}.	停止前已完成 {done}/{total} 个步骤。已推入撤销步骤：{undo}。
 	Compress	压缩
 	Compress Pictures	压缩图片
+	Confirm sending after reviewing the recipients and messages.	请在检查收件人和邮件内容后确认发送。
 	Connector	连接符
 	Connector: Curved	连接符：曲线
 	Connector: Elbow	连接符：肘形
@@ -417,9 +488,9 @@
 	Cut off	截断
 	Cylinder	圆柱形
 	Cyrillic	西里尔字母
-	Dark Studio	深色工作室
 	Dark downward diagonal	深色下对角线
 	Dark horizontal	深色横线
+	Dark Studio	深色工作室
 	Dark upward diagonal	深色上对角线
 	Dark vertical	深色竖线
 	Dash	短划线
@@ -446,6 +517,8 @@
 	Delete Bookmark	删除书签
 	Delete Column	删除列
 	Delete Columns	删除列
+	Delete from the gallery	从库中删除
+	Delete it	删除
 	Delete Master Page	删除母版页
 	Delete Page	删除页面
 	Delete Point	删除顶点
@@ -453,23 +526,27 @@
 	Delete Rows	删除行
 	Delete Style	删除样式
 	Delete Table	删除表格
-	Delete from the gallery	从库中删除
-	Delete it	删除
 	Delete this bookmark	删除此书签
 	Delete this recipient	删除此收件人
 	Delete this style	删除此样式
+	Delivery worker stopped unexpectedly.	发送任务意外停止。
 	Depth	深度
+	Description	说明
 	Design Checker	设计检查器
 	Design\nChecker	设计检\n查器
 	Desktop printing (150 DPI)	桌面打印 (150 DPI)
 	Desktop publishing in pure Rust.	用纯 Rust 编写的桌面出版软件。
 	Detail pane size	详细信息窗格大小
-	Diagonal Stripe	斜纹
+	Details	详细信息
 	Diagonal brick	斜砖形
+	Diagonal Stripe	斜纹
 	Diagonals	对角线
 	Diamond	菱形
+	Diamond Lattice	菱形格纹
 	Dingbats	装饰符号
 	Disc	圆盘
+	Discord	Discord
+	Dismiss	关闭
 	Distance	距离
 	Distribute Horizontally	横向分布
 	Distribute Vertically	纵向分布
@@ -480,8 +557,8 @@
 	Do Not Autofit	不自动调整
 	Do not check	不检查
 	Dodecagon	十二边形
-	Don't Save	不保存
 	Done	完成
+	Don't Save	不保存
 	Donut	圆环
 	Dot dash	点划线
 	Dot dot dash	双点划线
@@ -489,24 +566,24 @@
 	Dotted	虚点
 	Dotted Bar	点状条
 	Dotted diamond	点式菱形
+	Dotted Filigree	点饰花丝
 	Dotted grid	点式网格
 	Double	双线
 	Double Brace	双大括号
 	Double Bracket	双括号
 	Double Frame	双框
+	Double wave	双波浪线
 	Double Wave	双波形
 	Double Wave 1	双波形 1
-	Double wave	双波浪线
 	Down	向下
 	Down left	左下
 	Down right	右下
-	Downloading Pubcraft {new}…	正在下载 Pubcraft {new}…
 	Downward diagonal	下对角线
 	Drag a point to move it, or the line to add one. Delete takes a point out. Esc ends it.	拖动顶点可移动它，拖动线条可添加顶点。按 Delete 删除顶点。按 Esc 结束。
 	Drag from one object to another to connect them. Esc cancels.	从一个对象拖到另一个对象以连接它们。按 Esc 取消。
 	Drag on the page to draw it. Esc cancels.	在页面上拖动以绘制。按 Esc 取消。
-	Draw Text Box	绘制文本框
 	Draw a frame to put a picture in later	绘制图框，以后再放入图片
+	Draw Text Box	绘制文本框
 	Draw\nText Box	绘制文\n本框
 	Drawn illustration, sharp at any size	绘制的插图，任何大小都清晰
 	Drop Cap	首字下沉
@@ -515,9 +592,6 @@
 	Duplicate	复制
 	Duplicate Master Page	复制母版页
 	Duplicate Page	复制页面
-	E-mail	电子邮件
-	E-mail Messages	电子邮件
-	E-mail message	电子邮件
 	Earlier	前移
 	Edit	编辑
 	Edit Building Block	编辑构建基块
@@ -536,6 +610,11 @@
 	Editorial Portrait	编辑风肖像
 	Effect	效果
 	Effects	效果
+	E-mail	电子邮件
+	E-mail message	电子邮件
+	E-mail Messages	电子邮件
+	Embedded OLE object	嵌入的 OLE 对象
+	Embedded OLE objects	嵌入的 OLE 对象
 	Emboss	阳文
 	Empty pages are printed too.	空白页也会打印。
 	End	末端
@@ -550,12 +629,14 @@
 	Equation Shapes	公式形状
 	Escape	Esc 键
 	Even Columns	平均分布各列
+	Even height	等高
 	Even Height	等高
 	Even Rows	平均分布各行
-	Even height	等高
 	Even\nColumns	平均分\n布各列
 	Even\nRows	平均分\n布各行
 	Event Postcard (6 x 4 in)	活动明信片 (6 x 4 英寸)
+	Event Program (2 Pages)	活动日程表（2 页）
+	Event Tickets (3-Up)	活动门票（3 张联票）
 	Excel and text lists	Excel 和文本列表
 	Exchange the two selected pictures	交换所选的两张图片
 	Exit	退出
@@ -565,16 +646,19 @@
 	Export as PDF	导出为 PDF
 	Export as PDF...	导出为 PDF...
 	Export...	导出...
-	Exported to {file}	已导出到 {file}
 	Exported {n} pictures beside {file}	已在 {file} 旁导出 {n} 张图片
+	Exported to {file}	已导出到 {file}
 	Exporting	正在导出
 	Exporting...	正在导出...
 	Fade Down	向下渐窄
+	Fade from below	自下而上渐变
+	Fade from the top	自上而下渐变
 	Fade Left	向左渐窄
 	Fade Right	向右渐窄
 	Fade Up	向上渐窄
-	Fade from below	自下而上渐变
-	Fade from the top	自上而下渐变
+	Failed	失败
+	Failed at step {step} ({command}): {error}	第 {step} 步 ({command}) 失败：{error}
+	Failed: {reason}	失败：{reason}
 	Feature Graphic	特色图片
 	Fields	域
 	Fields such as <<First Name>> can be used in the subject and the text.	主题和正文中可以使用 <<First Name>> 这样的域。
@@ -587,9 +671,9 @@
 	Filter Recipients	筛选收件人
 	Filter:	筛选：
 	Find	查找
+	Find and Replace	查找和替换
 	Find Duplicates	查找重复项
 	Find Next	查找下一个
-	Find and Replace	查找和替换
 	Find problems before printing or exporting: text that does not fit, pictures too coarse to print, empty frames.	在打印或导出前查找问题：放不下的文本、过于粗糙的图片、空图框。
 	Find...	查找...
 	Finish	完成
@@ -626,8 +710,8 @@
 	Flowchart: Manual Operation	流程图：手动操作
 	Flowchart: Merge	流程图：合并
 	Flowchart: Multidocument	流程图：多文档
-	Flowchart: Off-page Connector	流程图：离页连接符
 	Flowchart: Offline Storage	流程图：脱机存储
+	Flowchart: Off-page Connector	流程图：离页连接符
 	Flowchart: Or	流程图：或者
 	Flowchart: Predefined Process	流程图：预定义过程
 	Flowchart: Preparation	流程图：准备
@@ -642,10 +726,10 @@
 	Folder for the Messages	存放邮件的文件夹
 	Font	字体
 	Font Color	字体颜色
-	Font Scheme	字体方案
-	Font Size	字号
 	Font colour	字体颜色
+	Font Scheme	字体方案
 	Font size	字号
+	Font Size	字号
 	Font sizes	字号
 	Font...	字体...
 	Fonts	字体
@@ -664,25 +748,27 @@
 	From	从
 	From a Picture	来自图片
 	From a Picture...	来自图片...
+	From e-mail	发件人邮箱
+	From name	发件人姓名
 	From the centre	从中心
 	Full-page monthly calendar layout with notes sidebar	带备注侧栏的整页月历
 	Funnel	漏斗
-	GIF picture	GIF 图片
 	Gallery	库
 	Gap	间隙
 	Gear: 6 Teeth	齿轮：6 齿
 	Gear: 9 Teeth	齿轮：9 齿
 	Geometric Artwork	几何图案
-	Gift Coupons Sheet	礼券页
 	German	德语
+	GIF picture	GIF 图片
+	Gift Coupons Sheet	礼券页
 	Glow	发光
 	Go	转到
 	Go there	转到该处
+	Go to it	转到它
+	Go to page	转到页面
 	Go to Page	转到页面
 	Go to Page...	转到页面...
 	Go to This Picture	转到此图片
-	Go to it	转到它
-	Go to page	转到页面
 	Goes back towards	回到
 	Golden Section	黄金分割
 	Gradients	渐变
@@ -690,6 +776,7 @@
 	Grayscale	灰度
 	Greater than	大于
 	Greek	希腊字母
+	Greek Meander	希腊回纹
 	Greeting Line	问候语
 	Grey	灰色
 	Grid	网格
@@ -706,10 +793,10 @@
 	Header	页眉
 	Header & Footer	页眉和页脚
 	Header &\nFooter	页眉和\n页脚
-	Header Banner	页眉横幅
-	Header Row	标题行
 	Header and Footer	页眉和页脚
+	Header Banner	页眉横幅
 	Header row	标题行
+	Header Row	标题行
 	Header\nrow	标题行
 	Heading 1	标题 1
 	Heading 2	标题 2
@@ -727,9 +814,10 @@
 	Help	帮助
 	Heptagon	七边形
 	Hexagon	六边形
+	Hide details	隐藏详细信息
+	Hide its pages	隐藏其页面
 	Hide Master Page	隐藏母版页
 	Hide Master Page Here	在此隐藏母版页
-	Hide its pages	隐藏其页面
 	Highlight	突出显示
 	Home	开始
 	Horizontal	水平
@@ -740,11 +828,14 @@
 	Hyperlink...	超链接...
 	Hyphen-\nation	断字
 	Hyphenation	断字
+	I have reviewed the recipients and messages and want to send them now.	我已核对收件人和邮件内容，并确认立即发送。
 	Ignore	忽略
 	Ignore All	全部忽略
 	Illustrations	插图
-	In One Colour	单色
+	Implicit TLS	隐式 TLS
+	Imported with skipped or approximated content: {summary}	导入时跳过或近似处理了部分内容：{summary}
 	In line with text	嵌入型
+	In One Colour	单色
 	In the message	在邮件中
 	In this publication:	在此出版物中：
 	Inches	英寸
@@ -758,6 +849,7 @@
 	Info	信息
 	Inks	油墨
 	Insert	插入
+	Insert a blank page	插入空白页
 	Insert Above	在上方插入
 	Insert Below	在下方插入
 	Insert Columns	插入列
@@ -771,10 +863,9 @@
 	Insert Row	插入行
 	Insert Rows	插入行
 	Insert Shapes	插入形状
+	Insert table	插入表格
 	Insert Table	插入表格
 	Insert Text File	插入文本文件
-	Insert a blank page	插入空白页
-	Insert table	插入表格
 	Insert\nMerge Field	插入合\n并域
 	Inverted Chevron	倒 V 形
 	Inverted Triangle	倒三角
@@ -784,8 +875,10 @@
 	It prints at {n} dots per inch; {least} or more look sharp.	打印精度为每英寸 {n} 点；达到 {least} 点以上才清晰。
 	It replaces the one that has this name.	将替换同名的项目。
 	Italic	倾斜
-	JPEG picture	JPEG 图片
+	Itemized billing invoice with client block, line-item table, and totals summary	包含客户信息栏、明细表和总计汇总的分项账单发票
 	Job title	职务
+	Join the Pubcraft Discord community ({url})	加入 Pubcraft Discord 社区 ({url})
+	JPEG picture	JPEG 图片
 	Justified	两端对齐
 	Justify Text	文本两端对齐
 	Keep	保留
@@ -794,23 +887,24 @@
 	Keep proportions	保持比例
 	Keep with the next paragraph	与下段同页
 	Keeps everything: pages, pictures, masters, recipients and settings.	保留一切：页面、图片、母版、收件人和设置。
+	kept of each file when it is saved	保存时为每个文件保留的版本数
 	Kerning	字距调整
 	Keyboard	键盘
 	Keyboard Shortcuts	键盘快捷键
 	Keyboard: US	键盘：美式
 	Keyboard\nShortcuts	键盘快\n捷键
 	Keywords	关键字
-	L-Shape	L 形
 	Labels	标签
 	Landscape	横向
 	Landscape Illustration	风景插图
+	Landscape recognition certificate with laurel border, recipient line, and seal	带月桂花环边框、受奖人栏和印章的横向荣誉证书
 	Landscape US Letter canvas with 0.5 in. margin guides	带 0.5 英寸边距参考线的空白美国信纸横向页面
 	Language	语言
 	Large	大
-	Large Marks	大标记
 	Large checkerboard	大棋盘
 	Large confetti	大纸屑
 	Large grid	大网格
+	Large Marks	大标记
 	Larger by 1 pt	增大 1 磅
 	Larger side only	仅较大一侧
 	Last	最后一条
@@ -818,10 +912,12 @@
 	Later	后移
 	Latin Extended	拉丁字母扩展
 	Latin-1	拉丁字母-1
+	Laurel	月桂花环
 	Layout	布局
 	Layout Guides	版式参考线
 	Layout Guides...	版式参考线...
 	Lean	倾斜度
+	left	左
 	Left	左
 	Left Brace	左大括号
 	Left Bracket	左中括号
@@ -841,16 +937,16 @@
 	Light vertical	浅色竖线
 	Lightning Bolt	闪电形
 	Line	线条
-	Line Colour	线条颜色
-	Line Spacing	行距
-	Line Width	线条宽度
 	Line and paragraph spacing	行距和段落间距
 	Line breaks	换行
 	Line colour	线条颜色
+	Line Colour	线条颜色
+	Line Spacing	行距
 	Line width	线条宽度
+	Line Width	线条宽度
 	Line: Rising	线条：上升
-	Linear to the scheme's second colour	线性渐变到方案的第二种颜色
 	Linear {n}°	线性 {n}°
+	Linear to the scheme's second colour	线性渐变到方案的第二种颜色
 	Lines	线条
 	Lines only	仅线条
 	Lines up	上移行数
@@ -869,10 +965,18 @@
 	Long dash dot dot	长双点划线
 	Long dashes	长虚线
 	Look again	重新查找
-	Looking for a newer version…	正在查找新版本…
 	Looking for printers	正在查找打印机
 	Looking for printers...	正在查找打印机...
 	Loose	宽松
+	lowercase	小写
+	L-Shape	L 形
+	Macro	宏
+	Macro deleted.	已删除宏。
+	Macro name	宏名称
+	Macro saved.	已保存宏。
+	Macros	宏
+	Macros...	宏...
+	Mail Account (SMTP)	邮件账户 (SMTP)
 	Mail Merge Recipients	邮件合并收件人
 	Mailings	邮件
 	Main	主色
@@ -889,9 +993,9 @@
 	Mark Mistakes	标记错误
 	Mark\nMistakes	标记错误
 	Master	母版
+	Master page	母版页
 	Master Page	母版页
 	Master Pages	母版页
-	Master page	母版页
 	Master\nPage	母版页
 	Master\nPages	母版页
 	Match case	区分大小写
@@ -910,9 +1014,13 @@
 	Merge to Printer	合并到打印机
 	Merge to Printer...	合并到打印机...
 	Merge\nCells	合并单\n元格
+	Message Preview	邮件预览
 	Middle	中部
 	Minus Sign	减号
+	Missing picture	缺失的图片
+	Missing pictures	缺失的图片
 	Moderate	适中
+	Modern Resume	现代简历
 	Modifier on	修饰键已按下
 	Monthly Calendar	月历
 	Monthly Calendar Poster	月历海报
@@ -922,11 +1030,11 @@
 	Move	移动
 	Move Connector	移动连接符
 	Move Guide	移动参考线
-	Move Page	移动页面
-	Move Point	移动顶点
 	Move into Text	移入文本
 	Move onto the page	移到页面上
 	Move out of Text	移出文本
+	Move Page	移动页面
+	Move Point	移动顶点
 	Multi-column editorial layout with masthead, sidebar, table, and calendar	多栏编辑版式，带报头、侧栏、表格和日历
 	Multiple copies per sheet	每张纸打印多份
 	Multiple pages per sheet	每张纸打印多页
@@ -940,70 +1048,75 @@
 	Narrow horizontal	窄横线
 	Narrow vertical	窄竖线
 	New	新建
+	New column	新列
 	New List	新建列表
+	New Macro	新建宏
+	New publications start with the first set.	新出版物使用第一组信息。
 	New Style	新建样式
 	New Style from Selection	根据所选内容新建样式
 	New Style from Selection...	根据所选内容新建样式...
-	New column	新列
-	New publications start with the first set.	新出版物使用第一组信息。
 	New...	新建...
 	Next	下一个
 	Next Month	下个月
 	Next recipient	下一位收件人
 	Next sheet	下一张
+	No arrow	无箭头
 	No Bevel	无棱台
+	No body text.	无正文内容。
 	No Border Art	无艺术边框
+	No borders	无框线
 	No Borders	无框线
 	No Depth	无深度
+	No dictionaries were found on this computer.	在此计算机上未找到词典。
+	No dictionary for {language} was found on this computer. Choose another language under Review, Language.	在此计算机上未找到{language}词典。请在“审阅”的“语言”中选择其他语言。
 	No Division	不分隔
+	No e-mail	无邮箱
 	No Fill	无填充
 	No Glow	无发光
 	No Highlight	无突出显示
-	No List	无列表
-	No Outline	无轮廓
-	No Recolour	不重新着色
-	No Reflection	无映像
-	No Rotation	无旋转
-	No Shadow	无阴影
-	No Soft Edges	无柔化边缘
-	No Spacing	无间距
-	No Transparent Colour	无透明色
-	No Underline	无下划线
-	No arrow	无箭头
-	No borders	无框线
-	No dictionaries were found on this computer.	在此计算机上未找到词典。
-	No dictionary for {language} was found on this computer. Choose another language under Review, Language.	在此计算机上未找到{language}词典。请在“审阅”的“语言”中选择其他语言。
+	No intro text; the publication pages will be embedded inline.	无正文引导语；出版物页面将直接内嵌。
 	No ligatures	无连字
+	No List	无列表
+	No macros saved yet.	尚未保存任何宏。
+	No Outline	无轮廓
 	No picture yet	尚无图片
 	No printers were found.	未找到打印机。
 	No problems were found.	未发现问题。
 	No recipients are ticked.	未勾选任何收件人。
 	No recipients yet. Add them here or use a list from a file.	尚无收件人。请在此添加，或使用文件中的列表。
+	No Recolour	不重新着色
+	No Reflection	无映像
+	No Rotation	无旋转
+	No Shadow	无阴影
 	No single first or last lines	孤行控制
+	No Soft Edges	无柔化边缘
+	No Spacing	无间距
+	No steps yet. Add a command below.	尚无步骤。请在下方添加命令。
 	No suggestions	无建议
 	No suggestions.	无建议。
 	No thesaurus for this language was found on this computer.	在此计算机上未找到该语言的同义词库。
+	No Transparent Colour	无透明色
+	No Underline	无下划线
 	Nobody can open the file again without the password, Pubcraft neither.	没有密码，任何人都无法再打开此文件，Pubcraft 也不能。
 	Nobody else may copy from it	其他人不得复制其内容
 	Nobody else may print it	其他人不得打印
 	None	无
 	Normal	正常
-	Not Equal	不等号
 	Not assigned	未指定
+	Not Equal	不等号
 	Not equal to	不等于
 	Not in the dictionary:	不在词典中：
 	Nothing was found for this word.	未找到与此词相关的内容。
 	Nothing was found.	未找到任何内容。
 	Number	编号
-	Number Style	编号样式
 	Number from	起始编号
-	Number of Pages	页数
 	Number of pages	页数
+	Number of Pages	页数
 	Number sign	编号符号
 	Number style	编号样式
+	Number Style	编号样式
 	Numbering	编号
 	Numbers	编号
-	OK	确定
 	Object in Text	文本中的对象
 	Objects	对象
 	Objects beside the page are not printed.	页面旁边的对象不会打印。
@@ -1012,29 +1125,31 @@
 	Office Classic	经典办公室
 	Office Modern	现代办公室
 	Offset	偏移
-	Older Versions	旧版本
+	OK	确定
 	Older versions	旧版本
+	Older Versions	旧版本
 	On screen	屏幕上
-	One Line	单线
 	One copy for every recipient	每位收件人一份
 	One entry per recipient, in a grid.	每位收件人一个条目，排成网格。
 	One file any browser can open.	任何浏览器都能打开的单个文件。
+	One Line	单线
 	One message file is made for each of the {n} ticked recipients.	为勾选的 {n} 位收件人各创建一个邮件文件。
 	One page per sheet	每张纸一页
 	One side	单面
-	Only This Page	仅此页
 	Only a text box can be linked.	只能链接文本框。
 	Only the words.	仅文字。
+	Only This Page	仅此页
 	Open	打开
-	Open It	打开
-	Open Its Page	打开其页面
-	Open Publication	打开出版物
 	Open a publication from this computer.	打开此计算机上的出版物。
 	Open arrow	开放型箭头
+	Open It	打开
 	Open it as a new publication	作为新出版物打开
+	Open Publication	打开出版物
 	Open...	打开...
 	Opened from a Publisher file, which stays as it is. Save keeps your work in a new .pubx file.	打开自 Publisher 文件，该文件保持不变。保存时，您的工作会存入新的 .pubx 文件。
+	Optional	可选
 	Options	选项
+	Options changed. Update the preview before confirming.	选项已更改。请在确认前更新预览。
 	Order	次序
 	Organization	组织
 	Oriel	凸窗
@@ -1047,34 +1162,32 @@
 	Outside Borders	外侧框线
 	Oval	椭圆
 	Oval / Ellipse	椭圆
-	PDF/A-2b holds everything it needs to look the same in many years	PDF/A-2b 包含所需的一切，多年后外观依然不变
-	PNG picture	PNG 图片
 	Pack and Go	打包
 	Page	页面
+	Page {n}	第 {n} 页
+	Page {n} is empty	第 {n} 页为空
+	Page {n} of {all}	第 {n} 页，共 {all} 页
 	Page 1 to {n}:	第 1 页到第 {n} 页：
 	Page Background	页面背景
 	Page Design	页面设计
 	Page Design > Guides sets how far apart they are	在“页面设计 > 参考线”中设置其间距
 	Page Down	下翻页键
+	Page name	页面名称
+	Page navigation	页面导航
 	Page Navigation	页面导航
+	Page number	页码
 	Page Number	页码
 	Page Options	页面选项
 	Page Options...	页面选项...
 	Page Parts	页面部件
+	Page setup	页面设置
 	Page Setup	页面设置
+	Page setup...	页面设置...
 	Page Setup...	页面设置...
+	Page size	页面大小
 	Page Size	页面大小
 	Page Up	上翻页键
 	Page Width	页宽
-	Page name	页面名称
-	Page navigation	页面导航
-	Page number	页码
-	Page setup	页面设置
-	Page setup...	页面设置...
-	Page size	页面大小
-	Page {n}	第 {n} 页
-	Page {n} is empty	第 {n} 页为空
-	Page {n} of {all}	第 {n} 页，共 {all} 页
 	Page: {n} of {all}	页面：{n}/{all}
 	Page\nNumber	页码
 	Page\nParts	页面部件
@@ -1092,12 +1205,16 @@
 	Paragraph...	段落...
 	Parallelogram	平行四边形
 	Partial Circle	不完整圆
+	Password	密码
 	Paste	粘贴
 	Paste Formatting	粘贴格式
 	Paste Text Only	仅粘贴文本
 	Pasted picture	粘贴的图片
 	Patterns	图案
+	PDF/A-2b holds everything it needs to look the same in many years	PDF/A-2b 包含所需的一切，多年后外观依然不变
+	PDF: {name}	PDF：{name}
 	Pen	画笔
+	Pending	待发送
 	Phone	电话
 	Picture	图片
 	Picture Border	图片边框
@@ -1116,16 +1233,20 @@
 	Pictures of the pages	页面图片
 	Plaid	苏格兰方格
 	Plain	简单
+	Plain (local relay)	明文 (本地中继)
 	Plain Letters	普通字母
-	Plain Text	纯文本
 	Plain text	纯文本
+	Plain Text	纯文本
+	Plain text only	仅纯文本
 	Plaque	缺角矩形
 	Plus Sign	加号
+	PNG picture	PNG 图片
 	Pointed	尖头
 	Points	磅
+	Port	端口
 	Portrait	纵向
-	Portrait US Letter canvas with 0.5 in. margin guides	带 0.5 英寸边距参考线的空白美国信纸纵向页面
 	Portrait or landscape paper	纵向或横向纸张
+	Portrait US Letter canvas with 0.5 in. margin guides	带 0.5 英寸边距参考线的空白美国信纸纵向页面
 	Portuguese (Brazil)	葡萄牙语（巴西）
 	Position	位置
 	Postcard (6 x 4 in)	明信片 (6 x 4 英寸)
@@ -1149,18 +1270,12 @@
 	Properties	属性
 	Proportional lining	比例等高数字
 	Proportional old-style	比例旧式数字
-	Pubcraft could not update: {why}	Pubcraft 无法更新：{why}
-	Pubcraft Publication	Pubcraft 出版物
-	Pubcraft Teal	Pubcraft 蓝绿
 	Pubcraft did not close properly the last time. Open what was kept of “{name}”?	Pubcraft 上次未正常关闭。要打开为“{name}”保留的内容吗？
 	Pubcraft publication	Pubcraft 出版物
+	Pubcraft Publication	Pubcraft 出版物
 	Pubcraft sends nothing itself: your mail program opens the file, and you send it there.	Pubcraft 本身不发送任何内容：您的邮件程序会打开该文件，由您在那里发送。
+	Pubcraft Teal	Pubcraft 蓝绿
 	Pubcraft template	Pubcraft 模板
-	Pubcraft Updates	Pubcraft 更新
-	Pubcraft {new} is out. You have {old}.	Pubcraft {new} 已发布。您的版本是 {old}。
-	Pubcraft {new} is ready. It is put in place when Pubcraft closes, and then Pubcraft opens again.	Pubcraft {new} 已准备就绪。它将在 Pubcraft 关闭时安装，然后 Pubcraft 会重新打开。
-	Pubcraft {new} was handed to the system’s installer. Finish there, then open Pubcraft again.	Pubcraft {new} 已交给系统安装程序。请在那里完成安装，然后重新打开 Pubcraft。
-	Pubcraft {version} is the newest version.	Pubcraft {version} 已是最新版本。
 	Pubcraft\nPublication	Pubcraft\n出版物
 	Publication	出版物
 	Publications	出版物
@@ -1175,12 +1290,14 @@
 	Quarter Wedge	四分之一扇形
 	Quarters	四等分
 	Quote	引文
+	Ready to send	准备发送
 	Ready-made	现成模板
 	Ready-made ruler guides	现成的标尺参考线
 	Recent	最近
 	Recent files	最近的文件
-	Recipient List	收件人列表
 	Recipient {n} of {all}	收件人 {n}/{all}
+	Recipient List	收件人列表
+	Recipients ({n})	收件人 ({n})
 	Recolour	重新着色
 	Rectangle	矩形
 	Rectangle: Diagonal Corners Rounded	矩形：对角圆角
@@ -1222,26 +1339,29 @@
 	Reset proportions	重置比例
 	Resize	调整大小
 	Resolution	分辨率
-	Restart Now	立即重新启动
 	Restore the default for {label}	恢复“{label}”的默认值
+	Retry Failed	重试失败项
 	Review	审阅
+	Review & Send...	检查并发送...
 	Ribbon: Curved and Tilted Down	丝带：弯曲并向下倾斜
 	Ribbon: Curved and Tilted Up	丝带：弯曲并向上倾斜
 	Ribbon: Left-Right Fold	丝带：左右折叠
 	Ribbon: Tilted Down	丝带：向下倾斜
 	Ribbon: Tilted Up	丝带：向上倾斜
 	Riblet	棱纹
-	Rich Text	多格式文本
 	Rich text	多格式文本
+	Rich Text	多格式文本
+	right	右
 	Right	右
 	Right Arrow	右箭头
 	Right Brace	右大括号
 	Right Bracket	右中括号
-	Right Triangle	直角三角形
 	Right of the text	文字右侧
 	Right only	仅右侧
+	Right Triangle	直角三角形
 	Ring Inside	内环
 	Ring Outside	外环
+	Rollback if a step fails	步骤失败时回滚
 	Rotate	旋转
 	Rotate Left 90°	向左旋转 90°
 	Rotate Right 90°	向右旋转 90°
@@ -1259,22 +1379,25 @@
 	Rows & Columns	行和列
 	Ruler Guides	标尺参考线
 	Rulers	标尺
-	Same Kind	同类对象
-	Same as the Table	与表格相同
+	Run	运行
 	Same as the page	与页面相同
+	Same as the Table	与表格相同
+	Same Kind	同类对象
 	Save	保存
 	Save As	另存为
-	Save As...	另存为...
-	Save Message	保存邮件
-	Save Message...	保存邮件...
 	Save as Building Block	另存为构建基块
 	Save as Building Block...	另存为构建基块...
 	Save as PDF	另存为 PDF
+	Save As...	另存为...
+	Save Message	保存邮件
+	Save Message...	保存邮件...
 	Save your changes?	保存更改？
 	Saved at {file}	已保存在 {file}
+	Saved Macros	已保存的宏
 	Saved to {file}	已保存到 {file}
 	Scale what is on the pages to fit	缩放页面内容以适应
 	Scaling	缩放
+	Scallop Lace	扇贝蕾丝
 	Scheme colours	方案颜色
 	Scheme frame	方案图框
 	Schemes	方案
@@ -1292,35 +1415,44 @@
 	Second, Reflected	次色，映像
 	Second, White and Glow	次色，白色和发光
 	Section	节
-	Section Start	节起始
 	Section {n}	第 {n} 节
+	Section Start	节起始
+	Security	安全性
 	Select	选择
-	Select All	全选
-	Select Recipients	选择收件人
 	Select a command to see and change its shortcuts	选择命令以查看和更改其快捷键
 	Select a picture first.	请先选择一张图片。
 	Select a printer	选择打印机
+	Select a recipient to inspect the rendered message.	请选择收件人以查看生成的邮件内容。
+	Select All	全选
 	Select an object to give it a bookmark.	选择要添加书签的对象。
+	Select Recipients	选择收件人
 	Select the objects that make up one entry first.	请先选择构成一个条目的对象。
 	Select\nRecipients	选择收\n件人
 	Selected Objects	所选对象
 	Selected Text	所选文本
 	Selected\nObjects	所选对象
 	Selected\nText	所选文本
-	Send Backward	下移一层
 	Send as E-mail	作为电子邮件发送
 	Send as E-mail...	作为电子邮件发送...
+	Send Backward	下移一层
+	Send E-mail Merge	发送邮件合并
+	Send E-mail Merge...	发送邮件合并...
+	Send Messages	发送邮件
 	Send to Back	置于底层
 	Sending to the printer	正在发送到打印机
 	Sending to the printer...	正在发送到打印机...
+	Sending...	正在发送...
+	Sent	已发送
+	Sent ({id})	已发送 ({id})
+	Sent {sent} of {total} ({failed} failed, {skipped} skipped).	已发送 {sent}/{total}（{failed} 失败，{skipped} 跳过）。
 	Sent to the printer.	已发送到打印机。
 	Sentence case.	句首字母大写。
 	Separations	分色
 	Sepia	棕褐色
 	Set	信息组
+	Set {n}	样式集 {n}
 	Set Transparent Color	设置透明色
 	Set Transparent Colour	设置透明色
-	Set {n}	样式集 {n}
 	Several	多个
 	Shades of grey	灰度
 	Shadow	阴影
@@ -1361,23 +1493,26 @@
 	Single Page	单页
 	Single\nPage	单页
 	Size	大小
-	Size and Position	大小和位置
-	Size and Position...	大小和位置...
 	Size and position	大小和位置
+	Size and Position	大小和位置
 	Size and position...	大小和位置...
-	Skip This Version	跳过此版本
+	Size and Position...	大小和位置...
+	Skipped	已跳过
+	Skipped: {reason}	已跳过：{reason}
 	Slant Down	向下倾斜
 	Slant Up	向上倾斜
 	Slope	斜面
 	Small	小
-	Small Caps	小型大写字母
 	Small caps	小型大写字母
+	Small Caps	小型大写字母
 	Small checkerboard	小棋盘
 	Small confetti	小纸屑
 	Small grid	小网格
 	Smaller by 1 pt	减小 1 磅
 	Smiley Face	笑脸
 	Smooth Point	平滑顶点
+	SMTP server	SMTP 服务器
+	smtp.example.org	smtp.example.org
 	Snap to Guides	对齐到参考线
 	Snap to Objects	对齐到对象
 	Soft Edges	柔化边缘
@@ -1391,21 +1526,21 @@
 	Sort Z to A	从 Z 到 A 排序
 	Space	空格键
 	Spacing	间距
+	Spanish	西班牙语
 	Speech Bubble: Oval	对话气泡：椭圆
 	Speech Bubble: Rectangle	对话气泡：矩形
 	Speech Bubble: Rectangle with Corners Rounded	对话气泡：圆角矩形
-	Spanish	西班牙语
 	Spelling	拼写
 	Spelling...	拼写...
 	Sphere	球体
 	Split Cells	拆分单元格
 	Split\nCells	拆分单\n元格
-	Spot inks	专色油墨
 	Spot {n}	专色 {n}
+	Spot inks	专色油墨
 	Square	正方形
 	Square dots	方点
-	Square from the middle	从中心的方形渐变
 	Square from the {name}	从{name}的方形渐变
+	Square from the middle	从中心的方形渐变
 	Square to the middle	到中心的方形渐变
 	Standard	标准
 	Standard and discretionary	标准和任意
@@ -1428,7 +1563,16 @@
 	Start a new section here	在此开始新的一节
 	Start at	起始于
 	Start in the next text box	从下一个文本框开始
+	STARTTLS	STARTTLS
+	Status	状态
 	Stealth arrow	燕尾箭头
+	Step {n} needs a command.	第 {n} 步需要命令。
+	Step {n}: {command} - Failed: {error}	第 {n} 步：{command} - 失败：{error}
+	Step {n}: {command} - OK	第 {n} 步：{command} - 成功
+	Step {n}: {error}	第 {n} 步：{error}
+	Step arguments must be a JSON object.	步骤参数必须是 JSON 对象。
+	Steps	步骤
+	Stitched Ribbon	缝线丝带
 	Stop	停止
 	Stories	文章
 	Straight	直线
@@ -1439,12 +1583,13 @@
 	Style {n}	样式 {n}
 	Styles	样式
 	Stylistic Alternates	样式替代字
+	Stylistic set	样式集
 	Stylistic Set	样式集
 	Stylistic Sets	样式集
-	Stylistic set	样式集
 	Subject	主题
 	Subscript	下标
 	Subtitle	副标题
+	Succeeded: {done} of {total} steps completed. Undo steps pushed: {undo}.	成功：已完成 {done}/{total} 个步骤。已推入撤销步骤：{undo}。
 	Sun	太阳形
 	Superscript	上标
 	Superscripts	上标字符
@@ -1456,8 +1601,6 @@
 	Symbol	符号
 	Symbol...	符号...
 	Symbols	符号
-	This release has no file for this computer. Download it from its page.	此版本没有适用于这台计算机的文件。请从其页面下载。
-	TIFF picture	TIFF 图片
 	Tab	制表符
 	Tab stops	制表位
 	Table	表格
@@ -1475,9 +1618,12 @@
 	Technic	技巧
 	Technical	技术符号
 	Template	模板
+	text	文本
 	Text	文本
+	Text around it	文字环绕
 	Text Box	文本框
 	Text Box Margins	文本框边距
+	Text can only flow into a text box.	文本只能流入文本框。
 	Text Colour	文本颜色
 	Text Direction	文字方向
 	Text Effect	文本效果
@@ -1485,8 +1631,6 @@
 	Text File	文本文件
 	Text File...	文本文件...
 	Text Fit	文本适应
-	Text around it	文字环绕
-	Text can only flow into a text box.	文本只能流入文本框。
 	Text highlight	文本突出显示
 	Text inside it	其中的文本
 	Text on	文字在
@@ -1498,8 +1642,6 @@
 	Thank You Cards (2-Up)	感谢卡（每页 2 张）
 	That name is already used.	该名称已被使用。
 	That text box is already part of a linked story.	该文本框已属于一篇链接的文章。
-	The RTF file could not be read: {error}	无法读取 RTF 文件：{error}
-	The Word document could not be read: {error}	无法读取 Word 文档：{error}
 	The computer’s	计算机的语言
 	The document could not be written: {error}	无法写入文档：{error}
 	The file could not be opened: {error}	无法打开文件：{error}
@@ -1517,12 +1659,14 @@
 	The publication, a PDF and its pictures in one file for a print shop or another computer.	出版物、PDF 及其图片合为一个文件，供印刷厂或其他计算机使用。
 	The publication, a PDF and its pictures in one file.	出版物、PDF 及其图片合为一个文件。
 	The recipient list has no records to merge.	收件人列表中没有可合并的记录。
+	The RTF file could not be read: {error}	无法读取 RTF 文件：{error}
 	The spelling check is complete.	拼写检查已完成。
 	The text and tables, to go on with in a word processor.	文本和表格，可在文字处理程序中继续编辑。
 	The text box to link to must be empty.	要链接到的文本框必须为空。
 	The text is longer than its box. Add pages with linked text boxes until all of it fits?	文本超出了文本框。要添加带链接文本框的页面，直到全部放下吗？
 	The text with its formatting, for other programs.	带格式的文本，供其他程序使用。
 	The word could not be added: {error}	无法添加该词：{error}
+	The Word document could not be read: {error}	无法读取 Word 文档：{error}
 	The workbook could not be read: {error}	无法读取工作簿：{error}
 	The workbook has no records.	工作簿中没有记录。
 	Theme	主题
@@ -1537,21 +1681,23 @@
 	Thin and thick	上细下粗
 	Thin black frame	细黑框
 	Thirds	三等分
-	This Month	本月
 	This file is no longer there	此文件已不存在
 	This font has none of these.	此字体没有这些功能。
 	This is not a Microsoft Publisher publication.	这不是 Microsoft Publisher 出版物。
 	This is not a text file.	这不是文本文件。
+	This Month	本月
 	This page	此页
 	This publication	此出版物
 	This publication has no pictures.	此出版物没有图片。
 	This publication has pages 1 to {n}.	此出版物的页码为 1 到 {n}。
 	This text box already flows into another one.	此文本框已流入另一个文本框。
 	Thought Bubble: Cloud	思想气泡：云
+	Three printable tear-off admission tickets with stub divider and seat details	三张可打印的撕开式入场门票，含副券分隔线和座位详情
 	Through	穿越型
 	Throw It Away	放弃
 	Tick All	全部勾选
 	Tick only the recipients this is true for	仅勾选符合此条件的收件人
+	TIFF picture	TIFF 图片
 	Tight	紧密型
 	Tile	平铺
 	Tiled	平铺
@@ -1560,14 +1706,18 @@
 	To	到
 	To change it	修改权限
 	To open it	打开权限
+	To the centre	向中心
 	To the End	移到末尾
 	To the Start	移到开头
-	To the centre	向中心
+	tOGGLE cASE	切换大小写
+	top	顶部
 	Top	顶部
+	Top and Bottom	上下型
 	Top Center	顶部居中
 	Top Left	左上
+	top left corner	左上角
 	Top Right	右上
-	Top and Bottom	上下型
+	top right corner	右上角
 	Towards the middle	朝向中间
 	Transparency	透明度
 	Transparent Colour	透明色
@@ -1576,12 +1726,15 @@
 	Trapezoid: Uneven Sides	梯形：不等边
 	Trek	跋涉
 	Trellis	棚架
-	Tri-Fold Brochure (2 Pages)	三折页宣传册（2 页）
 	Triangle	三角形
+	Tri-Fold Brochure (2 Pages)	三折页宣传册（2 页）
 	Triple	三线
 	Turn	旋转
 	Two Columns	两栏
 	Two side-by-side thank you panels ready for print and cut	两张并排的感谢卡，可直接打印和裁剪
+	Two-column curriculum vitae with sidebar skills, experience timeline, and education	带侧边栏技能、工作经历时间线和教育背景的双栏个人简历
+	Two-column seasonal menu with course headers, pricing table, and border	带菜品分类标题、价格表和装饰边框的双栏季节菜单
+	Two-page program with cover welcome, schedule table, and speaker highlights	包含欢迎封面、日程表和演讲嘉宾介绍的双页活动手册
 	Two-Page Spread	双页跨页
 	Two-Page\nSpread	双页跨页
 	Two-sided	双面
@@ -1591,39 +1744,47 @@
 	Type the address or text the code should hold.	键入二维码要包含的地址或文本。
 	Type the pages to use, such as 1-3, 5.	键入要使用的页码，例如 1-3, 5。
 	Typography	版式
-	Update Now	立即更新
-	Updates	更新
-	UPPERCASE	大写
 	Underline	下划线
 	Underline misspelled words	为拼写错误加下划线
 	Underline misspelled words as you type	键入时为拼写错误加下划线
 	Underline styles	下划线样式
 	Underlined	加下划线
+	Undid the last change.	已撤销上次更改。
 	Undo	撤消
 	Ungroup	取消组合
 	Ungroup a building block to format its parts one by one.	取消构建基块的组合，即可逐一设置各部分的格式。
 	Units	单位
 	Unlock	解锁
 	Unsaved work was found	发现未保存的工作
+	Unsupported effect	不支持的效果
+	Unsupported effects	不支持的效果
+	Unsupported fill	不支持的填充
+	Unsupported fills	不支持的填充
+	Unsupported object	不支持的对象
+	Unsupported objects	不支持的对象
+	Unsupported shape	不支持的形状
+	Unsupported shapes	不支持的形状
 	Untick recipients that appear more than once	取消勾选重复出现的收件人
 	Up	向上
 	Up left	左上
 	Up right	右上
 	Update	更新
 	Update automatically	自动更新
+	Update Preview	更新预览
+	UPPERCASE	大写
 	Upward diagonal	上对角线
 	Urban	都市
-	Use List	使用列表
 	Use a File	使用文件
 	Use a File...	使用文件...
 	Use an Existing List	使用现有列表
 	Use an Existing List...	使用现有列表...
+	Use List	使用列表
 	Use on All Pages	用于所有页面
 	Use these sheet and ink settings	使用这些纸张和油墨设置
-	Version {version}	版本 {version}
-	Vertical Text	竖排文本
+	Username	用户名
 	Vertical lines	竖线
 	Vertical text	竖排文本
+	Vertical Text	竖排文本
 	Vertically	纵向
 	Verve	活力
 	Very Loose	很松
@@ -1639,10 +1800,11 @@
 	Wavy	波浪线
 	Weave	编织物
 	Web (96 DPI)	网页 (96 DPI)
-	Web Page	网页
 	Web address or text in the code:	二维码中的网址或文本：
+	Web form	Web 表单
+	Web forms	Web 表单
 	Web page	网页
-	What is new	新功能
+	Web Page	网页
 	Where	位置
 	White	白色
 	Whole Page	整页
@@ -1658,19 +1820,19 @@
 	Word	单词
 	Word Count	字数统计
 	Word Count...	字数统计...
-	Word Document	Word 文档
 	Word document	Word 文档
+	Word Document	Word 文档
 	Word, rich text and text files	Word、多格式文本和文本文件
+	Word\nCount	字数统计
+	Word\nDocument	Word\n文档
 	WordArt	艺术字
 	WordArt Effects	艺术字效果
 	WordArt Fill	艺术字填充
 	WordArt Format	艺术字格式
 	WordArt Outline	艺术字轮廓
 	WordArt Style	艺术字样式
-	WordArt Styles	艺术字样式
 	WordArt style {n}	艺术字样式 {n}
-	Word\nCount	字数统计
-	Word\nDocument	Word\n文档
+	WordArt Styles	艺术字样式
 	Words	单词
 	Words before the publication	出版物前的文字
 	Words only	仅单词
@@ -1682,64 +1844,20 @@
 	Write & Insert Fields	编写和插入域
 	Writing the messages	正在写入邮件
 	Writing the messages...	正在写入邮件...
-	XPS Document	XPS 文档
 	XPS document	XPS 文档
+	XPS Document	XPS 文档
 	XPS\nDocument	XPS\n文档
 	Yours	您的模板
 	Zig zag	锯齿形
 	Zoom	缩放
-	Zoom In	放大
-	Zoom Out	缩小
 	Zoom in	放大
+	Zoom In	放大
 	Zoom out	缩小
-	bottom	底部
-	bottom left corner	左下角
-	bottom right corner	右下角
-	kept of each file when it is saved	保存时为每个文件保留的版本数
-	left	左
-	lowercase	小写
-	right	右
-	tOGGLE cASE	切换大小写
-	text	文本
-	top	顶部
-	top left corner	左上角
-	top right corner	右上角
-	{chord}: {label}	{chord}：{label}
-	{files} could not be found beside the recipient list or the publication.	在收件人列表或出版物旁找不到 {files}。
-	{file} could not be deleted: {error}	无法删除 {file}：{error}
-	{file} could not be made: {error}	无法创建 {file}：{error}
-	{file} could not be written: {error}	无法写入 {file}：{error}
-	{file} opens in your mail program	{file} 会在您的邮件程序中打开
-	{folder} already has a file called {name}. Choose an empty folder.	{folder} 中已有名为 {name} 的文件。请选择空文件夹。
-	{label}: {chord}	{label}：{chord}
-	{menu} Menu	{menu}菜单
-	{name} cannot be read	{name} 无法读取
-	{name} has no alternative text	{name} 没有替换文字
-	{name} has no picture	{name} 没有图片
-	{name} has text in overflow	{name} 的文本溢出
-	{name} is empty	{name} 为空
-	{name} is fully transparent	{name} 完全透明
-	{name} is in the scratch area	{name} 在草稿区中
-	{name} is low resolution	{name} 分辨率低
-	{name} is not in proportion	{name} 比例失调
-	{name} runs off the page	{name} 超出页面
-	{n} KB smaller	减小了 {n} KB
-	{n} characters do not fit. Enlarge the box, link it to another, or shrink the text.	{n} 个字符放不下。请放大文本框、链接到另一个文本框或缩小文本。
-	{n} entries a page ({columns} × {rows})	每页 {n} 个条目 ({columns} × {rows})
-	{n} found.	找到 {n} 处。
-	{n} found; started again at the beginning.	找到 {n} 处；已从头重新开始。
-	{n} lines	{n} 行
-	{n} messages are in {folder}	{n} 封邮件在 {folder} 中
-	{n} objects	{n} 个对象
-	{n} of {all} ticked	已勾选 {n}/{all}
-	{n} replaced.	已替换 {n} 处。
-	{problems} problems, {notes} notes	{problems} 个问题，{notes} 条说明
-	{rows} × {columns} table	{rows} × {columns} 表格
-	“{name}” has changes that are not saved.	“{name}”有尚未保存的更改。
-	“{name}” is now among the building blocks of the Insert tab	“{name}”已加入“插入”选项卡的构建基块
+	Zoom Out	缩小
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	已在末尾添加 {n} 个目录页。
 @plural	{n} column|{n} columns	{n} 栏
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	已取消勾选 {n} 个重复项。
+@plural	{n} inline page|{n} inline pages	{n} 个内嵌页面
 @plural	{n} picture|{n} pictures	{n} 张图片
 @plural	{n} recipient is ticked.|{n} recipients are ticked.	已勾选 {n} 位收件人。
 @plural	{n} recipient|{n} recipients	{n} 位收件人

@@ -1,6 +1,7 @@
 //! Page Design and Master Page.
 
 use egui::{Ui, vec2};
+use pubcraft_core::dates::Locale;
 use pubcraft_core::fields;
 use pubcraft_core::model::*;
 use pubcraft_core::ops::{AlignTo, FONT_SCHEMES};
@@ -22,12 +23,15 @@ impl App {
         let t = self.theme;
         w::group(ui, &t, "Template", None, |ui| {
             let b = w::big(ui, &t, "Change\nTemplate", "template", State::default(), true);
+            let locale = self.default_date_locale();
             w::menu(&b, true, |ui| {
                 let mut chosen = None;
                 w::gallery(ui, 400.0, 420.0, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         for k in TemplateKind::ALL {
-                            let r = w::tile(ui, &t, vec2(124.0, 110.0), k.label(), k.subtitle(), false, |ui, r| self.template_picture(ui, r, k));
+                            let r = w::tile(ui, &t, vec2(124.0, 110.0), k.label(), k.subtitle(), false, |ui, r| {
+                                self.template_picture(ui, r, k, locale);
+                            });
                             if r.clicked() {
                                 chosen = Some(k);
                             }
@@ -36,7 +40,7 @@ impl App {
                 });
                 if let Some(k) = chosen {
                     self.s.select(Vec::new());
-                    self.s.change("Change Template", |m| m.doc.change_template(k));
+                    self.s.change("Change Template", |m| m.doc.change_template_with_locale(k, locale));
                     self.view.reset();
                     ui.close();
                 }
@@ -109,9 +113,9 @@ impl App {
         });
     }
 
-    pub fn template_picture(&mut self, ui: &Ui, r: egui::Rect, k: TemplateKind) {
-        let at = self.pics.show(ui, r, &format!("template {k:?}"), 0, false, true, || {
-            let d = Publication::from_template(k);
+    pub fn template_picture(&mut self, ui: &Ui, r: egui::Rect, k: TemplateKind, locale: Locale) {
+        let at = self.pics.show(ui, r, &format!("template {k:?}"), locale as u64, false, true, || {
+            let d = Publication::from_template_with_locale(k, locale);
             pubcraft_core::render::Renderer::new(&d, Default::default()).page(0)
         });
         ui.painter().rect_stroke(at, 0.0, egui::Stroke::new(1.0, self.theme.hairline), egui::StrokeKind::Outside);

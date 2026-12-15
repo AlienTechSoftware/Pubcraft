@@ -3,6 +3,8 @@
 
 mod format;
 mod insert;
+mod macros;
+mod mail_delivery;
 mod merge;
 mod page;
 mod proof;
@@ -54,10 +56,12 @@ pub enum Dialog {
     Recipients { column: usize, rule: usize, value: String, name: String },
     FinishMerge,
     Mail { options: Box<pubcraft_core::mail::MailOptions>, merge: bool },
+    MailDelivery(Box<mail_delivery::MailDeliveryState>),
 
     Find(Box<Find>),
     Spelling(Box<Spelling>),
     Thesaurus { word: String, find: String },
+    Macros(Box<macros::MacrosState>),
     Update,
 }
 
@@ -203,10 +207,12 @@ impl Dialog {
             Self::Recipients { .. } => "Mail Merge Recipients",
             Self::FinishMerge => "Finish and Merge",
             Self::Mail { .. } => "Send as E-mail",
+            Self::MailDelivery(_) => "Send E-mail Merge",
             Self::Find(f) if f.replace => "Find and Replace",
             Self::Find(_) => "Find",
             Self::Spelling(_) => "Spelling",
             Self::Thesaurus { .. } => "Thesaurus",
+            Self::Macros(_) => "Macros",
             Self::Update => "Pubcraft Updates",
         }
     }
@@ -352,7 +358,9 @@ impl App {
             | Dialog::Fonts { .. } => self.page_dialog(ui, d),
             Dialog::Font { .. } | Dialog::Paragraph { .. } | Dialog::Object(_) | Dialog::NewStyle(_) => self.format_dialog(ui, d),
             Dialog::Recipients { .. } | Dialog::FinishMerge | Dialog::Mail { .. } => self.merge_dialog(ui, d),
+            Dialog::MailDelivery(_) => self.mail_delivery_dialog(ui, d),
             Dialog::Find(_) | Dialog::Spelling(_) | Dialog::Thesaurus { .. } => self.proof_dialog(ui, d),
+            Dialog::Macros(st) => self.macros_dialog(ui, st),
             _ => self.insert_dialog(ui, d),
         }
     }

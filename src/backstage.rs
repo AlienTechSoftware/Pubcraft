@@ -281,6 +281,7 @@ impl App {
         ui.add(egui::TextEdit::singleline(&mut self.back.search).hint_text(tr("Search templates")).desired_width(340.0));
         ui.add_space(12.0);
         let q = self.back.search.to_lowercase();
+        let locale = self.ui_locale();
         let mut chosen = None;
         ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             w::heading(ui, &t, "Ready-made");
@@ -288,7 +289,7 @@ impl App {
                 ui.spacing_mut().item_spacing = vec2(14.0, 14.0);
                 for k in TemplateKind::ALL {
                     if q.is_empty() || format!("{} {}", tr(k.label()), tr(k.subtitle())).to_lowercase().contains(&q) {
-                        let r = w::tile(ui, &t, vec2(156.0, 172.0), k.label(), k.subtitle(), false, |ui, r| self.template_picture(ui, r, k));
+                        let r = w::tile(ui, &t, vec2(156.0, 172.0), k.label(), k.subtitle(), false, |ui, r| self.template_picture(ui, r, k, locale));
                         if r.clicked() {
                             chosen = Some(Ok(k));
                         }
@@ -308,7 +309,7 @@ impl App {
         });
         match chosen {
             Some(Ok(k)) => {
-                let mut d = Publication::from_template(k);
+                let mut d = Publication::from_template_with_locale(k, locale);
                 if let Some((_, b)) = self.prefs.business.first() {
                     d.business_info = b.clone();
                 }

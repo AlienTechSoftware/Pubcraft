@@ -243,6 +243,7 @@ fn block_data(kind: BuildingBlockKind, title: &str, body: &str, d: &Publication)
         accent: p.primary,
         background: if light { p.secondary } else { p.accent2 },
         text_color: if light { WHITE } else { p.text_dark },
+        locale: None,
     }
 }
 
@@ -251,7 +252,8 @@ fn calendar(d: &Publication, ahead: u32, locale: Locale) -> Vec<PubObject> {
     let today = chrono::Local::now().date_naive();
     let day = today.checked_add_months(chrono::Months::new(ahead)).unwrap_or(today);
     let title = locale.dates().year_month(day.year().into(), day.month() as u8);
-    let data = block_data(BuildingBlockKind::MonthlyCalendar { year: day.year(), month: day.month() }, &title, "", d);
+    let mut data = block_data(BuildingBlockKind::MonthlyCalendar { year: day.year(), month: day.month() }, &title, "", d);
+    data.locale = locale.stored_tag();
     blocks::parts_with_locale(&data, [0.0, 0.0, 220.0, 190.0], locale)
 }
 

@@ -1514,10 +1514,10 @@ impl App {
             let name = self.s.doc.pages.get(self.s.doc.active_page).and_then(|p| p.master_id);
             let name = self.s.doc.masters.iter().find(|m| Some(m.id) == name).map_or("Master", |m| m.name.as_str());
             let at = area.right_top() + vec2(-10.0, 8.0);
-            let g = painter.layout_no_wrap(trf("Editing {name}", &[("name", &name)]), FontId::proportional(12.0), Color32::WHITE);
+            let g = painter.layout_no_wrap(trf("Editing {name}", &[("name", &name)]), FontId::proportional(12.0), theme.accent_fg);
             let r = Rect::from_min_size(at - vec2(g.size().x + 16.0, 0.0), g.size() + vec2(16.0, 8.0));
             painter.rect_filled(r, 3.0, theme.accent);
-            painter.galley(r.min + vec2(8.0, 4.0), g, Color32::WHITE);
+            painter.galley(r.min + vec2(8.0, 4.0), g, theme.accent_fg);
         }
     }
 

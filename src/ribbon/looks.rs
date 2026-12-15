@@ -312,11 +312,18 @@ impl App {
     fn border_items(&mut self, ui: &mut Ui, now: Option<&BorderArt>) {
         let t = self.theme;
         let c = self.s.doc.palette().primary;
-        for row in BorderArt::GALLERY.chunks(6) {
+        for row in BorderArt::GALLERY.chunks(8) {
             ui.horizontal(|ui| {
                 for (name, shape) in row {
                     let on = now.is_some_and(|b| b.pictures.is_none() && b.shape == *shape);
-                    if w::tile(ui, &t, vec2(40.0, 34.0), "", name, on, |ui, r| self.shape_picture(ui, r, shape)).clicked() {
+                    let hit = w::tile(ui, &t, vec2(44.0, 36.0), "", name, on, |ui, r| {
+                        if BorderArt::is_design(shape) {
+                            self.border_picture(ui, r, shape);
+                        } else {
+                            self.shape_picture(ui, r, shape);
+                        }
+                    });
+                    if hit.clicked() {
                         let (size, color) = now.map_or((12.0, c), |b| (b.size, b.color));
                         self.s.update("Border Art", |o| {
                             o.props.border_art = Some(BorderArt { shape: (*shape).to_owned(), size, color, ..BorderArt::default() })
@@ -348,6 +355,16 @@ impl App {
         if w::item(ui, "No Border Art") {
             self.s.update("Border Art", |o| o.props.border_art = None);
         }
+    }
+
+    fn border_picture(&mut self, ui: &Ui, r: egui::Rect, shape: &str) {
+        let dark = self.theme.dark;
+        self.pics.objects(ui, r, &format!("border {shape} {dark}"), 0, || {
+            let ink = if dark { [230, 230, 230, 255] } else { [50, 54, 60, 255] };
+            let mut o = pubcraft_core::blocks::rectangle([0.0, 0.0, 42.0, 34.0], [0; 4], [0; 4], 0.0);
+            o.props.border_art = Some(BorderArt { shape: shape.to_owned(), size: 10.5, color: ink, ..BorderArt::default() });
+            vec![o]
+        });
     }
 
     fn shadow_menu(&mut self, ui: &mut Ui, now: Option<Shadow>) -> Option<Option<Shadow>> {
