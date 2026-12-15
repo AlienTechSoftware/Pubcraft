@@ -8,6 +8,26 @@
 	, lighter 50%	, 50 % más claro
 	, lighter 75%	, 75 % más claro
 	. Left out, without an address: {n}	. Omitidos por no tener dirección: {n}
+	Check for Updates...	Buscar actualizaciones...
+	Check Now	Buscar ahora
+	Check when Pubcraft opens	Buscar al abrir Pubcraft
+	Checking the download…	Comprobando la descarga…
+	Downloading Pubcraft {new}…	Descargando Pubcraft {new}…
+	Looking for a newer version…	Buscando una versión más reciente…
+	Open Its Page	Abrir su página
+	Pubcraft could not update: {why}	Pubcraft no se pudo actualizar: {why}
+	Pubcraft Updates	Actualizaciones de Pubcraft
+	Pubcraft {new} is out. You have {old}.	Ya está disponible Pubcraft {new}. Usted tiene {old}.
+	Pubcraft {new} is ready. It is put in place when Pubcraft closes, and then Pubcraft opens again.	Pubcraft {new} está listo. Se instala cuando se cierra Pubcraft y luego Pubcraft se vuelve a abrir.
+	Pubcraft {new} was handed to the system’s installer. Finish there, then open Pubcraft again.	Pubcraft {new} se ha entregado al instalador del sistema. Termine allí y vuelva a abrir Pubcraft.
+	Pubcraft {version} is the newest version.	Pubcraft {version} es la versión más reciente.
+	Restart Now	Reiniciar ahora
+	Skip This Version	Omitir esta versión
+	This release has no file for this computer. Download it from its page.	Esta versión no tiene un archivo para este equipo. Descárguela desde su página.
+	Update Now	Actualizar ahora
+	Updates	Actualizaciones
+	Version {version}	Versión {version}
+	What is new	Novedades
 	{chord}: {label}	{chord}: {label}
 	{file} could not be deleted: {error}	No se pudo eliminar {file}: {error}
 	{file} could not be made: {error}	No se pudo crear {file}: {error}

@@ -22,6 +22,7 @@ commands! {
     EXPORT = "file.export", "Export...", "File", [];
     EXPORT_PDF = "file.export_pdf", "Export as PDF...", "File", ["Cmd+Alt+P"];
     PRINT = "file.print", "Print...", "File", ["Cmd+P"];
+    CHECK_UPDATES = "file.check_updates", "Check for Updates...", "File", [];
     QUIT = "file.quit", "Exit", "File", ["Cmd+Q"];
 
     UNDO = "edit.undo", "Undo", "Edit", ["Cmd+Z"];

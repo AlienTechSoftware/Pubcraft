@@ -57,6 +57,10 @@ pub struct UserPrefs {
     pub shortcuts: craft_keymap::Overrides,
     /// How many older versions of each file are kept.
     pub versions: usize,
+    /// Look for a newer release on GitHub when the window opens.
+    pub check_updates: bool,
+    /// The tag of a release the user chose to skip; it is not offered again when the window opens.
+    pub skipped_update: String,
 }
 
 impl Default for UserPrefs {
@@ -79,6 +83,8 @@ impl Default for UserPrefs {
             quick: [cmd::SAVE, cmd::UNDO, cmd::REDO].map(str::to_owned).to_vec(),
             shortcuts: craft_keymap::Overrides::default(),
             versions: 10,
+            check_updates: true,
+            skipped_update: String::new(),
         }
     }
 }
@@ -147,6 +153,7 @@ pub struct App {
     frames: u32,
     capture: Option<craft_ui::capture::CaptureSlot>,
     pub control: Option<crate::control::Control>,
+    pub updater: crate::update::Updater,
 }
 
 impl App {
@@ -216,6 +223,7 @@ impl App {
             frames: 0,
             capture: None,
             control: None,
+            updater: crate::update::Updater::new(snapshot || cfg!(test)),
         };
         if let Some(port) = startup.control {
             match crate::control::start(port, pubcraft_mcp::key_file, ctx) {
@@ -232,6 +240,11 @@ impl App {
             app.open_path(f);
         } else if !snapshot {
             app.offer_recovery();
+        }
+        // A debug build, which `cargo run` makes, does not look by itself: it would be offered
+        // every release. File > Options > Check Now still works in it.
+        if !snapshot && app.prefs.check_updates && !cfg!(debug_assertions) {
+            app.updater.check(ctx, false);
         }
         if let Some(scene) = &startup.scene {
             app.set_scene(scene);
@@ -366,6 +379,7 @@ impl App {
             cmd::SAVE_AS => self.ask_file(Purpose::SaveAs(After::Nothing)),
             cmd::EXPORT | cmd::EXPORT_PDF => self.backstage = Some(BackstageTab::Export),
             cmd::PRINT => self.backstage = Some(BackstageTab::Print),
+            cmd::CHECK_UPDATES => self.check_for_updates(),
             cmd::QUIT => self.leave(After::Close),
 
             cmd::UNDO => {
@@ -762,6 +776,7 @@ impl App {
         self.presses += u64::from(pressed);
         self.s.press = if down { self.presses } else { 0 };
         self.poll_jobs();
+        self.poll_updates();
         self.answer_requests();
         self.auto_recover();
         self.take_drops();
@@ -916,6 +931,10 @@ impl App {
                     "system" | "auto" => self.contrast_override = ContrastOverride::System,
                     _ => {}
                 },
+                "update" => {
+                    self.updater.set(crate::update::Status::Available(Box::new(crate::update::posed(value))));
+                    self.dialogs.push(Dialog::Update);
+                }
                 _ => {}
             }
         }
@@ -957,5 +976,6 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_prefs();
+        self.updater.finish();
     }
 }

@@ -22,6 +22,7 @@ what is missing. **No** means no.
 | Business information sets | Yes: new publications start with the first | `codes_resolve_and_keep_their_formatting` |
 | Earlier versions of a saved file | Yes (Publisher leaves it to OneDrive) | `what_a_save_replaces_is_kept_up_to_a_number` |
 | Undo and redo of everything | Yes | `every_command_runs_and_can_be_undone`, `undo_survives_whatever_is_selected` |
+| Updates from GitHub: a check on opening, File > Options > Updates > Check Now | Partly. A newer release is offered, downloaded, checked against its SHA-256 and put in place when Pubcraft closes: the MSI or portable folder on Windows, the AppImage on Linux, the app on macOS; a deb or rpm goes to the system's installer. The scripts that do it are tested; a real update from one release to the next has not been tried yet | `a_release_answer_gives_its_version_and_files`, `each_install_gets_its_own_file`, `the_install_kind_follows_where_pubcraft_runs_from`, `paths_in_scripts_keep_spaces_quotes_and_percent_signs`, `a_check_without_the_network_answers_at_once` |
 
 ## Text
 
