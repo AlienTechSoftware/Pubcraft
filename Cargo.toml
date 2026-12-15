@@ -120,7 +120,9 @@ craft-quit = { workspace = true }
 craft-atomic = { workspace = true }
 # Updates from GitHub (`src/update.rs`): the release answer and the download, the version, the
 # checksum, and the portable zip.
-ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+# The updater uses the OS trust store, so it does not need bundled public roots.
+rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 semver = "1"
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
