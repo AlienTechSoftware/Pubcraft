@@ -18,4 +18,4 @@
 Automated tests check the accessibility tree and PDF tags. Hands-on testing is still needed to
 verify what specific screen readers announce and which editing workflows they support. If you try
 Pubcraft with a screen reader, please
-[tell us](https://github.com/DWAA1660/Pubcraft/issues) what stood in your way.
+[tell us](https://github.com/AlienTechSoftware/pubcraft/issues) what stood in your way.

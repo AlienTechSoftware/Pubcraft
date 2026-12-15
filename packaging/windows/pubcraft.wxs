@@ -18,9 +18,9 @@
 
     <Icon Id="PubcraftIcon.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="PubcraftIcon.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/DWAA1660/Pubcraft" />
-    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/DWAA1660/Pubcraft/releases" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/DWAA1660/Pubcraft/issues" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/AlienTechSoftware/pubcraft" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/AlienTechSoftware/pubcraft/releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/AlienTechSoftware/pubcraft/issues" />
 
     <!-- Welcome with the notices, progress, and a last page that offers to start the program. -->
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />

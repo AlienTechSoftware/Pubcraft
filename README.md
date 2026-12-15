@@ -20,7 +20,7 @@ It aims to do what Microsoft Publisher does. [Feature parity](docs/feature-parit
 
 ## Installing
 
-Download the [latest release](https://github.com/DWAA1660/Pubcraft/releases/latest). Use the
+Download the [latest release](https://github.com/AlienTechSoftware/pubcraft/releases/latest). Use the
 `.msi` or portable ZIP on Windows, the `.dmg` for your Mac's processor, or the AppImage, Flatpak
 or package for your Linux distribution. Windows and macOS may warn when a package is unsigned.
 [Releasing](docs/releasing.md) lists the available formats and explains how to verify downloads.

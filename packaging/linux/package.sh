@@ -111,7 +111,7 @@ if has_format appimage; then
     install -Dm644 "$ROOT/assets/app-icon/pubcraft-256.png" "$APPDIR/$APP_ID.png"
     # Programs that look after AppImages find the next version by what is written into this one and the
     # .zsync file published beside it. APPIMAGE_UPDATE_REPO= makes an image without.
-    REPO="${APPIMAGE_UPDATE_REPO-${GITHUB_REPOSITORY:-DWAA1660/Pubcraft}}"
+    REPO="${APPIMAGE_UPDATE_REPO-${GITHUB_REPOSITORY:-AlienTechSoftware/pubcraft}}"
     UPDATE=()
     if [[ -n "$REPO" ]]; then
         UPDATE=(--updateinformation "gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|pubcraft-*-linux-$ARCH.AppImage.zsync")

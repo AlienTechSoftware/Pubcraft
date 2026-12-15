@@ -24,13 +24,13 @@
   </description>
   <launchable type="desktop-id">io.github.dwaa1660.pubcraft.desktop</launchable>
   <icon type="stock">io.github.dwaa1660.pubcraft</icon>
-  <url type="homepage">https://github.com/DWAA1660/Pubcraft</url>
-  <url type="bugtracker">https://github.com/DWAA1660/Pubcraft/issues</url>
-  <url type="vcs-browser">https://github.com/DWAA1660/Pubcraft</url>
+  <url type="homepage">https://github.com/AlienTechSoftware/pubcraft</url>
+  <url type="bugtracker">https://github.com/AlienTechSoftware/pubcraft/issues</url>
+  <url type="vcs-browser">https://github.com/AlienTechSoftware/pubcraft</url>
   <screenshots>
     <screenshot type="default">
       <caption>A newsletter</caption>
-      <image>https://raw.githubusercontent.com/DWAA1660/Pubcraft/main/docs/images/newsletter.png</image>
+      <image>https://raw.githubusercontent.com/AlienTechSoftware/pubcraft/main/docs/images/newsletter.png</image>
     </screenshot>
   </screenshots>
   <categories>

@@ -4,7 +4,7 @@ Bug reports, missing Publisher features, documents and code are all welcome.
 
 ## Reporting
 
-Search the [issues](https://github.com/DWAA1660/Pubcraft/issues) first. Say which version and system, the
+Search the [issues](https://github.com/AlienTechSoftware/pubcraft/issues) first. Say which version and system, the
 steps from a new publication, what you expected and what happened. Take private things out of files and
 pictures you attach. For a missing feature, say how Publisher does it.
 

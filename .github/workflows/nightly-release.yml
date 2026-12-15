@@ -40,7 +40,7 @@ jobs:
   prepare:
     name: Decide, and tag
     # A fork does not release.
-    if: github.event_name == 'workflow_dispatch' || github.repository == 'DWAA1660/Pubcraft'
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'AlienTechSoftware/pubcraft'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:

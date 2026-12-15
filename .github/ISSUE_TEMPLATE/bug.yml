@@ -4,7 +4,7 @@ description: Something does not work as it should.
 body:
   - type: markdown
     attributes:
-      value: Please search the [open issues](https://github.com/DWAA1660/Pubcraft/issues) first, and take private things out of what you attach.
+      value: Please search the [open issues](https://github.com/AlienTechSoftware/pubcraft/issues) first, and take private things out of what you attach.
   - type: dropdown
     id: platform
     attributes:
