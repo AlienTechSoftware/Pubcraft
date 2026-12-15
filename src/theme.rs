@@ -135,6 +135,7 @@ impl SystemContrastWatcher {
 }
 
 /// WCAG 2.1 relative luminance in `[0.0, 1.0]`.
+#[cfg(any(target_os = "windows", test))]
 pub fn relative_luminance(c: Color32) -> f32 {
     let channel = |v: u8| {
         let s = f32::from(v) / 255.0;
