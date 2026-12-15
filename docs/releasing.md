@@ -52,6 +52,16 @@ attestation that says which commit and workflow made them.
 
 To try the packages without releasing: **Actions > Packaging > Run workflow**.
 
+## Windows desktop smoke check
+
+The published [v0.1.1 Windows x64 portable ZIP](https://github.com/DWAA1660/Pubcraft/releases/tag/v0.1.1)
+was unpacked and launched on Windows 11 26H2, build 26300. In the app, the check drew a text box in
+a blank publication, entered a short label, saved it through the Windows **Save As** dialog, and
+reopened the saved `.pubx` through **Open**. The label remained visible. **File > Export > PDF**
+produced a PDF through the Windows save dialog.
+
+This check covers the portable package. The MSI and physical printing remain separate checks.
+
 ## Signing
 
 Without these secrets everything is built, unsigned, and Windows and macOS warn about it.

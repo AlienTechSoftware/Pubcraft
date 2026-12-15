@@ -44,7 +44,7 @@ craft-keymap = { git = "https://github.com/storytold/craft-libs", rev = "92d392c
 craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c", default-features = false, features = ["write-pdf", "write-simple-text", "cos", "crypt", "read", "raster"] }
 craft-prepress = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
 craft-cms = { git = "https://github.com/storytold/craft-libs", rev = "586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c" }
-craft-print = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+craft-print = { git = "https://github.com/storytold/craft-libs", rev = "69c268014eb39422486cc8ee834786faa202e825" }
 craft-settings = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
 craft-quit = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", features = ["egui"] }
 craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }

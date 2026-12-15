@@ -303,6 +303,7 @@ fn changing_the_template_loses_nothing() {
 #[test]
 fn merging_to_a_new_publication_fills_in_every_record() {
     let mut d = doc();
+    d.mail_merge = crate::merge::MailMergeState::default();
     d.insert(text("Dear <<First Name>>, page <<Page Number>>"));
     d.mail_merge.rows[1].include = false;
     let m = d.merged();
@@ -313,6 +314,7 @@ fn merging_to_a_new_publication_fills_in_every_record() {
 #[test]
 fn catalog_pages_repeat_the_entry() {
     let mut d = doc();
+    d.mail_merge = crate::merge::MailMergeState::default();
     let a = d.insert(text("<<First Name>>"));
     assert!(d.catalog_merge(&[], 2, 1).is_err());
     assert_eq!(d.catalog_merge(&[a], 2, 1).unwrap(), 2, "three records, two to a page");

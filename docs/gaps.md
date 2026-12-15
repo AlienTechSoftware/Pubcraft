@@ -15,8 +15,7 @@
 
 ## Not proven
 
-- **Windows and macOS.** The program is built and its tests run there by CI. Nobody has recorded working
-  with it there.
+- **macOS.** The program is built and its tests run there by CI. Hands-on testing is still needed.
 - **The packages.** The workflow that makes and tries them is new. [Releasing](releasing.md) says which it
   makes.
 - **Publisher files of other versions.** Files saved by Publisher 2019 were compared with what it shows.
@@ -25,7 +24,6 @@
   checked.
 - **A print shop's press.** Process colours, spot inks and separations look right in three PDF readers.
   No plates were made from them.
-- **PDF/A.** The files pass the checks of the library that writes them. No outside validator was run.
 - **Mail programs.** Messages follow the standards and are read back by other software. How each mail
   program shows them was not checked.
 - **Screen readers.** Automated tests inspect the accessibility tree for controls, page objects and the text caret.
@@ -34,14 +32,18 @@
 
 ## Partly there
 
+- The published Windows portable package has passed a
+  [desktop smoke check](releasing.md#windows-desktop-smoke-check).
+- PDF/A-2b was independently checked for the RGB and process-ink newsletter exports.
+  [Validation steps](how-to/export-a-publication.md#validate-a-pdfa-export) describe the samples.
 - Colour emoji stay RGB in a PDF made of process inks.
-- RTF files lose their own tab stops when they are exported. Word files keep them.
+- RTF export writes custom tab stops. Pubcraft's RTF importer does not read them back.
 - Double-clicking a `.pubx` in the macOS Finder starts Pubcraft without opening the file.
 - Pubcraft writes messages for a mail program to send. It sends none itself.
 
 ## Behaves differently from Publisher
 
-- New publications come with three made-up recipients, to try a merge with. Delete them before a real one.
+- The Event Postcard and Community Newsletter templates include sample recipients for trying a merge.
 - Missing fonts are replaced by free ones as wide as the originals where there is one, so lines break in
   the same places but the letters look different.
 - Publisher's shortcut where it has one, but not for everything: see

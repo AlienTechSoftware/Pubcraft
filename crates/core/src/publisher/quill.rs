@@ -130,6 +130,8 @@ pub struct Quill<'a> {
     text: &'a [u8],
     /// Where each story is, by its number.
     stories: HashMap<u32, (usize, Range<u32>)>,
+    /// Automatic hyphenation, by the story's position in the text stream.
+    hyphenation: HashMap<usize, bool>,
     fonts: Vec<String>,
     /// Character and paragraph formatting of each style in turn.
     styles: Vec<&'a [u8]>,
@@ -179,6 +181,9 @@ impl<'a> Quill<'a> {
             q.stories.insert(id, (place, from..to));
             from = to;
         }
+        if let Some(p) = named(b"MCLD").next() {
+            q.hyphenation = story_hyphenation(p.3);
+        }
 
         if let Some(p) = named(b"FONT").next() {
             q.fonts = offsets(p.3).filter_map(|e| Some(utf16(e.get(2..2 + usize::from(u16_at(e, 0)?) * 2)?))).collect();
@@ -221,6 +226,10 @@ impl<'a> Quill<'a> {
     pub fn default_font(&self) -> String {
         let look = self.styles.first().map(|s| self.char_look(&[s])).unwrap_or_else(|| self.char_look(&[]));
         look.font
+    }
+
+    pub fn hyphenates(&self, id: u32) -> bool {
+        self.stories.get(&id).and_then(|(place, _)| self.hyphenation.get(place)).copied().unwrap_or(true)
     }
 
     pub fn story(&self, id: u32) -> Option<Story> {
@@ -714,6 +723,27 @@ fn tidy(s: &str) -> String {
 fn numbers(d: &[u8], at: usize, count: Option<u32>) -> Vec<u32> {
     let all = d.get(at..).unwrap_or_default().as_chunks::<4>().0;
     all.iter().take(index(count.unwrap_or(0))).map(|b| u32::from_le_bytes(*b)).collect()
+}
+
+/// MCLD lists the stories that have layout records by their one-based position.
+fn story_hyphenation(d: &[u8]) -> HashMap<usize, bool> {
+    let mut found = HashMap::new();
+    let Some(count) = u32_at(d, 4).filter(|&n| index(n) <= MAX_PARTS && index(n) <= d.len().saturating_sub(8) / 4) else { return found };
+    let mut at = 8 + index(count) * 4;
+    'stories: for story in numbers(d, 8, Some(count)) {
+        let Some(props) = sized(d, at) else { break };
+        if let (Some(place), Some(enabled)) = (story.checked_sub(1), Fields::read(props).on(0)) {
+            found.insert(index(place), enabled);
+        }
+        at += props.len() + 4;
+        let Some(frames) = u32_at(d, at) else { break };
+        at += 4;
+        for _ in 0..frames {
+            let Some(frame) = sized(d, at) else { break 'stories };
+            at += frame.len() + 4;
+        }
+    }
+    found
 }
 
 /// The entries of a list with a table of where each one is.

@@ -356,6 +356,7 @@ mod tests {
     #[test]
     fn merges_print_each_included_record() {
         let mut d = doc(2, TemplateKind::BlankLetter);
+        d.mail_merge = crate::merge::MailMergeState::default();
         d.mail_merge.rows[1].include = false;
         assert_eq!(jobs(&d, None, true), [(0, Some(0)), (1, Some(0)), (0, Some(2)), (1, Some(2))]);
         assert_eq!(jobs(&d, Some(&[1, 9]), false), [(1, None)]);

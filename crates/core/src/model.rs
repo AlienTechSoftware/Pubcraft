@@ -1574,7 +1574,7 @@ fn build_blank_template(title: &str, page_size: PageSizePreset, orientation: Ori
         color_scheme: ColorSchemeId::Office,
         font_scheme: "Calibri / Cambria".to_owned(),
         business_info: BusinessInfo::default(),
-        mail_merge: MailMergeState::default(),
+        mail_merge: MailMergeState { columns: crate::merge::standard_columns(), ..MailMergeState::empty() },
         masters: vec![MasterPage {
             background: PageBackground::default(),
             background_fill: None,
@@ -2591,6 +2591,7 @@ fn build_thank_you_template() -> Publication {
 
 fn build_postcard_template() -> Publication {
     let mut pub_doc = build_blank_template("Event_Postcard.pubx", PageSizePreset::Postcard, Orientation::Landscape);
+    pub_doc.mail_merge = MailMergeState::default();
     let pal = ColorSchemeId::Concourse.palette();
     pub_doc.color_scheme = ColorSchemeId::Concourse;
     pub_doc.margins = Margins::narrow();
@@ -2784,6 +2785,19 @@ fn build_gift_coupons_template() -> Publication {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_blank_publications_have_no_sample_recipients() {
+        for kind in [TemplateKind::BlankLetter, TemplateKind::BlankLetterLandscape, TemplateKind::BlankA4] {
+            let mut doc = Publication::from_template(kind);
+            assert!(doc.mail_merge.rows.is_empty());
+            assert_eq!(doc.mail_merge.columns, crate::merge::standard_columns());
+            doc.mail_merge.rows.push(crate::merge::MergeRow::new(vec!["Example".into(), "".into(), "".into(), "".into(), "".into(), "".into()]));
+            let bytes = crate::store::to_bytes(&doc).unwrap();
+            assert_eq!(crate::store::from_bytes(&bytes).unwrap().mail_merge.rows, doc.mail_merge.rows);
+        }
+        assert_eq!(Publication::from_template(TemplateKind::Postcard).mail_merge.rows.len(), 3);
+    }
 
     #[test]
     fn mail_merge_substitutes_when_preview_enabled() {

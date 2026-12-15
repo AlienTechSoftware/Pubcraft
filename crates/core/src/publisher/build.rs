@@ -467,8 +467,7 @@ impl Build<'_> {
             margin_pt: insets[0],
             fill: [0; 4],
             stroke: [0; 4],
-            // Publisher does unless told not to. Where it keeps that is not known.
-            hyphenate: true,
+            hyphenate: about.num(0x27).is_none_or(|story| self.quill.hyphenates(story)),
             ..TextBoxData::default()
         };
         tb.rich.gap_above = true;

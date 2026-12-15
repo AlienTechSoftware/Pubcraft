@@ -197,6 +197,7 @@ fn pictures_print_as_they_look() {
 #[test]
 fn sheets_reach_the_pdf() {
     let mut d = Publication::from_template(TemplateKind::BlankLetter);
+    d.mail_merge = pubcraft_core::merge::MailMergeState::default();
     while d.pages.len() < 6 {
         d.add_blank_page(0);
     }

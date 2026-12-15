@@ -140,6 +140,7 @@ mod tests {
     #[test]
     fn codes_resolve_and_keep_their_formatting() {
         let mut doc = Publication::from_template(TemplateKind::BlankLetter);
+        doc.mail_merge = crate::merge::MailMergeState::default();
         doc.business_info.phone = "555".into();
         let now = Local.with_ymd_and_hms(2026, 3, 9, 14, 5, 0).unwrap();
         let cx = FieldContext { publication: &doc, page: 0, record: Some(0), now };

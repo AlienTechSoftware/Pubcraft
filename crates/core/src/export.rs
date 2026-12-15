@@ -2,6 +2,7 @@
 
 mod flat;
 mod postscript;
+mod rtf;
 mod word;
 mod xps;
 
@@ -255,7 +256,7 @@ pub fn docx(doc: &Publication) -> Result<Vec<u8>, String> {
 }
 
 pub fn rtf(doc: &Publication) -> Vec<u8> {
-    craft_rtf::doc::export_with_generator(&word::document(doc), "Pubcraft").into_bytes()
+    rtf::write(&word::document(doc)).into_bytes()
 }
 
 /// Pack and Go: the publication, a PDF for the printer, its linked pictures and the fonts'
@@ -364,13 +365,25 @@ mod tests {
         let mut d = doc("Plain and bold\nsecond");
         let t = crate::ops::text_of_mut(&mut d.pages[0].objects[0]).unwrap();
         t.rich.format(10..14, &CharPatch { bold: Some(true), ..Default::default() });
-        let stop = TabStop { at: 144.0, align: TabAlign::Right, leader: TabLeader::Dots };
-        t.rich.format_paras(1..2, &crate::props::ParaPatch { tabs: Some(vec![stop]), ..Default::default() });
-        for bytes in [docx(&d).unwrap(), rtf(&d)] {
+        let stops = vec![
+            TabStop { at: 36.0, align: TabAlign::Left, leader: TabLeader::None },
+            TabStop { at: 72.0, align: TabAlign::Center, leader: TabLeader::Dashes },
+            TabStop { at: 144.0, align: TabAlign::Right, leader: TabLeader::Dots },
+            TabStop { at: 216.0, align: TabAlign::Decimal, leader: TabLeader::Line },
+        ];
+        t.rich.format_paras(1..2, &crate::props::ParaPatch { tabs: Some(stops.clone()), ..Default::default() });
+        let rtf_bytes = rtf(&d);
+        let rtf_text = std::str::from_utf8(&rtf_bytes).unwrap();
+        let paragraphs: Vec<_> = rtf_text.lines().filter(|line| line.starts_with(r"\pard\plain")).collect();
+        assert_eq!(paragraphs.len(), 2);
+        assert!(!paragraphs[0].contains(r"\tx"));
+        assert!(paragraphs[1].contains(r"\tx720\tqc\tlhyph\tx1440\tqr\tldot\tx2880\tqdec\tlul\tx4320"));
+        for bytes in [docx(&d).unwrap(), rtf_bytes] {
             let s = crate::import::story_from_bytes(&bytes).unwrap();
             assert_eq!(s.text.trim_end(), "Plain and bold\nsecond");
             if bytes.starts_with(b"PK") {
-                assert_eq!(s.rich.para(1).tabs, Some(vec![stop]), "tab stops come back from Word");
+                assert_eq!(s.rich.para(0).tabs, None);
+                assert_eq!(s.rich.para(1).tabs.as_ref(), Some(&stops));
             }
             assert_eq!((s.rich.patch_at(11).bold, s.rich.patch_at(0).bold, s.size), (Some(true), None, Some(14.0)));
         }

@@ -4,7 +4,8 @@
    under **Page Design > Size**.
 2. Choose **Mailings > Select Recipients > Use an Existing List**. Open a CSV or Excel list whose first row
    names the columns, or open a [vCard](https://datatracker.ietf.org/doc/html/rfc6350) (`.vcf`) exported
-   from your contacts. You can also type the recipients in and delete the three sample rows.
+   from your contacts. You can also type recipients in **Edit Recipients**. To try a merge with
+   sample recipients, start with the Event Postcard template.
 3. Untick who should not get one. **Edit Recipients** sorts, filters and finds people listed twice.
 4. Put the caret where something from the list belongs, and **Mailings > Insert Merge Field**. *Address
    Block* and *Greeting Line* leave no gaps where the list has none.

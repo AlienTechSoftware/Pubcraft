@@ -20,9 +20,10 @@ It aims to do what Microsoft Publisher does. [Feature parity](docs/feature-parit
 
 ## Installing
 
-Packages for Linux, Windows and macOS are on the [releases page](https://github.com/DWAA1660/Pubcraft/releases)
-once the first release is made; [Releasing](docs/releasing.md) lists them. They are not signed yet, so
-Windows and macOS warn about them.
+Download the [latest release](https://github.com/DWAA1660/Pubcraft/releases/latest). Use the
+`.msi` or portable ZIP on Windows, the `.dmg` for your Mac's processor, or the AppImage, Flatpak
+or package for your Linux distribution. Windows and macOS may warn when a package is unsigned.
+[Releasing](docs/releasing.md) lists the available formats and explains how to verify downloads.
 
 ## Building & Running
 

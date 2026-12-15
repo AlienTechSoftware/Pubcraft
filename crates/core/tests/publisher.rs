@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use pubcraft_core::model::*;
 use pubcraft_core::{raster, render, store};
 
-const FILES: [&str; 9] = ["words", "linked", "shapes", "table", "merged", "pages", "typography", "looks", "backgrounds"];
+const FILES: [&str; 10] = ["words", "linked", "shapes", "table", "merged", "pages", "typography", "looks", "backgrounds", "hyphenation"];
 
 fn path(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pub").join(format!("{name}.pub"))
@@ -84,6 +84,24 @@ fn a_story_runs_on_through_linked_boxes() {
     let next = t.linked_next.unwrap();
     let (_, to) = boxes.iter().find(|b| b.0.id == next).unwrap();
     assert_eq!((to.linked_prev, to.text.as_str()), (Some(from.id), ""));
+}
+
+#[test]
+fn hyphenation_is_kept_for_each_publisher_story() {
+    let doc = open("hyphenation");
+    let mut boxes = text_boxes(&doc);
+    boxes.sort_by(|a, b| a.0.rect_pt[1].total_cmp(&b.0.rect_pt[1]));
+    assert_eq!(boxes.iter().map(|(_, t)| t.hyphenate).collect::<Vec<_>>(), [true, false, true]);
+    let drawn = boxes
+        .iter()
+        .map(|(object, text)| {
+            use pubcraft_core::layout::{Frame, Story, flow};
+            let frame = Frame::of_object(&doc, object, text);
+            let layout = flow(&Story::of_box(text), &[frame], text.rich.drop_cap.as_ref());
+            layout.lines.iter().flat_map(|line| &line.runs).any(|run| run.text == "\u{ad}")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(drawn, [true, false, true]);
 }
 
 #[test]

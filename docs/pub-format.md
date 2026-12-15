@@ -88,9 +88,15 @@ goes on (4 bytes), then an entry each with its length, name, number, place and s
 | `TCD ` | Where each cell of a table's story ends |
 | `TOKN` | Page numbers and links |
 | `EOBJ` | Positions and identifiers of objects anchored in the text |
+| `MCLD` | Story and text frame layout settings, including automatic hyphenation |
 
 A paragraph ends with 0D. Line breaks are 0B, or 0A in some files. The numbers of `TCD` are
 the places of the last character of each cell, except the last number, which is the length of the story.
+
+**Hyphenation.** In `MCLD`, the second four-byte word counts the one-based story positions that
+follow. Each listed story has a tagged block whose field 0 controls automatic hyphenation. Then
+come a frame count and that many length-prefixed frame blocks. Stories without the field use the
+Publisher default. The hyphenation zone still uses Pubcraft's Publisher-compatible default.
 
 **Characters:** 02 bold, 03 italic, 0C size, 0F above or below the line, 10 struck out, 13 and 14 small and
 all capitals, 1E underline, 1F spacing and 20 width in thousandths, 24 fonts by script, 44 or 58 colour, 59
@@ -131,9 +137,10 @@ number and how their adjustments become those of today's shapes.
 
 - Files of Publisher 98 and 2000
 - Forms and web objects, catalog and merge data, embedded objects beyond their picture previews
-- Where Publisher keeps that a text box is not to be hyphenated: it is always taken to be
 - What files saved by other versions than 2019 do differently, if anything: none was at hand to compare
 
 The [Publisher 2019 fixtures](../crates/core/tests/fixtures/pub/) cover underline styles, numbering,
 drop caps, mixed formatting in cells, wrap sides, embedded pictures anchored in text, and picture
 backgrounds. They also cover imported bevel and 3-D depth, soft edges, shadows and reflections.
+The hyphenation fixture has three independent stories
+with hyphenation on, off, and on.
