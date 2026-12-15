@@ -551,7 +551,12 @@ mod net {
             .timeout_recv_response(Some(Duration::from_secs(30)))
             // The system's own certificates, so a network behind a company proxy that the
             // computer trusts works too.
-            .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
+            .tls_config(
+                ureq::tls::TlsConfig::builder()
+                    .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+                    .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+                    .build(),
+            )
             .build();
         ureq::Agent::new_with_config(config)
     }
