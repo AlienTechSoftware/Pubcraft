@@ -21,6 +21,7 @@ mod ribbon;
 mod smoke;
 mod speak;
 mod theme;
+mod update;
 mod versions;
 mod widgets;
 

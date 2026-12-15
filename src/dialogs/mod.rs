@@ -58,6 +58,7 @@ pub enum Dialog {
     Find(Box<Find>),
     Spelling(Box<Spelling>),
     Thesaurus { word: String, find: String },
+    Update,
 }
 
 #[derive(Default)]
@@ -206,6 +207,7 @@ impl Dialog {
             Self::Find(_) => "Find",
             Self::Spelling(_) => "Spelling",
             Self::Thesaurus { .. } => "Thesaurus",
+            Self::Update => "Pubcraft Updates",
         }
     }
 }
@@ -252,6 +254,7 @@ impl App {
     fn dialog(&mut self, ui: &mut Ui, d: &mut Dialog) -> Act {
         let done = |a: Option<bool>| if a.is_some() { Act::Close } else { Act::Keep };
         match d {
+            Dialog::Update => self.update_dialog(ui),
             Dialog::Message { text, .. } => {
                 ui.set_max_width(420.0);
                 ui.label(text.as_str());

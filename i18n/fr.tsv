@@ -305,7 +305,11 @@
 	Chart Marker: Plus Lines	Marqueur de graphique : traits en plus
 	Chart Marker: Star Lines	Marqueur de graphique : traits en étoile
 	Check	Vérifier
+	Check for Updates...	Rechercher des mises à jour...
+	Check Now	Rechercher maintenant
+	Check when Pubcraft opens	Rechercher au démarrage de Pubcraft
 	Checkerboard	Damier
+	Checking the download…	Vérification du téléchargement…
 	Checks	Cases à cocher
 	Chevron	Chevron
 	Choose a Folder	Choisir un dossier
@@ -496,6 +500,7 @@
 	Down	Bas
 	Down left	En bas à gauche
 	Down right	En bas à droite
+	Downloading Pubcraft {new}…	Téléchargement de Pubcraft {new}…
 	Downward diagonal	Diagonale descendante
 	Drag a point to move it, or the line to add one. Delete takes a point out. Esc ends it.	Faites glisser un point pour le déplacer, ou le trait pour en ajouter un. Suppr retire un point. Échap termine.
 	Drag from one object to another to connect them. Esc cancels.	Faites glisser d’un objet à un autre pour les relier. Échap annule.
@@ -864,6 +869,7 @@
 	Long dash dot dot	Long tiret point point
 	Long dashes	Longs tirets
 	Look again	Rechercher à nouveau
+	Looking for a newer version…	Recherche d’une version plus récente…
 	Looking for printers	Recherche d’imprimantes
 	Looking for printers...	Recherche d’imprimantes...
 	Loose	Large
@@ -1021,6 +1027,7 @@
 	Only the words.	Les mots seulement.
 	Open	Ouvrir
 	Open It	Ouvrir
+	Open Its Page	Ouvrir sa page
 	Open Publication	Ouvrir une composition
 	Open a publication from this computer.	Ouvrir une composition de cet ordinateur.
 	Open arrow	Flèche ouverte
@@ -1142,12 +1149,18 @@
 	Properties	Propriétés
 	Proportional lining	Alignés proportionnels
 	Proportional old-style	Elzéviriens proportionnels
+	Pubcraft could not update: {why}	Pubcraft n’a pas pu être mis à jour : {why}
 	Pubcraft Publication	Composition Pubcraft
 	Pubcraft Teal	Sarcelle Pubcraft
 	Pubcraft did not close properly the last time. Open what was kept of “{name}”?	Pubcraft ne s’est pas fermé correctement la dernière fois. Ouvrir ce qui a été conservé de « {name} » ?
 	Pubcraft publication	Composition Pubcraft
 	Pubcraft sends nothing itself: your mail program opens the file, and you send it there.	Pubcraft n’envoie rien lui-même : votre logiciel de messagerie ouvre le fichier, et c’est là que vous l’envoyez.
 	Pubcraft template	Modèle Pubcraft
+	Pubcraft Updates	Mises à jour de Pubcraft
+	Pubcraft {new} is out. You have {old}.	Pubcraft {new} est disponible. Vous avez la version {old}.
+	Pubcraft {new} is ready. It is put in place when Pubcraft closes, and then Pubcraft opens again.	Pubcraft {new} est prêt. Il est installé à la fermeture de Pubcraft, puis Pubcraft se rouvre.
+	Pubcraft {new} was handed to the system’s installer. Finish there, then open Pubcraft again.	Pubcraft {new} a été transmis au programme d’installation du système. Terminez-y l’installation, puis rouvrez Pubcraft.
+	Pubcraft {version} is the newest version.	Pubcraft {version} est la version la plus récente.
 	Pubcraft\nPublication	Composition\nPubcraft
 	Publication	Composition
 	Publications	Compositions
@@ -1209,6 +1222,7 @@
 	Reset proportions	Rétablir les proportions
 	Resize	Redimensionner
 	Resolution	Résolution
+	Restart Now	Redémarrer maintenant
 	Restore the default for {label}	Rétablir la valeur par défaut de {label}
 	Review	Révision
 	Ribbon: Curved and Tilted Down	Ruban : courbé, incliné vers le bas
@@ -1351,6 +1365,7 @@
 	Size and Position...	Taille et position...
 	Size and position	Taille et position
 	Size and position...	Taille et position...
+	Skip This Version	Ignorer cette version
 	Slant Down	Pente vers le bas
 	Slant Up	Pente vers le haut
 	Slope	Pente
@@ -1441,6 +1456,7 @@
 	Symbol	Symbole
 	Symbol...	Symbole...
 	Symbols	Symboles
+	This release has no file for this computer. Download it from its page.	Cette version n’a pas de fichier pour cet ordinateur. Téléchargez-la depuis sa page.
 	TIFF picture	Image TIFF
 	Tab	Tabulation
 	Tab stops	Taquets de tabulation
@@ -1575,6 +1591,8 @@
 	Type the address or text the code should hold.	Saisissez l’adresse ou le texte du code.
 	Type the pages to use, such as 1-3, 5.	Saisissez les pages à utiliser, par exemple 1-3, 5.
 	Typography	Typographie
+	Update Now	Mettre à jour maintenant
+	Updates	Mises à jour
 	UPPERCASE	MAJUSCULES
 	Underline	Souligné
 	Underline misspelled words	Souligner les fautes d’orthographe
@@ -1602,6 +1620,7 @@
 	Use an Existing List...	Utiliser une liste existante...
 	Use on All Pages	Utiliser sur toutes les pages
 	Use these sheet and ink settings	Utiliser ces paramètres de feuille et d’encre
+	Version {version}	Version {version}
 	Vertical Text	Texte vertical
 	Vertical lines	Lignes verticales
 	Vertical text	Texte vertical
@@ -1623,6 +1642,7 @@
 	Web Page	Page web
 	Web address or text in the code:	Adresse web ou texte du code :
 	Web page	Page web
+	What is new	Nouveautés
 	Where	Où
 	White	Blanc
 	Whole Page	Page entière

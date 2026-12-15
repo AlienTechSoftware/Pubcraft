@@ -305,7 +305,11 @@
 	Chart Marker: Plus Lines	图表标记：加号线
 	Chart Marker: Star Lines	图表标记：星形线
 	Check	检查
+	Check for Updates...	检查更新...
+	Check Now	立即检查
+	Check when Pubcraft opens	打开 Pubcraft 时检查
 	Checkerboard	棋盘
+	Checking the download…	正在检查下载内容…
 	Checks	对勾
 	Chevron	V 形
 	Choose a Folder	选择文件夹
@@ -496,6 +500,7 @@
 	Down	向下
 	Down left	左下
 	Down right	右下
+	Downloading Pubcraft {new}…	正在下载 Pubcraft {new}…
 	Downward diagonal	下对角线
 	Drag a point to move it, or the line to add one. Delete takes a point out. Esc ends it.	拖动顶点可移动它，拖动线条可添加顶点。按 Delete 删除顶点。按 Esc 结束。
 	Drag from one object to another to connect them. Esc cancels.	从一个对象拖到另一个对象以连接它们。按 Esc 取消。
@@ -864,6 +869,7 @@
 	Long dash dot dot	长双点划线
 	Long dashes	长虚线
 	Look again	重新查找
+	Looking for a newer version…	正在查找新版本…
 	Looking for printers	正在查找打印机
 	Looking for printers...	正在查找打印机...
 	Loose	宽松
@@ -1021,6 +1027,7 @@
 	Only the words.	仅文字。
 	Open	打开
 	Open It	打开
+	Open Its Page	打开其页面
 	Open Publication	打开出版物
 	Open a publication from this computer.	打开此计算机上的出版物。
 	Open arrow	开放型箭头
@@ -1142,12 +1149,18 @@
 	Properties	属性
 	Proportional lining	比例等高数字
 	Proportional old-style	比例旧式数字
+	Pubcraft could not update: {why}	Pubcraft 无法更新：{why}
 	Pubcraft Publication	Pubcraft 出版物
 	Pubcraft Teal	Pubcraft 蓝绿
 	Pubcraft did not close properly the last time. Open what was kept of “{name}”?	Pubcraft 上次未正常关闭。要打开为“{name}”保留的内容吗？
 	Pubcraft publication	Pubcraft 出版物
 	Pubcraft sends nothing itself: your mail program opens the file, and you send it there.	Pubcraft 本身不发送任何内容：您的邮件程序会打开该文件，由您在那里发送。
 	Pubcraft template	Pubcraft 模板
+	Pubcraft Updates	Pubcraft 更新
+	Pubcraft {new} is out. You have {old}.	Pubcraft {new} 已发布。您的版本是 {old}。
+	Pubcraft {new} is ready. It is put in place when Pubcraft closes, and then Pubcraft opens again.	Pubcraft {new} 已准备就绪。它将在 Pubcraft 关闭时安装，然后 Pubcraft 会重新打开。
+	Pubcraft {new} was handed to the system’s installer. Finish there, then open Pubcraft again.	Pubcraft {new} 已交给系统安装程序。请在那里完成安装，然后重新打开 Pubcraft。
+	Pubcraft {version} is the newest version.	Pubcraft {version} 已是最新版本。
 	Pubcraft\nPublication	Pubcraft\n出版物
 	Publication	出版物
 	Publications	出版物
@@ -1209,6 +1222,7 @@
 	Reset proportions	重置比例
 	Resize	调整大小
 	Resolution	分辨率
+	Restart Now	立即重新启动
 	Restore the default for {label}	恢复“{label}”的默认值
 	Review	审阅
 	Ribbon: Curved and Tilted Down	丝带：弯曲并向下倾斜
@@ -1351,6 +1365,7 @@
 	Size and Position...	大小和位置...
 	Size and position	大小和位置
 	Size and position...	大小和位置...
+	Skip This Version	跳过此版本
 	Slant Down	向下倾斜
 	Slant Up	向上倾斜
 	Slope	斜面
@@ -1441,6 +1456,7 @@
 	Symbol	符号
 	Symbol...	符号...
 	Symbols	符号
+	This release has no file for this computer. Download it from its page.	此版本没有适用于这台计算机的文件。请从其页面下载。
 	TIFF picture	TIFF 图片
 	Tab	制表符
 	Tab stops	制表位
@@ -1575,6 +1591,8 @@
 	Type the address or text the code should hold.	键入二维码要包含的地址或文本。
 	Type the pages to use, such as 1-3, 5.	键入要使用的页码，例如 1-3, 5。
 	Typography	版式
+	Update Now	立即更新
+	Updates	更新
 	UPPERCASE	大写
 	Underline	下划线
 	Underline misspelled words	为拼写错误加下划线
@@ -1602,6 +1620,7 @@
 	Use an Existing List...	使用现有列表...
 	Use on All Pages	用于所有页面
 	Use these sheet and ink settings	使用这些纸张和油墨设置
+	Version {version}	版本 {version}
 	Vertical Text	竖排文本
 	Vertical lines	竖线
 	Vertical text	竖排文本
@@ -1623,6 +1642,7 @@
 	Web Page	网页
 	Web address or text in the code:	二维码中的网址或文本：
 	Web page	网页
+	What is new	新功能
 	Where	位置
 	White	白色
 	Whole Page	整页

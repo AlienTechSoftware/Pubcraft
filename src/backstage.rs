@@ -735,6 +735,7 @@ impl App {
                     self.dialogs.push(crate::dialogs::Dialog::Shortcuts(Box::default()));
                 }
             });
+            row(ui, "Updates", |ui| self.update_options(ui));
             row(ui, "Recent files", |ui| {
                 if ui.button(tr("Forget them")).clicked() {
                     self.prefs.recent.clear();
