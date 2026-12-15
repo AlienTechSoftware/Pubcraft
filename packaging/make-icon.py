@@ -9,32 +9,57 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "app-icon"
-TEAL, DEEP, PAPER, INK, SUN, SKY, HILL = "#0c8a7a", "#075e54", "#ffffff", "#b9c9c6", "#f2b134", "#cfe9e5", "#0c8a7a"
+TEAL, PAPER, PAPER_SHADE, INK = "#008585", "#f2ecdd", "#e5deca", "#111110"
+SKY, SUN = "#a8ddd0", "#f6bf57"
 SCALE = 4
 
 
 def draw(size: int) -> Image.Image:
-    """A laid-out page (headline, picture, two columns of text) on a teal tile, in 64ths of the side."""
+    """Draw a print spread on a teal tile, using a 96-unit grid."""
     side = size * SCALE
     im = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    u = side / 64
+    unit = side / 96
 
-    def box(x0, y0, x1, y1, fill, r=0.0):
-        d.rounded_rectangle([x0 * u, y0 * u, x1 * u - 1, y1 * u - 1], radius=r * u, fill=fill)
+    def bounds(x0, y0, x1, y1):
+        return tuple(value * unit for value in (x0, y0, x1, y1))
 
-    box(2, 2, 62, 62, TEAL, 13)
-    box(17, 11, 51, 56, DEEP, 2)
-    box(14, 8, 48, 53, PAPER, 2)
-    box(18, 12.5, 44, 17.5, TEAL, 0.8)
-    box(18, 21, 44, 35, SKY)
-    d.ellipse([21 * u, 23 * u, 26 * u, 28 * u], fill=SUN)
-    d.polygon([(22 * u, 35 * u), (33 * u, 24.5 * u), (44 * u, 35 * u)], fill=HILL)
-    # Fine lines only smear at the smallest sizes: fewer and thicker there.
-    rows = [(38.5, 41), (43, 45.5), (47.5, 50)] if size >= 48 else [(38.5, 42.5), (45.5, 49.5)]
-    for top, bottom in rows:
-        box(18, top, 29.8, bottom, INK)
-        box(32.2, top, 44, bottom, INK)
+    ImageDraw.Draw(im).rounded_rectangle(bounds(1, 1, 95, 95), radius=22 * unit, fill=TEAL)
+
+    # Tilt the paper as a unit so the tile keeps its upright silhouette.
+    spread = Image.new("RGBA", (side, side))
+    draw_spread = ImageDraw.Draw(spread)
+    stroke = 3.2 if size >= 32 else 4.2
+
+    def points(vertices):
+        return [(x * unit, y * unit) for x, y in vertices]
+
+    def rule(x0, x1, y, thickness):
+        draw_spread.rounded_rectangle(
+            bounds(x0, y - thickness / 2, x1, y + thickness / 2),
+            radius=thickness * unit / 2,
+            fill=INK,
+        )
+
+    outline = [(12, 21), (31, 21), (48, 25), (65, 21), (84, 21),
+               (84, 68), (65, 68), (48, 72), (31, 68), (12, 68)]
+    draw_spread.polygon(points([(x, y + 4) for x, y in outline]), fill=INK)
+    draw_spread.polygon(points(outline), fill=PAPER)
+    draw_spread.polygon(points(outline[2:8]), fill=PAPER_SHADE)
+    draw_spread.line(points([*outline, outline[0]]), fill=INK, width=round(stroke * unit), joint="curve")
+    draw_spread.line(points([(48, 25), (48, 72)]), fill=INK, width=round(stroke * unit))
+
+    # A picture and caption on the left, with a headline and body copy on the right.
+    draw_spread.rounded_rectangle(bounds(18, 30, 42, 54), radius=2 * unit, fill=INK)
+    draw_spread.rectangle(bounds(20, 32, 40, 52), fill=SKY)
+    draw_spread.ellipse(bounds(22, 34, 28, 40), fill=SUN)
+    draw_spread.polygon(points([(20, 52), (26, 44), (30, 47), (36, 39), (40, 44), (40, 52)]), fill=TEAL)
+    rule(19, 38, 60, stroke)
+    rule(54, 77, 32, 5)
+    rows = [(43, 77), (50, 77), (57, 70)] if size >= 32 else [(44, 77), (56, 71)]
+    for y, right in rows:
+        rule(54, right, y, stroke)
+
+    im.alpha_composite(spread.rotate(8, resample=Image.Resampling.BICUBIC))
     return im.resize((size, size), Image.LANCZOS)
 
 
