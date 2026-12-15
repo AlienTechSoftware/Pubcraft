@@ -289,6 +289,51 @@ fn every_file_page_draws_in_every_theme() {
 }
 
 #[test]
+fn high_contrast_mode_draws_controls_focus_and_leaves_pages_unchanged() {
+    use pubcraft_core::raster::{Target, render};
+    use pubcraft_core::render::{RenderOptions, Renderer};
+
+    let render_page = |w: &Window| {
+        let [pw, ph] = w.app.s.doc.page_dims_pt();
+        let scene = Renderer::new(&w.app.s.doc, RenderOptions { on_screen: true, ..Default::default() }).page(0);
+        let img = render(&scene, &Target { region: [0.0, 0.0, pw, ph], scale: 0.5, paper: Some([255; 4]), clip_to_page: true }).unwrap();
+        img.data().to_vec()
+    };
+
+    let baseline = Window::new("template=newsletter");
+    assert!(!baseline.app.theme.high_contrast);
+    let baseline_pixels = render_page(&baseline);
+
+    for (scene, expect_dark) in [("template=newsletter,contrast=high", true), ("template=newsletter,contrast=high-light", false)] {
+        let mut w = Window::new(scene);
+        assert!(w.app.theme.high_contrast);
+        assert_eq!(w.app.theme.dark, expect_dark);
+        assert_eq!(render_page(&w), baseline_pixels);
+
+        // Select an object and tab through controls so selection and keyboard focus paint cleanly.
+        let id = w.app.s.doc.pages[0].objects[0].id;
+        w.app.s.select(vec![id]);
+        w.key(egui::Key::Tab, Modifiers::NONE);
+        w.key(egui::Key::Tab, Modifiers::NONE);
+        assert!(w.ctx.memory(|m| m.focused().is_some()));
+
+        for tab in Tab::ALL {
+            w.app.tab = tab;
+            w.frames(2);
+        }
+        for page in BackstageTab::ALL {
+            w.app.backstage = Some(page);
+            w.frames(2);
+        }
+        w.app.backstage = None;
+        for task in [crate::panes::TaskPane::Graphics, crate::panes::TaskPane::Checker] {
+            w.app.task = Some(task);
+            w.frames(4);
+        }
+    }
+}
+
+#[test]
 fn the_smallest_window_still_works() {
     let mut w = everything();
     w.size = vec2(900.0, 600.0);
@@ -837,6 +882,64 @@ fn inserting_dates_and_calendars_uses_the_chosen_language() {
 }
 
 #[test]
+fn new_calendar_template_uses_active_ui_locale() {
+    use pubcraft_core::blocks::calendar_table;
+    use pubcraft_core::model::{BuildingBlockKind, PubObjectKind, TemplateKind};
+
+    let mut w = Window::new("template=blankletter");
+    crate::lang::set("de");
+    w.app.backstage = Some(BackstageTab::New);
+    let subtitle = crate::lang::tr(TemplateKind::CalendarPoster.subtitle()).to_owned();
+    let buttons = w.buttons(860.0);
+    let poster = buttons.iter().find(|(label, _)| *label == subtitle).unwrap().1;
+    w.click(poster);
+    crate::lang::set("en");
+
+    let (title, table) = w.app.s.doc.pages[0]
+        .objects
+        .iter()
+        .find_map(|o| match &o.kind {
+            PubObjectKind::BuildingBlock(b) if matches!(b.block_kind, BuildingBlockKind::MonthlyCalendar { .. }) => {
+                Some((b.title.clone(), calendar_table(2026, 12, b)))
+            }
+            _ => None,
+        })
+        .expect("calendar block");
+    assert_eq!(title, "Dezember 2026");
+    assert_eq!(table.cells[0], ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+    assert_eq!(table.cells[1], ["", "1", "2", "3", "4", "5", "6"]);
+}
+
+#[test]
+fn new_templates_preview_and_open_from_backstage_and_page_design() {
+    use pubcraft_core::model::{Publication, TemplateKind};
+
+    let added =
+        [TemplateKind::Menu, TemplateKind::Certificate, TemplateKind::Program, TemplateKind::Invoice, TemplateKind::Resume, TemplateKind::Ticket];
+    let mut w = Window::new("template=blankletter");
+    w.size = vec2(1360.0, 1200.0);
+    for kind in added {
+        w.app.backstage = Some(BackstageTab::New);
+        let subtitle = kind.subtitle().to_owned();
+        let buttons = w.buttons(1200.0);
+        let tile = buttons.iter().find(|(label, _)| *label == subtitle).unwrap_or_else(|| panic!("missing backstage tile for {kind:?}")).1;
+        w.click(tile);
+        assert!(w.app.backstage.is_none());
+        assert_eq!(w.app.s.doc.title, Publication::from_template(kind).title);
+    }
+
+    w.app.tab = Tab::PageDesign;
+    let buttons = w.buttons(160.0);
+    let change = buttons.iter().find(|(label, _)| label == "Change Template").expect("Change Template button").1;
+    w.click(change);
+    let gallery = w.buttons(860.0);
+    assert!(gallery.iter().any(|(label, _)| label == TemplateKind::BlankLetter.subtitle()));
+    let menu_tile = gallery.iter().find(|(label, _)| label == TemplateKind::Menu.subtitle()).expect("Menu tile in Change Template").1;
+    w.click(menu_tile);
+    assert!(w.app.s.doc.pages[0].objects.len() >= 5);
+}
+
+#[test]
 fn every_word_on_the_screen_can_be_translated() {
     let mut w = everything();
     // Spelling suggestions are document data. Use a fixed dictionary so the audit still opens
@@ -876,4 +979,55 @@ fn every_word_on_the_screen_can_be_translated() {
         .map(|(code, t)| format!("{code}\t{t:?}"))
         .collect();
     assert!(missing.is_empty(), "i18n/<language>.tsv lacks:\n{}", missing.join("\n"));
+}
+
+#[test]
+fn discord_ribbon_button_opens_the_community_invite() {
+    let urls = |out: &FullOutput| -> Vec<(String, bool)> {
+        out.platform_output
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                egui::OutputCommand::OpenUrl(u) => Some((u.url.clone(), u.new_tab)),
+                _ => None,
+            })
+            .collect()
+    };
+    let click_at = |w: &mut Window, at: Pos2| -> Vec<(String, bool)> {
+        let press = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        w.frame(vec![Event::PointerMoved(at)]);
+        w.frame(vec![press(true)]);
+        urls(&w.frame(vec![press(false)]))
+    };
+
+    assert!(COMMANDS.iter().any(|c| c.0 == crate::commands::HELP_DISCORD));
+
+    // The Discord link button sits on the right side of the ribbon tab strip on any tab.
+    let mut w = Window::new("template=blankletter,tab=home");
+    assert!(w.app.tip(crate::commands::HELP_DISCORD).contains(crate::app::DISCORD_URL));
+    let tree = w.frames(2).platform_output.accesskit_update.expect("accessibility is on");
+    let strip_at = tree
+        .nodes
+        .iter()
+        .filter_map(|(_, n)| {
+            if n.role() == Role::Button && n.label() == Some("Discord") {
+                n.bounds().map(|b| pos2((b.x0 + b.x1) as f32 * 0.5, (b.y0 + b.y1) as f32 * 0.5)).filter(|p| p.y < 56.0)
+            } else {
+                None
+            }
+        })
+        .next()
+        .expect("Discord button in the ribbon tab strip");
+    assert_eq!(click_at(&mut w, strip_at), vec![("https://discord.gg/pWdJZzVZYd".to_owned(), true)]);
+
+    // It also appears in the Help tab's Community group.
+    w.app.tab = Tab::Help;
+    let buttons = w.buttons(140.0);
+    let help_at = buttons.iter().find(|(label, _)| label == "Discord").expect("Discord button in Help tab").1;
+    assert_eq!(click_at(&mut w, help_at), vec![("https://discord.gg/pWdJZzVZYd".to_owned(), true)]);
+
+    // Running the command directly opens the same URL.
+    w.app.run(crate::commands::HELP_DISCORD);
+    let out = w.frame(Vec::new());
+    assert_eq!(urls(&out), vec![("https://discord.gg/pWdJZzVZYd".to_owned(), true)]);
 }

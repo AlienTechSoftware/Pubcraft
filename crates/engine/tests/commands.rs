@@ -498,6 +498,8 @@ fn every_look_can_be_scripted() {
     let o = find(&s, &b);
     assert!(matches!(o.props.fill, Some(FillStyle::Picture { .. })));
     assert_eq!(o.props.border_art.map(|b| (b.shape, b.size)), Some(("heart".to_owned(), 20.0)));
+    ok(&mut s, "object.look", &[&id, "border_art=artDeco", "border_size=16"]);
+    assert_eq!(find(&s, &b).props.border_art.map(|b| (b.shape, b.size)), Some(("artDeco".to_owned(), 16.0)));
     ok(
         &mut s,
         "text.format",
@@ -559,4 +561,44 @@ fn a_picture_can_go_behind_the_page() {
     let Some(FillStyle::Picture { image, .. }) = shown(&s) else { panic!("no picture") };
     assert_eq!(pubcraft_core::picture::decode(&image).unwrap().dimensions(), (4, 8));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn calendar_templates_accept_locale_and_default_to_english() {
+    use pubcraft_core::blocks::calendar_table;
+    use pubcraft_core::model::{BuildingBlockKind, PubObjectKind};
+
+    let grid = |s: &Session| {
+        s.doc.pages[0]
+            .objects
+            .iter()
+            .find_map(|o| match &o.kind {
+                PubObjectKind::BuildingBlock(b) if matches!(b.block_kind, BuildingBlockKind::MonthlyCalendar { .. }) => {
+                    Some((b.title.clone(), calendar_table(2026, 12, b)))
+                }
+                _ => None,
+            })
+            .expect("calendar block")
+    };
+
+    let mut s = session(TemplateKind::BlankLetter);
+    ok(&mut s, "publication.new", &["template=calendar-poster"]);
+    let (title, table) = grid(&s);
+    assert_eq!(title, "December 2026");
+    assert_eq!(table.cells[0], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+    assert_eq!(table.cells[1], ["", "", "1", "2", "3", "4", "5"]);
+
+    ok(&mut s, "publication.new", &["template=calendar-poster", "discard=true", "locale=de-DE"]);
+    let (title, table) = grid(&s);
+    assert_eq!(title, "Dezember 2026");
+    assert_eq!(table.cells[0], ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+    assert_eq!(table.cells[1], ["", "1", "2", "3", "4", "5", "6"]);
+
+    ok(&mut s, "design.template", &["template=calendar-poster", "locale=fr-FR"]);
+    let (title, table) = grid(&s);
+    assert_eq!(title, "décembre 2026");
+    assert_eq!(table.cells[0], ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]);
+    assert_eq!(table.cells[1], ["", "1", "2", "3", "4", "5", "6"]);
+
+    assert!(err(&mut s, "publication.new", &["template=calendar-poster", "discard=true", "locale=und"]).contains("locale"));
 }

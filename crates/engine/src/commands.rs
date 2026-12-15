@@ -56,6 +56,7 @@ commands! {
     "publication.new" Replaces "Start a publication from a template" [
         opt("template", Text, "one of `list.templates`; a blank page when left out"),
         opt("discard", Flag, "give up unsaved changes to the open one"),
+        opt("locale", Text, "for calendars: en-US, de-DE, es-ES, fr-FR, pt-BR or zh-CN; defaults to en-US"),
     ] new;
     "publication.open" Replaces "Open a .pubx file, or a .pub file of Microsoft Publisher" [PATH, opt("discard", Flag, "give up unsaved changes to the open one")] open;
     "publication.save" Writes "Save the publication, to another file if one is named" [
@@ -334,11 +335,11 @@ commands! {
         let full = |p: &gallery::Part| format!("{}/{}", p.category.label(), p.name);
         let part = PARTS.iter().find(|p| same(&full(p), want)).or_else(|| PARTS.iter().find(|p| same(p.name, want)));
         let part = part.ok_or_else(|| format!("there is no part called {want}; see list.parts"))?;
-        let locale = if let Some(tag) = a.get("locale") {
+        let locale = if a.get("locale").is_some() {
             if part.category != gallery::PartCategory::Calendars {
                 return Err("locale applies to calendar parts.".to_owned());
             }
-            Locale::from_language(tag).ok_or_else(|| format!("unsupported calendar locale {tag}"))?
+            parse_locale(a.get("locale"))?
         } else {
             Locale::default()
         };
@@ -502,9 +503,16 @@ commands! {
         s.change("Font Scheme", |m| m.doc.set_font_scheme(f.1));
         done()
     };
-    "design.template" Changes "Pour the publication into another template" [need("template", Text, "one of `list.templates`")] |s, a| {
+    "design.template" Changes "Pour the publication into another template" [
+        need("template", Text, "one of `list.templates`"),
+        opt("locale", Text, "for calendars: en-US, de-DE, es-ES, fr-FR, pt-BR or zh-CN; defaults to the publication language or en-US"),
+    ] |s, a| {
         let t = template(a.text("template")?)?;
-        s.change("Change Template", |m| m.doc.change_template(t));
+        let locale = match a.get("locale") {
+            Some(_) => parse_locale(a.get("locale"))?,
+            None => Locale::resolve(Some(&s.doc.settings.language)),
+        };
+        s.change("Change Template", |m| m.doc.change_template_with_locale(t, locale));
         done()
     };
     "design.business" Changes "Set the business information that <<My Name>> and its like stand for" [
@@ -571,6 +579,33 @@ commands! {
     ] |s, a| {
         let (list, c, r) = (ids(s, a)?, a.whole("columns")?.unwrap_or(2), a.whole("rows")?.unwrap_or(4));
         Ok(json!({ "pages_added": s.change("Catalog Merge", |m| m.doc.catalog_merge(&list, c, r))? }))
+    };
+
+    "macro.list" Reads "The macros saved in the publication" [] |s, _| {
+        Ok(crate::macros::list_macros(s).iter().map(crate::macros::macro_json).collect())
+    };
+    "macro.save" Changes "Save or replace a named macro of engine commands" [
+        need("name", Text, "the macro's name"),
+        opt("description", Text, "what the macro does"),
+        need("steps", Text, "JSON array of {command, args} steps"),
+    ] |s, a| {
+        let name = a.text("name")?;
+        let description = a.get("description").unwrap_or("");
+        let steps = crate::macros::parse_steps_json(a.text("steps")?)?;
+        let saved = crate::macros::save_macro(s, name, description, steps)?;
+        Ok(crate::macros::macro_json(&saved))
+    };
+    "macro.delete" Changes "Delete a saved macro by name" [need("name", Text, "the macro's name")] |s, a| {
+        crate::macros::delete_macro(s, a.text("name")?)?;
+        done()
+    };
+    "macro.run" Changes "Run a saved macro explicitly and report steps and undo boundaries" [
+        need("name", Text, "the macro's name"),
+        opt("rollback", Flag, "undo partial changes if a step fails; false when left out"),
+    ] |s, a| {
+        let rollback = a.flag("rollback")?.unwrap_or(false);
+        let report = crate::macros::run_macro_with_rollback(s, a.text("name")?, rollback)?;
+        Ok(report.to_json())
     };
 
     "list.templates" Reads "The templates" [] |_, _| Ok(TemplateKind::ALL.iter().map(|k| json!({ "name": template_name(*k), "about": k.label() })).collect());
@@ -707,10 +742,18 @@ fn may_replace(s: &Session, a: &Args) -> Result<(), String> {
     Ok(())
 }
 
+fn parse_locale(tag: Option<&str>) -> Result<Locale, String> {
+    match tag {
+        Some(tag) => Locale::from_language(tag).ok_or_else(|| format!("unsupported calendar locale {tag}")),
+        None => Ok(Locale::default()),
+    }
+}
+
 fn new(s: &mut Session, a: &Args) -> Done {
     may_replace(s, a)?;
     let kind = a.get("template").map_or(Ok(TemplateKind::BlankLetter), template)?;
-    s.replace(Publication::from_template(kind));
+    let locale = parse_locale(a.get("locale"))?;
+    s.replace(Publication::from_template_with_locale(kind, locale));
     Ok(info(&s.doc))
 }
 
@@ -1174,7 +1217,18 @@ fn object_look(s: &mut Session, a: &Args) -> Done {
     let heads = ArrowHead::ALL.map(|d| (word(d), d));
     let (arrow_start, arrow_end) = (a.one_of("arrow_start", &heads)?, a.one_of("arrow_end", &heads)?);
     let arrow_size = a.one_of("arrow_size", &Extent::ALL.map(|d| (word(d), d)))?;
-    let border = a.get("border_art").map(|n| if n == "none" { Ok(None) } else { shape_info(n).map(|i| Some(i.name.to_owned())) }).transpose()?;
+    let border = a
+        .get("border_art")
+        .map(|n| {
+            if n == "none" {
+                Ok(None)
+            } else if let Some((_, id)) = BorderArt::GALLERY.iter().find(|(name, id)| same(id, n) || same(name, n)) {
+                Ok(Some((*id).to_owned()))
+            } else {
+                shape_info(n).map(|i| Some(i.name.to_owned()))
+            }
+        })
+        .transpose()?;
     let border_size = a.length("border_size")?.map(|v| v.clamp(2.0, 250.0));
     let shadow = match a.get("shadow") {
         None => None,

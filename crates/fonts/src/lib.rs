@@ -24,6 +24,7 @@ use harfrust::Tag;
 pub use kurbo::BezPath;
 pub use script::{FontSlot, ScriptTag};
 pub use shape::{ShapeParams, ShapedGlyph, shape_range};
+pub use skrifa;
 
 /// A bundled font (from https://github.com/storytold/craft-fonts; licences beside each file and in
 /// ATTRIBUTION.md).

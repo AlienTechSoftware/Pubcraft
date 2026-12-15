@@ -8,17 +8,52 @@
 	, lighter 50%	, 50 % más claro
 	, lighter 75%	, 75 % más claro
 	. Left out, without an address: {n}	. Omitidos por no tener dirección: {n}
+	{chord}: {label}	{chord}: {label}
+	{file} could not be deleted: {error}	No se pudo eliminar {file}: {error}
+	{file} could not be made: {error}	No se pudo crear {file}: {error}
+	{file} could not be written: {error}	No se pudo escribir {file}: {error}
+	{file} opens in your mail program	{file} se abre en su programa de correo
+	{files} could not be found beside the recipient list or the publication.	No se encontró {files} junto a la lista de destinatarios ni junto a la publicación.
+	{folder} already has a file called {name}. Choose an empty folder.	{folder} ya tiene un archivo llamado {name}. Elija una carpeta vacía.
+	{item} ({n}, page {page})	{item} ({n}, página {page})
+	{item} ({n}, pages {pages})	{item} ({n}, páginas {pages})
+	{item} ({n}, pages {pages}, document)	{item} ({n}, páginas {pages}, documento)
+	{label}: {chord}	{label}: {chord}
+	{menu} Menu	Menú {menu}
+	{n} characters do not fit. Enlarge the box, link it to another, or shrink the text.	No caben {n} caracteres. Agrande el cuadro, vincúlelo a otro o reduzca el texto.
+	{n} entries a page ({columns} × {rows})	{n} entradas por página ({columns} × {rows})
+	{n} found.	{n} encontrados.
+	{n} found; started again at the beginning.	{n} encontrados; se volvió a empezar desde el principio.
+	{n} KB smaller	{n} KB menos
+	{n} lines	{n} líneas
+	{n} messages are in {folder}	{n} mensajes están en {folder}
+	{n} objects	{n} objetos
+	{n} of {all} ticked	{n} de {all} marcados
+	{n} replaced.	{n} reemplazados.
+	{name} cannot be read	{name}: no se puede leer
+	{name} has no alternative text	{name}: sin texto alternativo
+	{name} has no picture	{name}: sin imagen
+	{name} has text in overflow	{name}: hay texto que no cabe
+	{name} is empty	{name}: vacío
+	{name} is fully transparent	{name}: transparente del todo
+	{name} is in the scratch area	{name}: en el área de borrador
+	{name} is low resolution	{name}: baja resolución
+	{name} is not in proportion	{name}: desproporcionado
+	{name} runs off the page	{name}: sobresale de la página
+	{problems} problems, {notes} notes	{problems} problemas, {notes} notas
+	{rows} × {columns} table	Tabla de {rows} × {columns}
+	“{name}” has changes that are not saved.	«{name}» tiene cambios sin guardar.
+	“{name}” is now among the building blocks of the Insert tab	«{name}» ya está entre los bloques de creación de la pestaña Insertar
+	3-column landscape fold guides with front/back spreads	Guías de plegado horizontales de 3 columnas con anverso y reverso
 	3-D Colour	Color 3D
 	3-D Depth	Profundidad 3D
 	3-D Direction	Dirección 3D
 	3-D Rotation	Rotación 3D
-	3-column landscape fold guides with front/back spreads	Guías de plegado horizontales de 3 columnas con anverso y reverso
 	5-Point Star	Estrella de 5 puntas
 	6 x 4 inch mail-ready postcard with address block merge fields	Postal de 6 x 4 pulgadas lista para enviar, con campos combinados de dirección
 	A message with the pages in it or a PDF attached, for your mail program to send.	Un mensaje con las páginas dentro o un PDF adjunto, para que lo envíe su programa de correo.
 	A sheet in shades of grey for every ink, to make the plates from	Una hoja en tonos de gris por cada tinta, para hacer las planchas
 	A starting point that shows up under New.	Un punto de partida que aparece en Nuevo.
-	AV	AV
 	About Pubcraft	Acerca de Pubcraft
 	About\nPubcraft	Acerca de\nPubcraft
 	Accent 1	Énfasis 1
@@ -49,6 +84,8 @@
 	Action Button: Video	Botón de acción: vídeo
 	Action Buttons	Botones de acción
 	Add	Agregar
+	Add a shortcut to {label}	Agregar un método abreviado a {label}
+	Add an ink	Agregar una tinta
 	Add Column	Agregar columna
 	Add Guide	Agregar guía
 	Add Horizontal Guide	Agregar guía horizontal
@@ -58,11 +95,10 @@
 	Add Recipient	Agregar destinatario
 	Add Space After	Agregar espacio después
 	Add Space Before	Agregar espacio antes
+	Add Step	Agregar paso
 	Add Tab Stop	Agregar tabulación
-	Add Vertical Guide	Agregar guía vertical
-	Add a shortcut to {label}	Agregar un método abreviado a {label}
-	Add an ink	Agregar una tinta
 	Add to Dictionary	Agregar al diccionario
+	Add Vertical Guide	Agregar guía vertical
 	Address	Dirección
 	Address Block	Bloque de direcciones
 	Adjust	Ajustar
@@ -74,39 +110,39 @@
 	After this page	Después de esta página
 	Align	Alinear
 	Align Bottom	Alinear abajo
+	Align bottom left	Alinear abajo a la izquierda
+	Align bottom middle	Alinear abajo al centro
+	Align bottom right	Alinear abajo a la derecha
 	Align Cells	Alinear celdas
 	Align Center	Centrar
+	Align centre left	Alinear al centro a la izquierda
+	Align centre middle	Alinear al centro
+	Align centre right	Alinear al centro a la derecha
 	Align Left	Alinear a la izquierda
+	Align lines to the baseline guides	Alinear las líneas con las guías de línea base
 	Align Middle	Alinear al medio
 	Align Right	Alinear a la derecha
 	Align Text	Alinear texto
 	Align Text Left	Alinear texto a la izquierda
 	Align Text Right	Alinear texto a la derecha
 	Align To	Alinear con
-	Align Top	Alinear arriba
-	Align bottom left	Alinear abajo a la izquierda
-	Align bottom middle	Alinear abajo al centro
-	Align bottom right	Alinear abajo a la derecha
-	Align centre left	Alinear al centro a la izquierda
-	Align centre middle	Alinear al centro
-	Align centre right	Alinear al centro a la derecha
-	Align lines to the baseline guides	Alinear las líneas con las guías de línea base
 	Align to Margin Guides	Alinear con las guías de margen
 	Align to Page	Alinear con la página
 	Align to Selected Objects	Alinear con los objetos seleccionados
+	Align Top	Alinear arriba
 	Align top left	Alinear arriba a la izquierda
 	Align top middle	Alinear arriba al centro
 	Align top right	Alinear arriba a la derecha
 	Alignment	Alineación
 	All	Todo
 	All Borders	Todos los bordes
+	All caps	Mayúsculas
 	All Caps	Mayúsculas
 	All Commands	Todos los comandos
-	All Pages	Todas las páginas
-	All caps	Mayúsculas
 	All files	Todos los archivos
 	All ligatures	Todas las ligaduras
 	All pages	Todas las páginas
+	All Pages	Todas las páginas
 	All, or 1-3, 5	Todas, o 1-3, 5
 	Alpine	Alpino
 	Alternates	Alternativas
@@ -119,12 +155,15 @@
 	Apply Master Page	Aplicar página maestra
 	Apply To	Aplicar a
 	Apply to Background	Aplicar al fondo
+	Approximated item	Elemento aproximado
+	Approximated items	Elementos aproximados
 	Aqua	Agua
 	Arc	Arco
 	Arch Down	Arco hacia abajo
 	Arch Down Pour	Arco hacia abajo, relleno
 	Arch Up	Arco hacia arriba
 	Arch Up Pour	Arco hacia arriba, relleno
+	Arguments (JSON)	Argumentos (JSON)
 	Arrange	Organizar
 	Arrow	Flecha
 	Arrow at the End	Flecha al final
@@ -150,9 +189,9 @@
 	Arrow: Right	Flecha: derecha
 	Arrow: Striped Right	Flecha: derecha con bandas
 	Arrow: Swoosh	Flecha: ondulada
-	Arrow: U-Turn	Flecha: en U
 	Arrow: Up	Flecha: arriba
 	Arrow: Up-Down	Flecha: arriba y abajo
+	Arrow: U-Turn	Flecha: en U
 	Arrows	Flechas
 	Art Deco	Art déco
 	As a PDF attached to it	Como PDF adjunto
@@ -163,6 +202,8 @@
 	Author	Autor
 	Autoflow	Flujo automático
 	Automatic	Automático
+	AV	AV
+	Award Certificate	Certificado de reconocimiento
 	Back	Atrás
 	Back to the publication	Volver a la publicación
 	Background	Fondo
@@ -180,13 +221,14 @@
 	Behind	Detrás
 	Berry	Baya
 	Best Fit	Ajuste perfecto
-	Between Rules	Entre filetes
 	Between lines	Entre líneas
+	Between Rules	Entre filetes
 	Bevel	Bisel
+	Bistro Menu	Menú de bistró
 	Bitmap	Mapa de bits
 	Black	Negro
-	Black and White	Blanco y negro
 	Black and spot colours	Negro y tintas planas
+	Black and White	Blanco y negro
 	Blank	En blanco
 	Blank 11 x 8.5"	En blanco, 11 x 8,5"
 	Blank 8.5 x 11"	En blanco, 8,5 x 11"
@@ -212,10 +254,13 @@
 	Both sides	Ambas caras
 	Both sides, long edge	Ambas caras, borde largo
 	Both sides, short edge	Ambas caras, borde corto
+	bottom	abajo
 	Bottom	Abajo
 	Bottom Center	Abajo al centro
 	Bottom Left	Abajo a la izquierda
+	bottom left corner	esquina inferior izquierda
 	Bottom Right	Abajo a la derecha
+	bottom right corner	esquina inferior derecha
 	Boundaries	Límites
 	Box	Cuadro
 	Box Effects	Efectos del cuadro
@@ -231,6 +276,7 @@
 	Browse	Examinar
 	Building Block	Bloque de creación
 	Building Blocks	Bloques de creación
+	Built-in sending uses plain SMTP; use a local relay or export .eml files for TLS servers.	El envío integrado usa SMTP simple; use un relé local o exporte archivos .eml para servidores TLS.
 	Bullet and number styles	Estilos de viñetas y números
 	Bullets	Viñetas
 	Burst	Estallido
@@ -238,6 +284,7 @@
 	Business Card Layout	Diseño de tarjeta de visita
 	Business Information	Información empresarial
 	Business Information...	Información empresarial...
+	Business Invoice	Factura comercial
 	Business\nInformation	Información\nempresarial
 	Button	Botón
 	Button Pour	Botón, relleno
@@ -273,6 +320,8 @@
 	Cards	Tarjetas
 	Cascade Down	Cascada hacia abajo
 	Cascade Up	Cascada hacia arriba
+	Catalog merge region	Región de combinación de catálogo
+	Catalog merge regions	Regiones de combinación de catálogo
 	Catalog Pages	Páginas de catálogo
 	Catalog\nPages	Páginas de\ncatálogo
 	Celebration Poster / Card	Póster / tarjeta de celebración
@@ -282,25 +331,26 @@
 	Cell Size	Tamaño de celda
 	Cell\nMargins	Márgenes\nde celda
 	Cells	Celdas
+	Celtic Interlace	Entrelazado celta
 	Center Text	Centrar texto
 	Centimetres	Centímetros
 	Centre	Centro
 	Centred	Centrado
 	Change	Cambiar
 	Change All	Cambiar todo
+	Change case	Cambiar mayúsculas y minúsculas
 	Change Case	Cambiar mayúsculas y minúsculas
 	Change Picture	Cambiar imagen
 	Change Picture...	Cambiar imagen...
 	Change Shape	Cambiar forma
 	Change Template	Cambiar plantilla
-	Change case	Cambiar mayúsculas y minúsculas
 	Change them	Cambiarlos
 	Change them…	Cambiarlos…
 	Change to	Cambiar a
 	Change\nShape	Cambiar\nforma
 	Change\nTemplate	Cambiar\nplantilla
-	Character Spacing	Espaciado entre caracteres
 	Character spacing	Espaciado entre caracteres
+	Character Spacing	Espaciado entre caracteres
 	Chart Marker: Cross Lines	Marcador de gráfico: líneas cruzadas
 	Chart Marker: Plus Lines	Marcador de gráfico: líneas en cruz
 	Chart Marker: Star Lines	Marcador de gráfico: líneas en estrella
@@ -308,9 +358,10 @@
 	Checkerboard	Damero
 	Checks	Casillas
 	Chevron	Cheurón
+	Choose a command...	Elija un comando...
+	Choose a different text box to link to.	Elija otro cuadro de texto al que vincular.
 	Choose a Folder	Elegir una carpeta
 	Choose a Folder...	Elegir una carpeta...
-	Choose a different text box to link to.	Elija otro cuadro de texto al que vincular.
 	Choose a picture for the frame or remove it.	Elija una imagen para el marco o quítelo.
 	Choose a set	Elegir un conjunto
 	Chord	Cuerda
@@ -341,9 +392,9 @@
 	Color Scheme	Combinación de colores
 	Colour	Color
 	Colour Band	Banda de color
+	Colour scheme	Combinación de colores
 	Colour Scheme	Combinación de colores
 	Colour Theme	Tema de colores
-	Colour scheme	Combinación de colores
 	Colour\nTheme	Tema de\ncolores
 	Coloured Column	Columna coloreada
 	Colours	Colores
@@ -354,10 +405,14 @@
 	Command	Comando
 	Commands	Comandos
 	Commercial press (300 DPI)	Imprenta comercial (300 PPP)
+	Community	Comunidad
 	Community Newsletter (3 Pages)	Boletín de la comunidad (3 páginas)
 	Compact 3.5 x 2 inch card with monogram stripe and contact block	Tarjeta de 3,5 x 2 pulgadas con franja de monograma y bloque de contacto
+	Completed {done} of {total} steps before stopping. Rolled back partial changes (0 undo steps pushed).	Se completaron {done} de {total} pasos antes de detenerse. Se revirtieron los cambios parciales (0 pasos de deshacer).
+	Completed {done} of {total} steps before stopping. Undo steps pushed: {undo}.	Se completaron {done} de {total} pasos antes de detenerse. Pasos para deshacer: {undo}.
 	Compress	Comprimir
 	Compress Pictures	Comprimir imágenes
+	Confirm sending after reviewing the recipients and messages.	Confirme el envío después de revisar los destinatarios y los mensajes.
 	Connector	Conector
 	Connector: Curved	Conector: curvado
 	Connector: Elbow	Conector: acodado
@@ -413,9 +468,9 @@
 	Cut off	Cortado
 	Cylinder	Cilindro
 	Cyrillic	Cirílico
-	Dark Studio	Estudio oscuro
 	Dark downward diagonal	Diagonal descendente oscura
 	Dark horizontal	Horizontal oscura
+	Dark Studio	Estudio oscuro
 	Dark upward diagonal	Diagonal ascendente oscura
 	Dark vertical	Vertical oscura
 	Dash	Guion
@@ -442,6 +497,8 @@
 	Delete Bookmark	Eliminar marcador
 	Delete Column	Eliminar columna
 	Delete Columns	Eliminar columnas
+	Delete from the gallery	Eliminar de la galería
+	Delete it	Eliminarlo
 	Delete Master Page	Eliminar página maestra
 	Delete Page	Eliminar página
 	Delete Point	Eliminar punto
@@ -449,23 +506,27 @@
 	Delete Rows	Eliminar filas
 	Delete Style	Eliminar estilo
 	Delete Table	Eliminar tabla
-	Delete from the gallery	Eliminar de la galería
-	Delete it	Eliminarlo
 	Delete this bookmark	Eliminar este marcador
 	Delete this recipient	Eliminar este destinatario
 	Delete this style	Eliminar este estilo
+	Delivery worker stopped unexpectedly.	El proceso de envío se detuvo inesperadamente.
 	Depth	Profundidad
+	Description	Descripción
 	Design Checker	Comprobador de diseño
 	Design\nChecker	Comprobador\nde diseño
 	Desktop printing (150 DPI)	Impresión de escritorio (150 PPP)
 	Desktop publishing in pure Rust.	Autoedición en Rust puro.
 	Detail pane size	Tamaño del panel de detalles
-	Diagonal Stripe	Banda diagonal
+	Details	Detalles
 	Diagonal brick	Ladrillo diagonal
+	Diagonal Stripe	Banda diagonal
 	Diagonals	Diagonales
 	Diamond	Rombo
+	Diamond Lattice	Celosía de rombos
 	Dingbats	Dingbats
 	Disc	Disco
+	Discord	Discord
+	Dismiss	Descartar
 	Distance	Distancia
 	Distribute Horizontally	Distribuir horizontalmente
 	Distribute Vertically	Distribuir verticalmente
@@ -476,8 +537,8 @@
 	Do Not Autofit	No autoajustar
 	Do not check	No comprobar
 	Dodecagon	Dodecágono
-	Don't Save	No guardar
 	Done	Listo
+	Don't Save	No guardar
 	Donut	Anillo
 	Dot dash	Punto y guion
 	Dot dot dash	Punto, punto y guion
@@ -485,14 +546,15 @@
 	Dotted	Punteado
 	Dotted Bar	Barra punteada
 	Dotted diamond	Rombo punteado
+	Dotted Filigree	Filigrana punteada
 	Dotted grid	Cuadrícula punteada
 	Double	Doble
 	Double Brace	Llaves dobles
 	Double Bracket	Corchetes dobles
 	Double Frame	Marco doble
+	Double wave	Onda doble
 	Double Wave	Onda doble
 	Double Wave 1	Onda doble 1
-	Double wave	Onda doble
 	Down	Abajo
 	Down left	Abajo a la izquierda
 	Down right	Abajo a la derecha
@@ -500,8 +562,8 @@
 	Drag a point to move it, or the line to add one. Delete takes a point out. Esc ends it.	Arrastre un punto para moverlo, o la línea para agregar uno. Supr quita un punto. Esc termina.
 	Drag from one object to another to connect them. Esc cancels.	Arrastre de un objeto a otro para conectarlos. Esc cancela.
 	Drag on the page to draw it. Esc cancels.	Arrastre en la página para dibujarlo. Esc cancela.
-	Draw Text Box	Dibujar cuadro de texto
 	Draw a frame to put a picture in later	Dibujar un marco para poner una imagen más tarde
+	Draw Text Box	Dibujar cuadro de texto
 	Draw\nText Box	Dibujar cuadro\nde texto
 	Drawn illustration, sharp at any size	Ilustración dibujada, nítida a cualquier tamaño
 	Drop Cap	Letra capital
@@ -510,9 +572,6 @@
 	Duplicate	Duplicar
 	Duplicate Master Page	Duplicar página maestra
 	Duplicate Page	Duplicar página
-	E-mail	Correo electrónico
-	E-mail Messages	Mensajes de correo
-	E-mail message	Mensaje de correo
 	Earlier	Antes
 	Edit	Editar
 	Edit Building Block	Editar bloque de creación
@@ -531,6 +590,11 @@
 	Editorial Portrait	Retrato editorial
 	Effect	Efecto
 	Effects	Efectos
+	E-mail	Correo electrónico
+	E-mail message	Mensaje de correo
+	E-mail Messages	Mensajes de correo
+	Embedded OLE object	Objeto OLE incrustado
+	Embedded OLE objects	Objetos OLE incrustados
 	Emboss	Relieve
 	Empty pages are printed too.	Las páginas vacías también se imprimen.
 	End	Fin
@@ -545,12 +609,14 @@
 	Equation Shapes	Formas de ecuación
 	Escape	Escape
 	Even Columns	Igualar columnas
+	Even height	Igualar alto
 	Even Height	Igualar alto
 	Even Rows	Igualar filas
-	Even height	Igualar alto
 	Even\nColumns	Igualar\ncolumnas
 	Even\nRows	Igualar\nfilas
 	Event Postcard (6 x 4 in)	Postal de evento (6 x 4 pulg.)
+	Event Program (2 Pages)	Programa del evento (2 páginas)
+	Event Tickets (3-Up)	Entradas de evento (3 por hoja)
 	Excel and text lists	Listas de Excel y de texto
 	Exchange the two selected pictures	Intercambiar las dos imágenes seleccionadas
 	Exit	Salir
@@ -560,16 +626,19 @@
 	Export as PDF	Exportar como PDF
 	Export as PDF...	Exportar como PDF...
 	Export...	Exportar...
-	Exported to {file}	Exportado a {file}
 	Exported {n} pictures beside {file}	{n} imágenes exportadas junto a {file}
+	Exported to {file}	Exportado a {file}
 	Exporting	Exportando
 	Exporting...	Exportando...
 	Fade Down	Atenuar abajo
+	Fade from below	Degradado desde abajo
+	Fade from the top	Degradado desde arriba
 	Fade Left	Atenuar a la izquierda
 	Fade Right	Atenuar a la derecha
 	Fade Up	Atenuar arriba
-	Fade from below	Degradado desde abajo
-	Fade from the top	Degradado desde arriba
+	Failed	Error
+	Failed at step {step} ({command}): {error}	Error en el paso {step} ({command}): {error}
+	Failed: {reason}	Error: {reason}
 	Feature Graphic	Imagen destacada
 	Fields	Campos
 	Fields such as <<First Name>> can be used in the subject and the text.	En el asunto y en el texto se pueden usar campos como <<First Name>>.
@@ -582,9 +651,9 @@
 	Filter Recipients	Filtrar destinatarios
 	Filter:	Filtro:
 	Find	Buscar
+	Find and Replace	Buscar y reemplazar
 	Find Duplicates	Buscar duplicados
 	Find Next	Buscar siguiente
-	Find and Replace	Buscar y reemplazar
 	Find problems before printing or exporting: text that does not fit, pictures too coarse to print, empty frames.	Buscar problemas antes de imprimir o exportar: texto que no cabe, imágenes poco nítidas, marcos vacíos.
 	Find...	Buscar...
 	Finish	Finalizar
@@ -621,8 +690,8 @@
 	Flowchart: Manual Operation	Diagrama de flujo: operación manual
 	Flowchart: Merge	Diagrama de flujo: combinar
 	Flowchart: Multidocument	Diagrama de flujo: multidocumento
-	Flowchart: Off-page Connector	Diagrama de flujo: conector fuera de página
 	Flowchart: Offline Storage	Diagrama de flujo: almacenamiento sin conexión
+	Flowchart: Off-page Connector	Diagrama de flujo: conector fuera de página
 	Flowchart: Or	Diagrama de flujo: o
 	Flowchart: Predefined Process	Diagrama de flujo: proceso predefinido
 	Flowchart: Preparation	Diagrama de flujo: preparación
@@ -637,10 +706,10 @@
 	Folder for the Messages	Carpeta para los mensajes
 	Font	Fuente
 	Font Color	Color de fuente
-	Font Scheme	Combinación de fuentes
-	Font Size	Tamaño de fuente
 	Font colour	Color de fuente
+	Font Scheme	Combinación de fuentes
 	Font size	Tamaño de fuente
+	Font Size	Tamaño de fuente
 	Font sizes	Tamaños de fuente
 	Font...	Fuente...
 	Fonts	Fuentes
@@ -659,25 +728,27 @@
 	From	De
 	From a Picture	Desde una imagen
 	From a Picture...	Desde una imagen...
+	From e-mail	Correo del remitente
+	From name	Nombre del remitente
 	From the centre	Desde el centro
 	Full-page monthly calendar layout with notes sidebar	Calendario mensual a toda página con barra de notas
 	Funnel	Embudo
-	GIF picture	Imagen GIF
 	Gallery	Galería
 	Gap	Separación
 	Gear: 6 Teeth	Engranaje: 6 dientes
 	Gear: 9 Teeth	Engranaje: 9 dientes
 	Geometric Artwork	Dibujo geométrico
-	Gift Coupons Sheet	Hoja de cupones de regalo
 	German	Alemán
+	GIF picture	Imagen GIF
+	Gift Coupons Sheet	Hoja de cupones de regalo
 	Glow	Resplandor
 	Go	Ir
 	Go there	Ir allí
+	Go to it	Ir a él
+	Go to page	Ir a la página
 	Go to Page	Ir a la página
 	Go to Page...	Ir a la página...
 	Go to This Picture	Ir a esta imagen
-	Go to it	Ir a él
-	Go to page	Ir a la página
 	Goes back towards	Vuelve hacia
 	Golden Section	Sección áurea
 	Gradients	Degradados
@@ -685,6 +756,7 @@
 	Grayscale	Escala de grises
 	Greater than	Mayor que
 	Greek	Griego
+	Greek Meander	Meandro griego
 	Greeting Line	Línea de saludo
 	Grey	Gris
 	Grid	Cuadrícula
@@ -701,10 +773,10 @@
 	Header	Encabezado
 	Header & Footer	Encabezado y pie
 	Header &\nFooter	Encabezado\ny pie
-	Header Banner	Pancarta de encabezado
-	Header Row	Fila de encabezado
 	Header and Footer	Encabezado y pie de página
+	Header Banner	Pancarta de encabezado
 	Header row	Fila de encabezado
+	Header Row	Fila de encabezado
 	Header\nrow	Fila de\nencabezado
 	Heading 1	Título 1
 	Heading 2	Título 2
@@ -722,9 +794,10 @@
 	Help	Ayuda
 	Heptagon	Heptágono
 	Hexagon	Hexágono
+	Hide details	Ocultar detalles
+	Hide its pages	Ocultar sus páginas
 	Hide Master Page	Ocultar página maestra
 	Hide Master Page Here	Ocultar página maestra aquí
-	Hide its pages	Ocultar sus páginas
 	Highlight	Resaltado
 	Home	Inicio
 	Horizontal	Horizontal
@@ -735,11 +808,14 @@
 	Hyperlink...	Hipervínculo...
 	Hyphen-\nation	División de\npalabras
 	Hyphenation	División de palabras
+	I have reviewed the recipients and messages and want to send them now.	He revisado los destinatarios y los mensajes y quiero enviarlos ahora.
 	Ignore	Omitir
 	Ignore All	Omitir todo
 	Illustrations	Ilustraciones
-	In One Colour	En un solo color
+	Implicit TLS	TLS implícito
+	Imported with skipped or approximated content: {summary}	Importado con contenido omitido o aproximado: {summary}
 	In line with text	En línea con el texto
+	In One Colour	En un solo color
 	In the message	En el mensaje
 	In this publication:	En esta publicación:
 	Inches	Pulgadas
@@ -753,6 +829,7 @@
 	Info	Información
 	Inks	Tintas
 	Insert	Insertar
+	Insert a blank page	Insertar una página en blanco
 	Insert Above	Insertar encima
 	Insert Below	Insertar debajo
 	Insert Columns	Insertar columnas
@@ -766,10 +843,9 @@
 	Insert Row	Insertar fila
 	Insert Rows	Insertar filas
 	Insert Shapes	Insertar formas
+	Insert table	Insertar tabla
 	Insert Table	Insertar tabla
 	Insert Text File	Insertar archivo de texto
-	Insert a blank page	Insertar una página en blanco
-	Insert table	Insertar tabla
 	Insert\nMerge Field	Insertar campo\ncombinado
 	Inverted Chevron	Cheurón invertido
 	Inverted Triangle	Triángulo invertido
@@ -779,8 +855,10 @@
 	It prints at {n} dots per inch; {least} or more look sharp.	Se imprime a {n} puntos por pulgada; a partir de {least} se ve nítida.
 	It replaces the one that has this name.	Sustituye al que ya tiene este nombre.
 	Italic	Cursiva
-	JPEG picture	Imagen JPEG
+	Itemized billing invoice with client block, line-item table, and totals summary	Factura detallada con bloque de cliente, tabla de partidas y resumen de totales
 	Job title	Puesto
+	Join the Pubcraft Discord community ({url})	Únete a la comunidad de Pubcraft en Discord ({url})
+	JPEG picture	Imagen JPEG
 	Justified	Justificado
 	Justify Text	Justificar texto
 	Keep	Conservar
@@ -789,23 +867,24 @@
 	Keep proportions	Mantener proporciones
 	Keep with the next paragraph	Conservar con el párrafo siguiente
 	Keeps everything: pages, pictures, masters, recipients and settings.	Conserva todo: páginas, imágenes, páginas maestras, destinatarios y configuración.
+	kept of each file when it is saved	que se guardan de cada archivo al guardarlo
 	Kerning	Interletraje
 	Keyboard	Teclado
 	Keyboard Shortcuts	Métodos abreviados de teclado
 	Keyboard: US	Teclado: EE. UU.
 	Keyboard\nShortcuts	Métodos abreviados\nde teclado
 	Keywords	Palabras clave
-	L-Shape	Forma de L
 	Labels	Etiquetas
 	Landscape	Horizontal
 	Landscape Illustration	Ilustración de paisaje
+	Landscape recognition certificate with laurel border, recipient line, and seal	Certificado horizontal con borde de laurel, línea de destinatario y sello
 	Landscape US Letter canvas with 0.5 in. margin guides	Página Carta horizontal en blanco con guías de margen de 0,5 pulgadas
 	Language	Idioma
 	Large	Grande
-	Large Marks	Marcas grandes
 	Large checkerboard	Damero grande
 	Large confetti	Confeti grande
 	Large grid	Cuadrícula grande
+	Large Marks	Marcas grandes
 	Larger by 1 pt	Aumentar 1 pto
 	Larger side only	Solo el lado mayor
 	Last	Último
@@ -813,10 +892,12 @@
 	Later	Después
 	Latin Extended	Latín extendido
 	Latin-1	Latín-1
+	Laurel	Laurel
 	Layout	Diseño
 	Layout Guides	Guías de diseño
 	Layout Guides...	Guías de diseño...
 	Lean	Inclinación
+	left	izquierda
 	Left	Izquierda
 	Left Brace	Llave izquierda
 	Left Bracket	Corchete izquierdo
@@ -836,16 +917,16 @@
 	Light vertical	Vertical clara
 	Lightning Bolt	Rayo
 	Line	Línea
-	Line Colour	Color de línea
-	Line Spacing	Interlineado
-	Line Width	Grosor de línea
 	Line and paragraph spacing	Espaciado entre líneas y párrafos
 	Line breaks	Saltos de línea
 	Line colour	Color de línea
+	Line Colour	Color de línea
+	Line Spacing	Interlineado
 	Line width	Grosor de línea
+	Line Width	Grosor de línea
 	Line: Rising	Línea: ascendente
-	Linear to the scheme's second colour	Lineal hacia el segundo color de la combinación
 	Linear {n}°	Lineal {n}°
+	Linear to the scheme's second colour	Lineal hacia el segundo color de la combinación
 	Lines	Líneas
 	Lines only	Solo líneas
 	Lines up	Líneas hacia arriba
@@ -867,6 +948,15 @@
 	Looking for printers	Buscando impresoras
 	Looking for printers...	Buscando impresoras...
 	Loose	Amplio
+	lowercase	minúsculas
+	L-Shape	Forma de L
+	Macro	Macro
+	Macro deleted.	Macro eliminada.
+	Macro name	Nombre de la macro
+	Macro saved.	Macro guardada.
+	Macros	Macros
+	Macros...	Macros...
+	Mail Account (SMTP)	Cuenta de correo (SMTP)
 	Mail Merge Recipients	Destinatarios de la combinación
 	Mailings	Correspondencia
 	Main	Principal
@@ -883,9 +973,9 @@
 	Mark Mistakes	Marcar errores
 	Mark\nMistakes	Marcar\nerrores
 	Master	Maestra
+	Master page	Página maestra
 	Master Page	Página maestra
 	Master Pages	Páginas maestras
-	Master page	Página maestra
 	Master\nPage	Página\nmaestra
 	Master\nPages	Páginas\nmaestras
 	Match case	Coincidir mayúsculas y minúsculas
@@ -904,9 +994,13 @@
 	Merge to Printer	Combinar en la impresora
 	Merge to Printer...	Combinar en la impresora...
 	Merge\nCells	Combinar\nceldas
+	Message Preview	Vista previa del mensaje
 	Middle	Medio
 	Minus Sign	Signo menos
+	Missing picture	Imagen faltante
+	Missing pictures	Imágenes faltantes
 	Moderate	Moderado
+	Modern Resume	Currículum moderno
 	Modifier on	Tecla modificadora activa
 	Monthly Calendar	Calendario mensual
 	Monthly Calendar Poster	Póster de calendario mensual
@@ -916,11 +1010,11 @@
 	Move	Mover
 	Move Connector	Mover conector
 	Move Guide	Mover guía
-	Move Page	Mover página
-	Move Point	Mover punto
 	Move into Text	Mover al texto
 	Move onto the page	Mover a la página
 	Move out of Text	Sacar del texto
+	Move Page	Mover página
+	Move Point	Mover punto
 	Multi-column editorial layout with masthead, sidebar, table, and calendar	Diseño editorial de varias columnas con cabecera, barra lateral, tabla y calendario
 	Multiple copies per sheet	Varias copias por hoja
 	Multiple pages per sheet	Varias páginas por hoja
@@ -934,70 +1028,75 @@
 	Narrow horizontal	Horizontal estrecha
 	Narrow vertical	Vertical estrecha
 	New	Nuevo
+	New column	Nueva columna
 	New List	Nueva lista
+	New Macro	Nueva macro
+	New publications start with the first set.	Las publicaciones nuevas empiezan con el primer conjunto.
 	New Style	Nuevo estilo
 	New Style from Selection	Nuevo estilo a partir de la selección
 	New Style from Selection...	Nuevo estilo a partir de la selección...
-	New column	Nueva columna
-	New publications start with the first set.	Las publicaciones nuevas empiezan con el primer conjunto.
 	New...	Nuevo...
 	Next	Siguiente
 	Next Month	Mes siguiente
 	Next recipient	Destinatario siguiente
 	Next sheet	Hoja siguiente
+	No arrow	Sin flecha
 	No Bevel	Sin bisel
+	No body text.	Sin texto del cuerpo.
 	No Border Art	Sin borde decorativo
+	No borders	Sin bordes
 	No Borders	Sin bordes
 	No Depth	Sin profundidad
+	No dictionaries were found on this computer.	No se encontraron diccionarios en este equipo.
+	No dictionary for {language} was found on this computer. Choose another language under Review, Language.	No se encontró un diccionario para {language} en este equipo. Elija otro idioma en Revisar, Idioma.
 	No Division	Sin división
+	No e-mail	Sin correo
 	No Fill	Sin relleno
 	No Glow	Sin resplandor
 	No Highlight	Sin resaltado
-	No List	Sin lista
-	No Outline	Sin contorno
-	No Recolour	Sin cambio de color
-	No Reflection	Sin reflejo
-	No Rotation	Sin rotación
-	No Shadow	Sin sombra
-	No Soft Edges	Sin bordes suaves
-	No Spacing	Sin espaciado
-	No Transparent Colour	Sin color transparente
-	No Underline	Sin subrayado
-	No arrow	Sin flecha
-	No borders	Sin bordes
-	No dictionaries were found on this computer.	No se encontraron diccionarios en este equipo.
-	No dictionary for {language} was found on this computer. Choose another language under Review, Language.	No se encontró un diccionario para {language} en este equipo. Elija otro idioma en Revisar, Idioma.
+	No intro text; the publication pages will be embedded inline.	Sin texto introductorio; las páginas de la publicación se incrustarán.
 	No ligatures	Sin ligaduras
+	No List	Sin lista
+	No macros saved yet.	Aún no hay macros guardadas.
+	No Outline	Sin contorno
 	No picture yet	Aún sin imagen
 	No printers were found.	No se encontraron impresoras.
 	No problems were found.	No se encontraron problemas.
 	No recipients are ticked.	No hay destinatarios marcados.
 	No recipients yet. Add them here or use a list from a file.	Aún no hay destinatarios. Agréguelos aquí o use una lista de un archivo.
+	No Recolour	Sin cambio de color
+	No Reflection	Sin reflejo
+	No Rotation	Sin rotación
+	No Shadow	Sin sombra
 	No single first or last lines	Sin líneas sueltas al principio ni al final
+	No Soft Edges	Sin bordes suaves
+	No Spacing	Sin espaciado
+	No steps yet. Add a command below.	Aún no hay pasos. Agregue un comando abajo.
 	No suggestions	Sin sugerencias
 	No suggestions.	Sin sugerencias.
 	No thesaurus for this language was found on this computer.	No se encontraron sinónimos para este idioma en este equipo.
+	No Transparent Colour	Sin color transparente
+	No Underline	Sin subrayado
 	Nobody can open the file again without the password, Pubcraft neither.	Sin la contraseña nadie puede volver a abrir el archivo, tampoco Pubcraft.
 	Nobody else may copy from it	Nadie más puede copiar de él
 	Nobody else may print it	Nadie más puede imprimirlo
 	None	Ninguno
 	Normal	Normal
-	Not Equal	Distinto
 	Not assigned	Sin asignar
+	Not Equal	Distinto
 	Not equal to	Distinto de
 	Not in the dictionary:	No está en el diccionario:
 	Nothing was found for this word.	No se encontró nada para esta palabra.
 	Nothing was found.	No se encontró nada.
 	Number	Número
-	Number Style	Estilo de número
 	Number from	Numerar desde
-	Number of Pages	Número de páginas
 	Number of pages	Número de páginas
+	Number of Pages	Número de páginas
 	Number sign	Signo de número
 	Number style	Estilo de número
+	Number Style	Estilo de número
 	Numbering	Numeración
 	Numbers	Números
-	OK	Aceptar
 	Object in Text	Objeto en el texto
 	Objects	Objetos
 	Objects beside the page are not printed.	Los objetos que están junto a la página no se imprimen.
@@ -1006,28 +1105,31 @@
 	Office Classic	Office clásico
 	Office Modern	Office moderno
 	Offset	Desplazado
-	Older Versions	Versiones anteriores
+	OK	Aceptar
 	Older versions	Versiones anteriores
+	Older Versions	Versiones anteriores
 	On screen	En pantalla
-	One Line	Una línea
 	One copy for every recipient	Una copia para cada destinatario
 	One entry per recipient, in a grid.	Una entrada por destinatario, en una cuadrícula.
 	One file any browser can open.	Un archivo que cualquier navegador puede abrir.
+	One Line	Una línea
 	One message file is made for each of the {n} ticked recipients.	Se crea un archivo de mensaje para cada uno de los {n} destinatarios marcados.
 	One page per sheet	Una página por hoja
 	One side	Una cara
-	Only This Page	Solo esta página
 	Only a text box can be linked.	Solo se puede vincular un cuadro de texto.
 	Only the words.	Solo las palabras.
+	Only This Page	Solo esta página
 	Open	Abrir
-	Open It	Abrir
-	Open Publication	Abrir publicación
 	Open a publication from this computer.	Abrir una publicación de este equipo.
 	Open arrow	Flecha abierta
+	Open It	Abrir
 	Open it as a new publication	Abrir como publicación nueva
+	Open Publication	Abrir publicación
 	Open...	Abrir...
 	Opened from a Publisher file, which stays as it is. Save keeps your work in a new .pubx file.	Abierta desde un archivo de Publisher, que queda como está. Guardar conserva su trabajo en un archivo .pubx nuevo.
+	Optional	Opcional
 	Options	Opciones
+	Options changed. Update the preview before confirming.	Opciones cambiadas. Actualice la vista previa antes de confirmar.
 	Order	Orden
 	Organization	Organización
 	Oriel	Oriel
@@ -1040,34 +1142,32 @@
 	Outside Borders	Bordes exteriores
 	Oval	Óvalo
 	Oval / Ellipse	Óvalo / elipse
-	PDF/A-2b holds everything it needs to look the same in many years	PDF/A-2b contiene todo lo necesario para verse igual dentro de muchos años
-	PNG picture	Imagen PNG
 	Pack and Go	Empaquetar para llevar
 	Page	Página
+	Page {n}	Página {n}
+	Page {n} is empty	La página {n} está vacía
+	Page {n} of {all}	Página {n} de {all}
 	Page 1 to {n}:	Páginas 1 a {n}:
 	Page Background	Fondo de página
 	Page Design	Diseño de página
 	Page Design > Guides sets how far apart they are	Diseño de página > Guías determina su separación
 	Page Down	Av Pág
+	Page name	Nombre de página
+	Page navigation	Navegación de páginas
 	Page Navigation	Navegación de páginas
+	Page number	Número de página
 	Page Number	Número de página
 	Page Options	Opciones de página
 	Page Options...	Opciones de página...
 	Page Parts	Partes de página
+	Page setup	Configurar página
 	Page Setup	Configurar página
+	Page setup...	Configurar página...
 	Page Setup...	Configurar página...
+	Page size	Tamaño de página
 	Page Size	Tamaño de página
 	Page Up	Re Pág
 	Page Width	Ancho de página
-	Page name	Nombre de página
-	Page navigation	Navegación de páginas
-	Page number	Número de página
-	Page setup	Configurar página
-	Page setup...	Configurar página...
-	Page size	Tamaño de página
-	Page {n}	Página {n}
-	Page {n} is empty	La página {n} está vacía
-	Page {n} of {all}	Página {n} de {all}
 	Page: {n} of {all}	Página: {n} de {all}
 	Page\nNumber	Número de\npágina
 	Page\nParts	Partes de\npágina
@@ -1085,12 +1185,16 @@
 	Paragraph...	Párrafo...
 	Parallelogram	Paralelogramo
 	Partial Circle	Círculo parcial
+	Password	Contraseña
 	Paste	Pegar
 	Paste Formatting	Pegar formato
 	Paste Text Only	Pegar solo el texto
 	Pasted picture	Imagen pegada
 	Patterns	Tramas
+	PDF/A-2b holds everything it needs to look the same in many years	PDF/A-2b contiene todo lo necesario para verse igual dentro de muchos años
+	PDF: {name}	PDF: {name}
 	Pen	Pluma
+	Pending	Pendiente
 	Phone	Teléfono
 	Picture	Imagen
 	Picture Border	Borde de imagen
@@ -1109,16 +1213,20 @@
 	Pictures of the pages	Imágenes de las páginas
 	Plaid	Tela escocesa
 	Plain	Sencillo
+	Plain (local relay)	Simple (relé local)
 	Plain Letters	Letras sencillas
-	Plain Text	Texto sin formato
 	Plain text	Texto sin formato
+	Plain Text	Texto sin formato
+	Plain text only	Solo texto sin formato
 	Plaque	Placa
 	Plus Sign	Signo más
+	PNG picture	Imagen PNG
 	Pointed	Puntiagudo
 	Points	Puntos
+	Port	Puerto
 	Portrait	Vertical
-	Portrait US Letter canvas with 0.5 in. margin guides	Página Carta vertical en blanco con guías de margen de 0,5 pulgadas
 	Portrait or landscape paper	Papel vertical u horizontal
+	Portrait US Letter canvas with 0.5 in. margin guides	Página Carta vertical en blanco con guías de margen de 0,5 pulgadas
 	Portuguese (Brazil)	Portugués (Brasil)
 	Position	Posición
 	Postcard (6 x 4 in)	Postal (6 x 4 pulg.)
@@ -1142,11 +1250,11 @@
 	Properties	Propiedades
 	Proportional lining	Alineadas proporcionales
 	Proportional old-style	Antiguas proporcionales
-	Pubcraft Publication	Publicación de Pubcraft
-	Pubcraft Teal	Verde azulado Pubcraft
 	Pubcraft did not close properly the last time. Open what was kept of “{name}”?	Pubcraft no se cerró bien la última vez. ¿Abrir lo que se conservó de «{name}»?
 	Pubcraft publication	Publicación de Pubcraft
+	Pubcraft Publication	Publicación de Pubcraft
 	Pubcraft sends nothing itself: your mail program opens the file, and you send it there.	Pubcraft no envía nada por sí mismo: su programa de correo abre el archivo y usted lo envía desde allí.
+	Pubcraft Teal	Verde azulado Pubcraft
 	Pubcraft template	Plantilla de Pubcraft
 	Pubcraft\nPublication	Publicación\nde Pubcraft
 	Publication	Publicación
@@ -1162,12 +1270,14 @@
 	Quarter Wedge	Cuña de cuarto
 	Quarters	Cuartos
 	Quote	Cita
+	Ready to send	Listo para enviar
 	Ready-made	Predefinidos
 	Ready-made ruler guides	Guías de regla predefinidas
 	Recent	Reciente
 	Recent files	Archivos recientes
-	Recipient List	Lista de destinatarios
 	Recipient {n} of {all}	Destinatario {n} de {all}
+	Recipient List	Lista de destinatarios
+	Recipients ({n})	Destinatarios ({n})
 	Recolour	Volver a colorear
 	Rectangle	Rectángulo
 	Rectangle: Diagonal Corners Rounded	Rectángulo: esquinas diagonales redondeadas
@@ -1210,24 +1320,28 @@
 	Resize	Cambiar tamaño
 	Resolution	Resolución
 	Restore the default for {label}	Restaurar el valor predeterminado de {label}
+	Retry Failed	Reintentar fallidos
 	Review	Revisar
+	Review & Send...	Revisar y enviar...
 	Ribbon: Curved and Tilted Down	Cinta: curvada e inclinada hacia abajo
 	Ribbon: Curved and Tilted Up	Cinta: curvada e inclinada hacia arriba
 	Ribbon: Left-Right Fold	Cinta: plegada a izquierda y derecha
 	Ribbon: Tilted Down	Cinta: inclinada hacia abajo
 	Ribbon: Tilted Up	Cinta: inclinada hacia arriba
 	Riblet	Acanalado
-	Rich Text	Texto enriquecido
 	Rich text	Texto enriquecido
+	Rich Text	Texto enriquecido
+	right	derecha
 	Right	Derecha
 	Right Arrow	Flecha derecha
 	Right Brace	Llave derecha
 	Right Bracket	Corchete derecho
-	Right Triangle	Triángulo rectángulo
 	Right of the text	A la derecha del texto
 	Right only	Solo derecha
+	Right Triangle	Triángulo rectángulo
 	Ring Inside	Anillo interior
 	Ring Outside	Anillo exterior
+	Rollback if a step fails	Revertir si falla un paso
 	Rotate	Girar
 	Rotate Left 90°	Girar 90° a la izquierda
 	Rotate Right 90°	Girar 90° a la derecha
@@ -1245,22 +1359,25 @@
 	Rows & Columns	Filas y columnas
 	Ruler Guides	Guías de regla
 	Rulers	Reglas
-	Same Kind	Del mismo tipo
-	Same as the Table	Igual que la tabla
+	Run	Ejecutar
 	Same as the page	Igual que la página
+	Same as the Table	Igual que la tabla
+	Same Kind	Del mismo tipo
 	Save	Guardar
 	Save As	Guardar como
-	Save As...	Guardar como...
-	Save Message	Guardar mensaje
-	Save Message...	Guardar mensaje...
 	Save as Building Block	Guardar como bloque de creación
 	Save as Building Block...	Guardar como bloque de creación...
 	Save as PDF	Guardar como PDF
+	Save As...	Guardar como...
+	Save Message	Guardar mensaje
+	Save Message...	Guardar mensaje...
 	Save your changes?	¿Guardar los cambios?
 	Saved at {file}	Guardado en {file}
+	Saved Macros	Macros guardadas
 	Saved to {file}	Guardado en {file}
 	Scale what is on the pages to fit	Ajustar el contenido de las páginas al tamaño
 	Scaling	Escala
+	Scallop Lace	Encaje festoneado
 	Scheme colours	Colores de la combinación
 	Scheme frame	Marco de la combinación
 	Schemes	Combinaciones
@@ -1278,35 +1395,44 @@
 	Second, Reflected	Segundo, reflejado
 	Second, White and Glow	Segundo, blanco y resplandor
 	Section	Sección
-	Section Start	Inicio de sección
 	Section {n}	Sección {n}
+	Section Start	Inicio de sección
+	Security	Seguridad
 	Select	Seleccionar
-	Select All	Seleccionar todo
-	Select Recipients	Seleccionar destinatarios
 	Select a command to see and change its shortcuts	Seleccione un comando para ver y cambiar sus métodos abreviados
 	Select a picture first.	Seleccione primero una imagen.
 	Select a printer	Seleccione una impresora
+	Select a recipient to inspect the rendered message.	Seleccione un destinatario para inspeccionar el mensaje generado.
+	Select All	Seleccionar todo
 	Select an object to give it a bookmark.	Seleccione un objeto para darle un marcador.
+	Select Recipients	Seleccionar destinatarios
 	Select the objects that make up one entry first.	Seleccione primero los objetos que forman una entrada.
 	Select\nRecipients	Seleccionar\ndestinatarios
 	Selected Objects	Objetos seleccionados
 	Selected Text	Texto seleccionado
 	Selected\nObjects	Objetos\nseleccionados
 	Selected\nText	Texto\nseleccionado
-	Send Backward	Enviar atrás
 	Send as E-mail	Enviar por correo electrónico
 	Send as E-mail...	Enviar por correo electrónico...
+	Send Backward	Enviar atrás
+	Send E-mail Merge	Enviar combinación de correo
+	Send E-mail Merge...	Enviar combinación de correo...
+	Send Messages	Enviar mensajes
 	Send to Back	Enviar al fondo
 	Sending to the printer	Enviando a la impresora
 	Sending to the printer...	Enviando a la impresora...
+	Sending...	Enviando...
+	Sent	Enviado
+	Sent ({id})	Enviado ({id})
+	Sent {sent} of {total} ({failed} failed, {skipped} skipped).	Enviados {sent} de {total} ({failed} fallidos, {skipped} omitidos).
 	Sent to the printer.	Enviado a la impresora.
 	Sentence case.	Tipo oración.
 	Separations	Separaciones
 	Sepia	Sepia
 	Set	Conjunto
+	Set {n}	Conjunto {n}
 	Set Transparent Color	Definir color transparente
 	Set Transparent Colour	Definir color transparente
-	Set {n}	Conjunto {n}
 	Several	Varios
 	Shades of grey	Tonos de gris
 	Shadow	Sombra
@@ -1347,22 +1473,26 @@
 	Single Page	Página única
 	Single\nPage	Página\núnica
 	Size	Tamaño
-	Size and Position	Tamaño y posición
-	Size and Position...	Tamaño y posición...
 	Size and position	Tamaño y posición
+	Size and Position	Tamaño y posición
 	Size and position...	Tamaño y posición...
+	Size and Position...	Tamaño y posición...
+	Skipped	Omitido
+	Skipped: {reason}	Omitido: {reason}
 	Slant Down	Inclinado hacia abajo
 	Slant Up	Inclinado hacia arriba
 	Slope	Pendiente
 	Small	Pequeño
-	Small Caps	Versalitas
 	Small caps	Versalitas
+	Small Caps	Versalitas
 	Small checkerboard	Damero pequeño
 	Small confetti	Confeti pequeño
 	Small grid	Cuadrícula pequeña
 	Smaller by 1 pt	Reducir 1 pto
 	Smiley Face	Cara sonriente
 	Smooth Point	Punto suave
+	SMTP server	Servidor SMTP
+	smtp.example.org	smtp.example.org
 	Snap to Guides	Ajustar a las guías
 	Snap to Objects	Ajustar a los objetos
 	Soft Edges	Bordes suaves
@@ -1376,21 +1506,21 @@
 	Sort Z to A	Ordenar de Z a A
 	Space	Espacio
 	Spacing	Espaciado
+	Spanish	Español
 	Speech Bubble: Oval	Bocadillo: ovalado
 	Speech Bubble: Rectangle	Bocadillo: rectangular
 	Speech Bubble: Rectangle with Corners Rounded	Bocadillo: rectangular con esquinas redondeadas
-	Spanish	Español
 	Spelling	Ortografía
 	Spelling...	Ortografía...
 	Sphere	Esferas
 	Split Cells	Dividir celdas
 	Split\nCells	Dividir\nceldas
-	Spot inks	Tintas planas
 	Spot {n}	Tinta plana {n}
+	Spot inks	Tintas planas
 	Square	Cuadrado
 	Square dots	Puntos cuadrados
-	Square from the middle	Cuadrado desde el centro
 	Square from the {name}	Cuadrado desde: {name}
+	Square from the middle	Cuadrado desde el centro
 	Square to the middle	Cuadrado hacia el centro
 	Standard	Estándar
 	Standard and discretionary	Estándar y discrecionales
@@ -1413,7 +1543,16 @@
 	Start a new section here	Empezar aquí una sección nueva
 	Start at	Empezar en
 	Start in the next text box	Empezar en el cuadro de texto siguiente
+	STARTTLS	STARTTLS
+	Status	Estado
 	Stealth arrow	Flecha estilizada
+	Step {n} needs a command.	El paso {n} necesita un comando.
+	Step {n}: {command} - Failed: {error}	Paso {n}: {command} - Error: {error}
+	Step {n}: {command} - OK	Paso {n}: {command} - OK
+	Step {n}: {error}	Paso {n}: {error}
+	Step arguments must be a JSON object.	Los argumentos del paso deben ser un objeto JSON.
+	Steps	Pasos
+	Stitched Ribbon	Cinta pespunteada
 	Stop	Stop
 	Stories	Artículos
 	Straight	Recto
@@ -1424,12 +1563,13 @@
 	Style {n}	Estilo {n}
 	Styles	Estilos
 	Stylistic Alternates	Alternativas estilísticas
+	Stylistic set	Conjunto estilístico
 	Stylistic Set	Conjunto estilístico
 	Stylistic Sets	Conjuntos estilísticos
-	Stylistic set	Conjunto estilístico
 	Subject	Asunto
 	Subscript	Subíndice
 	Subtitle	Subtítulo
+	Succeeded: {done} of {total} steps completed. Undo steps pushed: {undo}.	Completado: {done} de {total} pasos ejecutados. Pasos para deshacer: {undo}.
 	Sun	Sol
 	Superscript	Superíndice
 	Superscripts	Superíndices
@@ -1441,7 +1581,6 @@
 	Symbol	Símbolo
 	Symbol...	Símbolo...
 	Symbols	Símbolos
-	TIFF picture	Imagen TIFF
 	Tab	Tabulación
 	Tab stops	Tabulaciones
 	Table	Tabla
@@ -1459,9 +1598,12 @@
 	Technic	Técnico
 	Technical	Técnicos
 	Template	Plantilla
+	text	texto
 	Text	Texto
+	Text around it	Texto alrededor
 	Text Box	Cuadro de texto
 	Text Box Margins	Márgenes del cuadro de texto
+	Text can only flow into a text box.	El texto solo puede fluir a un cuadro de texto.
 	Text Colour	Color del texto
 	Text Direction	Dirección del texto
 	Text Effect	Efecto de texto
@@ -1469,8 +1611,6 @@
 	Text File	Archivo de texto
 	Text File...	Archivo de texto...
 	Text Fit	Ajuste del texto
-	Text around it	Texto alrededor
-	Text can only flow into a text box.	El texto solo puede fluir a un cuadro de texto.
 	Text highlight	Resaltado del texto
 	Text inside it	Texto dentro
 	Text on	Texto en
@@ -1482,8 +1622,6 @@
 	Thank You Cards (2-Up)	Tarjetas de agradecimiento (2 por hoja)
 	That name is already used.	Ese nombre ya se usa.
 	That text box is already part of a linked story.	Ese cuadro de texto ya forma parte de un artículo vinculado.
-	The RTF file could not be read: {error}	No se pudo leer el archivo RTF: {error}
-	The Word document could not be read: {error}	No se pudo leer el documento de Word: {error}
 	The computer’s	El del equipo
 	The document could not be written: {error}	No se pudo escribir el documento: {error}
 	The file could not be opened: {error}	No se pudo abrir el archivo: {error}
@@ -1501,12 +1639,14 @@
 	The publication, a PDF and its pictures in one file for a print shop or another computer.	La publicación, un PDF y sus imágenes en un solo archivo para una imprenta u otro equipo.
 	The publication, a PDF and its pictures in one file.	La publicación, un PDF y sus imágenes en un solo archivo.
 	The recipient list has no records to merge.	La lista de destinatarios no tiene registros para combinar.
+	The RTF file could not be read: {error}	No se pudo leer el archivo RTF: {error}
 	The spelling check is complete.	La revisión ortográfica ha terminado.
 	The text and tables, to go on with in a word processor.	El texto y las tablas, para seguir en un procesador de textos.
 	The text box to link to must be empty.	El cuadro de texto al que se vincula debe estar vacío.
 	The text is longer than its box. Add pages with linked text boxes until all of it fits?	El texto es más largo que su cuadro. ¿Agregar páginas con cuadros de texto vinculados hasta que quepa todo?
 	The text with its formatting, for other programs.	El texto con su formato, para otros programas.
 	The word could not be added: {error}	No se pudo agregar la palabra: {error}
+	The Word document could not be read: {error}	No se pudo leer el documento de Word: {error}
 	The workbook could not be read: {error}	No se pudo leer el libro: {error}
 	The workbook has no records.	El libro no tiene registros.
 	Theme	Tema
@@ -1521,21 +1661,23 @@
 	Thin and thick	Fino y grueso
 	Thin black frame	Marco negro fino
 	Thirds	Tercios
-	This Month	Este mes
 	This file is no longer there	Este archivo ya no está ahí
 	This font has none of these.	Esta fuente no tiene nada de esto.
 	This is not a Microsoft Publisher publication.	Esto no es una publicación de Microsoft Publisher.
 	This is not a text file.	Esto no es un archivo de texto.
+	This Month	Este mes
 	This page	Esta página
 	This publication	Esta publicación
 	This publication has no pictures.	Esta publicación no tiene imágenes.
 	This publication has pages 1 to {n}.	Esta publicación tiene las páginas 1 a {n}.
 	This text box already flows into another one.	Este cuadro de texto ya fluye hacia otro.
 	Thought Bubble: Cloud	Globo de pensamiento: nube
+	Three printable tear-off admission tickets with stub divider and seat details	Tres entradas imprimibles con línea de corte y detalles de asiento
 	Through	Transparente
 	Throw It Away	Descartarlo
 	Tick All	Marcar todos
 	Tick only the recipients this is true for	Marcar solo los destinatarios que cumplan esto
+	TIFF picture	Imagen TIFF
 	Tight	Estrecho
 	Tile	Mosaico
 	Tiled	En mosaico
@@ -1544,14 +1686,18 @@
 	To	Para
 	To change it	Para modificarlo
 	To open it	Para abrirlo
+	To the centre	Hacia el centro
 	To the End	Al final
 	To the Start	Al principio
-	To the centre	Hacia el centro
+	tOGGLE cASE	aLTERNAR mAYÚS/mINÚS
+	top	arriba
 	Top	Arriba
+	Top and Bottom	Arriba y abajo
 	Top Center	Arriba al centro
 	Top Left	Arriba a la izquierda
+	top left corner	esquina superior izquierda
 	Top Right	Arriba a la derecha
-	Top and Bottom	Arriba y abajo
+	top right corner	esquina superior derecha
 	Towards the middle	Hacia el medio
 	Transparency	Transparencia
 	Transparent Colour	Color transparente
@@ -1560,12 +1706,15 @@
 	Trapezoid: Uneven Sides	Trapecio: lados desiguales
 	Trek	Viaje
 	Trellis	Enrejado
-	Tri-Fold Brochure (2 Pages)	Folleto tríptico (2 páginas)
 	Triangle	Triángulo
+	Tri-Fold Brochure (2 Pages)	Folleto tríptico (2 páginas)
 	Triple	Triple
 	Turn	Giro
 	Two Columns	Dos columnas
 	Two side-by-side thank you panels ready for print and cut	Dos tarjetas de agradecimiento juntas, listas para imprimir y cortar
+	Two-column curriculum vitae with sidebar skills, experience timeline, and education	Currículum en dos columnas con barra lateral de habilidades, experiencia y formación
+	Two-column seasonal menu with course headers, pricing table, and border	Menú de temporada en dos columnas con encabezados de platos, tabla de precios y borde
+	Two-page program with cover welcome, schedule table, and speaker highlights	Programa de dos páginas con portada de bienvenida, tabla de horarios y ponentes
 	Two-Page Spread	Dos páginas
 	Two-Page\nSpread	Dos\npáginas
 	Two-sided	A doble cara
@@ -1575,36 +1724,47 @@
 	Type the address or text the code should hold.	Escriba la dirección o el texto del código.
 	Type the pages to use, such as 1-3, 5.	Escriba las páginas que se usarán, por ejemplo 1-3, 5.
 	Typography	Tipografía
-	UPPERCASE	MAYÚSCULAS
 	Underline	Subrayado
 	Underline misspelled words	Subrayar las palabras mal escritas
 	Underline misspelled words as you type	Subrayar las palabras mal escritas al escribir
 	Underline styles	Estilos de subrayado
 	Underlined	Subrayado
+	Undid the last change.	Se deshizo el último cambio.
 	Undo	Deshacer
 	Ungroup	Desagrupar
 	Ungroup a building block to format its parts one by one.	Desagrupe un bloque de creación para dar formato a sus partes una a una.
 	Units	Unidades
 	Unlock	Desbloquear
 	Unsaved work was found	Se encontró trabajo sin guardar
+	Unsupported effect	Efecto no compatible
+	Unsupported effects	Efectos no compatibles
+	Unsupported fill	Relleno no compatible
+	Unsupported fills	Rellenos no compatibles
+	Unsupported object	Objeto no compatible
+	Unsupported objects	Objetos no compatibles
+	Unsupported shape	Forma no compatible
+	Unsupported shapes	Formas no compatibles
 	Untick recipients that appear more than once	Desmarcar los destinatarios que aparecen más de una vez
 	Up	Arriba
 	Up left	Arriba a la izquierda
 	Up right	Arriba a la derecha
 	Update	Actualizar
 	Update automatically	Actualizar automáticamente
+	Update Preview	Actualizar vista previa
+	UPPERCASE	MAYÚSCULAS
 	Upward diagonal	Diagonal ascendente
 	Urban	Urbano
-	Use List	Usar lista
 	Use a File	Usar un archivo
 	Use a File...	Usar un archivo...
 	Use an Existing List	Usar una lista existente
 	Use an Existing List...	Usar una lista existente...
+	Use List	Usar lista
 	Use on All Pages	Usar en todas las páginas
 	Use these sheet and ink settings	Usar esta configuración de hoja y tintas
-	Vertical Text	Texto vertical
+	Username	Usuario
 	Vertical lines	Líneas verticales
 	Vertical text	Texto vertical
+	Vertical Text	Texto vertical
 	Vertically	Verticalmente
 	Verve	Brío
 	Very Loose	Muy amplio
@@ -1620,9 +1780,11 @@
 	Wavy	Ondulado
 	Weave	Tejido
 	Web (96 DPI)	Web (96 PPP)
-	Web Page	Página web
 	Web address or text in the code:	Dirección web o texto del código:
+	Web form	Formulario web
+	Web forms	Formularios web
 	Web page	Página web
+	Web Page	Página web
 	Where	Dónde
 	White	Blanco
 	Whole Page	Página completa
@@ -1638,19 +1800,19 @@
 	Word	Palabra
 	Word Count	Contar palabras
 	Word Count...	Contar palabras...
-	Word Document	Documento de Word
 	Word document	Documento de Word
+	Word Document	Documento de Word
 	Word, rich text and text files	Archivos de Word, texto enriquecido y texto
+	Word\nCount	Contar\npalabras
+	Word\nDocument	Documento\nde Word
 	WordArt	WordArt
 	WordArt Effects	Efectos de WordArt
 	WordArt Fill	Relleno de WordArt
 	WordArt Format	Formato de WordArt
 	WordArt Outline	Contorno de WordArt
 	WordArt Style	Estilo de WordArt
-	WordArt Styles	Estilos de WordArt
 	WordArt style {n}	Estilo de WordArt {n}
-	Word\nCount	Contar\npalabras
-	Word\nDocument	Documento\nde Word
+	WordArt Styles	Estilos de WordArt
 	Words	Palabras
 	Words before the publication	Palabras antes de la publicación
 	Words only	Solo palabras
@@ -1662,64 +1824,20 @@
 	Write & Insert Fields	Escribir e insertar campos
 	Writing the messages	Escribiendo los mensajes
 	Writing the messages...	Escribiendo los mensajes...
-	XPS Document	Documento XPS
 	XPS document	Documento XPS
+	XPS Document	Documento XPS
 	XPS\nDocument	Documento\nXPS
 	Yours	Sus plantillas
 	Zig zag	Zigzag
 	Zoom	Zoom
-	Zoom In	Acercar
-	Zoom Out	Alejar
 	Zoom in	Acercar
+	Zoom In	Acercar
 	Zoom out	Alejar
-	bottom	abajo
-	bottom left corner	esquina inferior izquierda
-	bottom right corner	esquina inferior derecha
-	kept of each file when it is saved	que se guardan de cada archivo al guardarlo
-	left	izquierda
-	lowercase	minúsculas
-	right	derecha
-	tOGGLE cASE	aLTERNAR mAYÚS/mINÚS
-	text	texto
-	top	arriba
-	top left corner	esquina superior izquierda
-	top right corner	esquina superior derecha
-	{chord}: {label}	{chord}: {label}
-	{files} could not be found beside the recipient list or the publication.	No se encontró {files} junto a la lista de destinatarios ni junto a la publicación.
-	{file} could not be deleted: {error}	No se pudo eliminar {file}: {error}
-	{file} could not be made: {error}	No se pudo crear {file}: {error}
-	{file} could not be written: {error}	No se pudo escribir {file}: {error}
-	{file} opens in your mail program	{file} se abre en su programa de correo
-	{folder} already has a file called {name}. Choose an empty folder.	{folder} ya tiene un archivo llamado {name}. Elija una carpeta vacía.
-	{label}: {chord}	{label}: {chord}
-	{menu} Menu	Menú {menu}
-	{name} cannot be read	{name}: no se puede leer
-	{name} has no alternative text	{name}: sin texto alternativo
-	{name} has no picture	{name}: sin imagen
-	{name} has text in overflow	{name}: hay texto que no cabe
-	{name} is empty	{name}: vacío
-	{name} is fully transparent	{name}: transparente del todo
-	{name} is in the scratch area	{name}: en el área de borrador
-	{name} is low resolution	{name}: baja resolución
-	{name} is not in proportion	{name}: desproporcionado
-	{name} runs off the page	{name}: sobresale de la página
-	{n} KB smaller	{n} KB menos
-	{n} characters do not fit. Enlarge the box, link it to another, or shrink the text.	No caben {n} caracteres. Agrande el cuadro, vincúlelo a otro o reduzca el texto.
-	{n} entries a page ({columns} × {rows})	{n} entradas por página ({columns} × {rows})
-	{n} found.	{n} encontrados.
-	{n} found; started again at the beginning.	{n} encontrados; se volvió a empezar desde el principio.
-	{n} lines	{n} líneas
-	{n} messages are in {folder}	{n} mensajes están en {folder}
-	{n} objects	{n} objetos
-	{n} of {all} ticked	{n} de {all} marcados
-	{n} replaced.	{n} reemplazados.
-	{problems} problems, {notes} notes	{problems} problemas, {notes} notas
-	{rows} × {columns} table	Tabla de {rows} × {columns}
-	“{name}” has changes that are not saved.	«{name}» tiene cambios sin guardar.
-	“{name}” is now among the building blocks of the Insert tab	«{name}» ya está entre los bloques de creación de la pestaña Insertar
+	Zoom Out	Alejar
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	Se agregó {n} página de catálogo al final.|Se agregaron {n} páginas de catálogo al final.
 @plural	{n} column|{n} columns	{n} columna|{n} columnas
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	Se desmarcó {n} duplicado.|Se desmarcaron {n} duplicados.
+@plural	{n} inline page|{n} inline pages	{n} página integrada|{n} páginas integradas
 @plural	{n} picture|{n} pictures	{n} imagen|{n} imágenes
 @plural	{n} recipient is ticked.|{n} recipients are ticked.	{n} destinatario marcado.|{n} destinatarios marcados.
 @plural	{n} recipient|{n} recipients	{n} destinatario|{n} destinatarios

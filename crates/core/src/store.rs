@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use crate::model::{PubObjectKind, Publication, TextBoxData};
+pub use crate::publisher::{GroupedNotice, ImportCategory, ImportNotice, ImportReport};
 
 /// Largest file opened.
 const MAX_FILE: u64 = 2 << 30;
@@ -20,13 +21,19 @@ fn is_publisher(bytes: &[u8]) -> bool {
 }
 
 pub fn from_bytes(bytes: &[u8]) -> Result<Publication, String> {
-    let mut doc: Publication = if is_publisher(bytes) {
-        crate::publisher::read(bytes)?
+    from_bytes_with_report(bytes).map(|(doc, _)| doc)
+}
+
+/// Read a `.pubx` or `.pub` publication from `bytes`, returning any import notices alongside it.
+pub fn from_bytes_with_report(bytes: &[u8]) -> Result<(Publication, ImportReport), String> {
+    let (mut doc, report) = if is_publisher(bytes) {
+        crate::publisher::read_with_report(bytes)?
     } else {
-        serde_json::from_slice(bytes).map_err(|e| format!("This is not a Pubcraft publication, or it is damaged ({e})."))?
+        let doc = serde_json::from_slice(bytes).map_err(|e| format!("This is not a Pubcraft publication, or it is damaged ({e})."))?;
+        (doc, ImportReport::new())
     };
     repair(&mut doc);
-    Ok(doc)
+    Ok((doc, report))
 }
 
 /// Put right what would make a damaged or hand-edited file misbehave.
@@ -118,12 +125,17 @@ fn mend_links(doc: &mut Publication) {
 }
 
 pub fn open(path: &Path) -> Result<Publication, String> {
+    open_with_report(path).map(|(doc, _)| doc)
+}
+
+/// Open a `.pubx` or `.pub` publication from `path`, returning any import notices alongside it.
+pub fn open_with_report(path: &Path) -> Result<(Publication, ImportReport), String> {
     let size = std::fs::metadata(path).map_err(|e| format!("The file could not be opened: {e}"))?.len();
     if size > MAX_FILE {
         return Err("The file is too large.".to_owned());
     }
     let bytes = std::fs::read(path).map_err(|e| format!("The file could not be read: {e}"))?;
-    let mut doc = from_bytes(&bytes)?;
+    let (mut doc, report) = from_bytes_with_report(&bytes)?;
     // Publisher's files are only read, so one becomes a new publication that has no file yet.
     // Saving it must never write over the original.
     let (file, name) = if is_publisher(&bytes) { (None, path.file_stem()) } else { (Some(path.display().to_string()), path.file_name()) };
@@ -132,7 +144,7 @@ pub fn open(path: &Path) -> Result<Publication, String> {
         doc.title = n.to_string_lossy().into_owned();
     }
     doc.dirty = false;
-    Ok(doc)
+    Ok((doc, report))
 }
 
 /// Write `doc` to `path` so that a crash midway leaves the old file whole.

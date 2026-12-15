@@ -7,6 +7,7 @@ use kurbo::{Affine, Point};
 use super::escher::{Drawings, Part, Props, Shape};
 use super::looks::{self, length};
 use super::quill::{Para, Quill, Story};
+use super::report::{ImportCategory, ImportReport};
 use super::tagged::{Fields, index};
 use super::{Colors, Contents, forms, words};
 use crate::model::*;
@@ -36,7 +37,7 @@ const INLINE: u32 = 0x70;
 /// the same numbers.
 const SPARE_PAGES: [u32; 4] = [0x10d, 0x110, 0x113, 0x117];
 
-pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], pictures: &[u8]) -> Option<Publication> {
+pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], pictures: &[u8], report: &mut ImportReport) -> Option<(Publication, usize)> {
     let main = contents.fields(contents.first(DOCUMENT)?);
     let size = main.block(0x12)?;
     let [w, h] = [size.num(1)?, size.num(2)?].map(|v| (f64::from(v) / EMU) as f32);
@@ -87,13 +88,18 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
         boxes: HashMap::new(),
         inline: HashMap::new(),
         borders: borders(contents),
+        report,
+        current_page: None,
+        page_ole_count: 0,
     };
+    let mut inline_ids = HashSet::new();
     for e in contents.first(INLINE).map(|n| contents.fields(n).blocks(2)).unwrap_or_default() {
         if let (Some(number), Some(n)) = (e.num(1), e.num(3))
             && let Some((_, s)) = on_page.get(&n)
             && let Some(o) = b.standing_in_text(s)
         {
             b.inline.insert(number, o);
+            inline_ids.insert(n);
             on_page.remove(&n);
         }
     }
@@ -104,14 +110,32 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
             continue;
         }
         let page = contents.fields(n);
+        let is_master = page.text(0x0e).is_some();
+        let spare_empty = !is_master && SPARE_PAGES.contains(&n) && page.numbers(2).is_empty() && page.num(0x0a).is_none();
+        if spare_empty {
+            continue;
+        }
+        b.current_page = (!is_master).then_some(pages.len() + 1);
         // Back to front is the order of the drawing, not of the page's own list.
-        let mut own: Vec<(usize, Shape<'_>)> = page.numbers(2).into_iter().filter_map(|s| on_page.remove(&s)).collect();
+        let mut own = Vec::new();
+        for s in page.numbers(2) {
+            if let Some(found) = on_page.remove(&s) {
+                own.push(found);
+            } else if !inline_ids.contains(&s) {
+                let kind = contents.kind(s);
+                let detail = kind.map(|k| format!("Page object kind {k:#x}"));
+                b.report.push(ImportCategory::UnsupportedObject, b.current_page, detail);
+            }
+        }
         own.sort_by_key(|s| s.0);
         let mut objects = Vec::new();
         for (_, s) in &own {
             b.object(s, &Ground::page([f64::from(w), f64::from(h)]), None, 0, &mut objects);
         }
-        let background = page.num(0x0a).and_then(|s| on_page.remove(&s)).map(|s| b.fill(&s.1.props));
+        let background = page.num(0x0a).and_then(|s| on_page.remove(&s)).map(|s| {
+            b.audit_fill(&s.1.props);
+            b.fill(&s.1.props)
+        });
         if let Some(letter) = page.text(0x0e) {
             let master = MasterPage {
                 id: b.id(),
@@ -129,16 +153,40 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
             pages.push((page, background, objects));
         }
     }
+    b.current_page = None;
     if pages.is_empty() {
         pages.push(Default::default());
     }
 
     let mut margins = None;
+    let mut grid: Option<(u8, u8, Option<f32>, Option<f32>)> = None;
+    let mut custom_guides = Vec::new();
+    let mut seen_guides = HashSet::new();
+    let mut apply_guides = |gid: u32, is_master: bool| {
+        if !seen_guides.insert(gid) {
+            return;
+        }
+        let g = parse_guides(contents, gid, [w, h], is_master);
+        if margins.is_none() {
+            margins = g.margins;
+        }
+        if grid.is_none() && (g.columns > 1 || g.rows > 1) {
+            grid = Some((g.columns, g.rows, g.col_gutter, g.row_gutter));
+        }
+        for rg in g.ruler {
+            push_unique_guide(&mut custom_guides, rg);
+        }
+    };
     doc.pages.clear();
     for (i, (page, background, objects)) in pages.into_iter().enumerate() {
         let master = page.num(0x0d).and_then(|n| masters.iter().find(|m| m.0 == n));
         let hidden = page.on(7).unwrap_or(false);
-        margins = margins.or_else(|| sides(contents, master?.1?, [w, h]));
+        if let Some(gid) = master.and_then(|m| m.1) {
+            apply_guides(gid, true);
+        }
+        if let Some(gid) = page.num(3) {
+            apply_guides(gid, false);
+        }
         doc.pages.push(PubPage {
             id: b.id(),
             name: (i + 1).to_string(),
@@ -150,13 +198,30 @@ pub fn publication(contents: &Contents<'_>, quill: &[u8], shapes: &[u8], picture
             section: None,
         });
     }
+    for (_, gid, _) in &masters {
+        if let Some(gid) = *gid {
+            apply_guides(gid, true);
+        }
+    }
     if let Some(m) = margins {
         doc.margins = m;
     }
+    if let Some((cols, rows, cg, rg)) = grid {
+        doc.guides.columns = cols;
+        doc.guides.rows = rows;
+        if let Some(cg) = cg {
+            doc.guides.col_gutter = cg;
+        }
+        if let Some(rg) = rg {
+            doc.guides.row_gutter = rg;
+        }
+    }
+    doc.guides.custom_guides = custom_guides;
     doc.masters = masters.into_iter().map(|m| m.2).collect();
     b.fill_boxes(&mut doc);
     doc.next_id = b.next;
-    Some(doc)
+    let page_ole_count = b.page_ole_count;
+    Some((doc, page_ole_count))
 }
 
 /// The plain colour of a background.
@@ -165,18 +230,147 @@ fn paper(b: Option<&(Rgba, Option<FillStyle>)>) -> PageBackground {
     b.filter(|b| b.1.is_none() && b.0[3] > 0).map_or_else(PageBackground::default, |b| PageBackground::Solid(b.0))
 }
 
-/// The margins a master's guides make: left, right, top and bottom come first in their list.
-fn sides(contents: &Contents<'_>, guides: u32, [w, h]: [f32; 2]) -> Option<Margins> {
-    let g = contents.fields(guides).blocks(2);
-    let at = |i: usize| g.get(i).and_then(|g| g.num(1)).map(|v| (f64::from(v) / EMU) as f32);
-    let m = Margins { left: at(0)?, right: w - at(1)?, top: at(2)?, bottom: h - at(3)? };
-    let fits = |a: f32, b: f32, all: f32| a >= -0.01 && b >= -0.01 && a + b < all;
-    (fits(m.left, m.right, w) && fits(m.top, m.bottom, h)).then(|| Margins {
-        top: m.top.max(0.0),
-        bottom: m.bottom.max(0.0),
-        left: m.left.max(0.0),
-        right: m.right.max(0.0),
-    })
+#[derive(Clone, Copy)]
+struct GuideEntry {
+    pos: f32,
+    is_start: bool,
+    is_layout: bool,
+}
+
+struct AxisLayout {
+    margins: Option<(f32, f32)>,
+    count: u8,
+    gutter: Option<f32>,
+    ruler: Vec<f32>,
+}
+
+struct ImportedGuides {
+    margins: Option<Margins>,
+    columns: u8,
+    rows: u8,
+    col_gutter: Option<f32>,
+    row_gutter: Option<f32>,
+    ruler: Vec<RulerGuide>,
+}
+
+fn push_unique_guide(out: &mut Vec<RulerGuide>, guide: RulerGuide) {
+    if !out.iter().any(|g| g.axis == guide.axis && (g.pos_pt - guide.pos_pt).abs() < 0.01) {
+        out.push(guide);
+    }
+}
+
+/// Parse margins, column/row grid guides, and custom ruler guides from a Publisher `0x4c` chunk.
+fn parse_guides(contents: &Contents<'_>, guides: u32, [w, h]: [f32; 2], is_master: bool) -> ImportedGuides {
+    let f = contents.fields(guides);
+    let blocks = f.blocks(2);
+    let (v_blocks, h_blocks): (&[Fields<'_>], &[Fields<'_>]) = match (f.num(6).map(index), f.num(7).map(index)) {
+        (Some(vc), hc) if vc <= blocks.len() => {
+            let h_end = hc.map_or(blocks.len(), |n| vc.saturating_add(n).min(blocks.len()));
+            (&blocks[..vc], &blocks[vc..h_end])
+        }
+        (None, None) if blocks.len() >= 4 => (&blocks[..2], &blocks[2..4]),
+        _ => (&[], &[]),
+    };
+    let v = parse_axis(v_blocks, w, is_master);
+    let h = parse_axis(h_blocks, h, is_master);
+    let margins = match (v.margins, h.margins) {
+        (Some((left, right)), Some((top, bottom))) => Some(Margins { top, bottom, left, right }),
+        _ => None,
+    };
+    let mut ruler = Vec::new();
+    for pos_pt in v.ruler {
+        push_unique_guide(&mut ruler, RulerGuide { axis: GuideAxis::Vertical, pos_pt });
+    }
+    for pos_pt in h.ruler {
+        push_unique_guide(&mut ruler, RulerGuide { axis: GuideAxis::Horizontal, pos_pt });
+    }
+    ImportedGuides { margins, columns: v.count, rows: h.count, col_gutter: v.gutter, row_gutter: h.gutter, ruler }
+}
+
+fn parse_axis(blocks: &[Fields<'_>], extent: f32, is_master: bool) -> AxisLayout {
+    let entries: Vec<GuideEntry> = blocks
+        .iter()
+        .filter_map(|b| {
+            let pos = (f64::from(b.int(1)?) / EMU) as f32;
+            (pos.is_finite() && (-20_000.0..=20_000.0).contains(&pos)).then(|| {
+                let is_start = b.on(3) == Some(true);
+                let is_end = b.on(2) == Some(true);
+                let is_layout = b.on(4) == Some(true) || is_start || is_end;
+                GuideEntry { pos, is_start, is_layout }
+            })
+        })
+        .collect();
+    let mut layout = Vec::new();
+    let mut ruler = Vec::new();
+    if is_master && entries.iter().all(|e| !e.is_layout) && entries.len() >= 2 {
+        layout.extend_from_slice(&entries[..2]);
+        ruler.extend(entries[2..].iter().map(|e| e.pos));
+    } else {
+        for e in entries {
+            if e.is_layout {
+                layout.push(e);
+            } else {
+                ruler.push(e.pos);
+            }
+        }
+    }
+    if layout.len() < 2 {
+        return AxisLayout { margins: None, count: 1, gutter: None, ruler };
+    }
+    // Sort by position; at equal coordinates an end guide precedes the next start guide (0 gutter).
+    layout.sort_by(|a, b| a.pos.total_cmp(&b.pos).then_with(|| a.is_start.cmp(&b.is_start)));
+    let start = layout[0].pos;
+    let end = extent - layout[layout.len() - 1].pos;
+    if !(start >= -0.01 && end >= -0.01 && start + end < extent) {
+        return AxisLayout { margins: None, count: 1, gutter: None, ruler };
+    }
+    let margins = Some((start.max(0.0), end.max(0.0)));
+    let (count, gutter) = grid_from_layout(&layout, &mut ruler);
+    AxisLayout { margins, count, gutter, ruler }
+}
+
+fn grid_from_layout(layout: &[GuideEntry], ruler: &mut Vec<f32>) -> (u8, Option<f32>) {
+    const TOL: f32 = 0.5;
+    if layout.len() <= 2 {
+        return (1, None);
+    }
+    if layout.len().is_multiple_of(2) {
+        let n = layout.len() / 2;
+        if let Ok(count) = u8::try_from(n)
+            && (2..=64).contains(&count)
+        {
+            let first_w = layout[1].pos - layout[0].pos;
+            let first_g = layout[2].pos - layout[1].pos;
+            let cells_ok = (0..n).all(|i| {
+                let w = layout[2 * i + 1].pos - layout[2 * i].pos;
+                w > 0.5 && (w - first_w).abs() <= TOL
+            });
+            let mut gutter_sum = 0.0_f32;
+            let gutters_ok = (0..n - 1).all(|i| {
+                let g = layout[2 * i + 2].pos - layout[2 * i + 1].pos;
+                gutter_sum += g;
+                g >= -0.01 && (g - first_g).abs() <= TOL
+            });
+            if cells_ok && gutters_ok {
+                let avg_gutter = (gutter_sum / f32::from(count - 1)).max(0.0);
+                return (count, Some(avg_gutter));
+            }
+        }
+    }
+    if let Ok(count) = u8::try_from(layout.len() - 1)
+        && (2..=64).contains(&count)
+    {
+        let first_w = layout[1].pos - layout[0].pos;
+        let cells_ok = (0..layout.len() - 1).all(|i| {
+            let w = layout[i + 1].pos - layout[i].pos;
+            w > 0.5 && (w - first_w).abs() <= TOL
+        });
+        if cells_ok {
+            return (count, Some(0.0));
+        }
+    }
+    ruler.extend(layout[1..layout.len() - 1].iter().map(|e| e.pos));
+    (1, None)
 }
 
 /// What a shape is placed on: the page, or the group it is in.
@@ -257,6 +451,9 @@ pub(super) struct Build<'a> {
     inline: HashMap<u32, Inline>,
     /// The borders of pictures the publication has.
     pub(super) borders: Vec<BorderPictures>,
+    report: &'a mut ImportReport,
+    current_page: Option<usize>,
+    page_ole_count: usize,
 }
 
 /// A drawing of a border as one that fills the place it is given, whichever way up it counts. It
@@ -335,10 +532,39 @@ impl Build<'_> {
         Some(s)
     }
 
+    /// Audit fill properties for unsupported fill kinds or missing fill pictures.
+    fn audit_fill(&mut self, p: &Props<'_>) {
+        if p.on(0x1bf, 0x10) == Some(false) {
+            return;
+        }
+        if let Some(kind) = p.num(0x180) {
+            if matches!(kind, 2 | 3) && p.num(0x186).and_then(|n| self.drawings.picture(n)).is_none() {
+                self.report.push(ImportCategory::MissingPicture, self.current_page, Some("Fill picture missing".to_owned()));
+            } else if kind >= 8 {
+                self.report.push(ImportCategory::UnsupportedFill, self.current_page, Some(format!("Fill kind {kind}")));
+            }
+        }
+    }
+
+    /// Audit effect properties for unsupported bevel or effect kinds.
+    fn audit_effects(&mut self, p: &Props<'_>) {
+        if p.on(0x2bf, 8) == Some(true)
+            && let Some(v) = p.num(0x29a)
+            && v != 0
+            && super::quill::bevel(v).is_none()
+        {
+            self.report.push(ImportCategory::UnsupportedEffect, self.current_page, Some(format!("Bevel kind {v}")));
+        }
+    }
+
     /// The objects shape `s` becomes, added to `out`.
     fn object(&mut self, s: &Shape<'_>, on: &Ground, group: Option<u64>, depth: usize, out: &mut Vec<PubObject>) {
-        let Some(mut spot) = Spot::of(s, on) else { return };
+        let Some(mut spot) = Spot::of(s, on) else {
+            self.report.push(ImportCategory::UnsupportedObject, self.current_page, Some("Object missing geometry bounds".to_owned()));
+            return;
+        };
         if out.len() >= MAX_OBJECTS || depth > MAX_DEPTH {
+            self.report.push(ImportCategory::Approximation, self.current_page, Some("Object or group limit exceeded".to_owned()));
             return;
         }
         if !s.children.is_empty() {
@@ -364,6 +590,13 @@ impl Build<'_> {
         }
         let is_table = s.object.is_some_and(|n| self.contents.kind(n) == Some(TABLE));
         let boxy = s.form == 202 || is_table;
+        if p.on(0x13f, 1) == Some(true) {
+            self.page_ole_count += 1;
+            self.report.push(ImportCategory::EmbeddedOle, self.current_page, Some("Embedded OLE object".to_owned()));
+        }
+        if s.form == 201 && !is_table {
+            self.report.push(ImportCategory::WebForm, self.current_page, Some("Form or web control".to_owned()));
+        }
         let gaps = [0x384, 0x385, 0x386, 0x387].map(|id| length(p, id, 2.88));
         let mut props = ObjectProps {
             flip_h: spot.flip[0],
@@ -390,31 +623,43 @@ impl Build<'_> {
             ..ObjectProps::default()
         };
         self.effects(p, spot.size, &mut props);
+        self.audit_effects(p);
         props.border_art = about.num(9).and_then(|n| self.border_art(p, n, about.get(7).is_none()));
         let bare = props.border_art.is_some();
         let mut together = group;
         let kinds = if is_table {
             self.table(s.object.unwrap_or(0), &about).map(PubObjectKind::Table).into_iter().collect()
         } else if let Some(warp) = forms::warp(s.form) {
+            self.audit_fill(p);
             vec![PubObjectKind::WordArt(self.word_art(p, warp))]
         } else if let Some(pic) = self.picture(p, &mut props) {
             vec![PubObjectKind::Picture(pic)]
-        } else if boxy {
-            let mut tb = self.frame(p, &about);
-            (tb.fill, props.fill) = self.fill(p);
-            tb.rich.columns = p.num(0x8c).unwrap_or(0).min(60) as u8;
-            tb.rich.column_gap = if tb.rich.columns > 1 { length(p, 0x8d, 5.76) } else { 0.0 };
-            if let Some(line) = self.line(p) {
-                (tb.stroke, tb.stroke_width, props.dash) = line;
-            }
-            vec![PubObjectKind::TextBox(tb)]
         } else {
-            let shapes = self.shape(s, &about, spot.size);
-            // An outline of several figures becomes several shapes that belong together.
-            if shapes.len() > 1 && group.is_none() {
-                together = Some(self.id());
+            if p.num(0x104).is_some() {
+                self.report.push(ImportCategory::MissingPicture, self.current_page, Some("Picture data missing or unsupported".to_owned()));
             }
-            shapes.into_iter().map(PubObjectKind::Shape).collect()
+            if boxy {
+                self.audit_fill(p);
+                let mut tb = self.frame(p, &about);
+                (tb.fill, props.fill) = self.fill(p);
+                tb.rich.columns = p.num(0x8c).unwrap_or(0).min(60) as u8;
+                tb.rich.column_gap = if tb.rich.columns > 1 { length(p, 0x8d, 5.76) } else { 0.0 };
+                if let Some(line) = self.line(p) {
+                    (tb.stroke, tb.stroke_width, props.dash) = line;
+                }
+                vec![PubObjectKind::TextBox(tb)]
+            } else {
+                self.audit_fill(p);
+                if s.form != 0 && s.form != 201 && forms::name(s.form).is_none() && looks::paths(p).is_empty() {
+                    self.report.push(ImportCategory::UnsupportedShape, self.current_page, Some(format!("Shape kind {}", s.form)));
+                }
+                let shapes = self.shape(s, &about, spot.size);
+                // An outline of several figures becomes several shapes that belong together.
+                if shapes.len() > 1 && group.is_none() {
+                    together = Some(self.id());
+                }
+                shapes.into_iter().map(PubObjectKind::Shape).collect()
+            }
         };
         props.fill = props.fill.take().map(|f| Self::fitted(p, f, spot.size));
         for mut kind in kinds {
@@ -542,6 +787,7 @@ impl Build<'_> {
         let (rows, cols) = (side(0x66)?, side(0x67)?);
         self.cells += rows * cols;
         if self.cells > MAX_CELLS {
+            self.report.push(ImportCategory::Approximation, self.current_page, Some("Table exceeded maximum cell limit".to_owned()));
             return None;
         }
         let points = |v: u32| (f64::from(v) / EMU) as f32;

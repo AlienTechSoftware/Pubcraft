@@ -8,6 +8,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::props::ImageBytes;
 
+pub use crate::access::{ACCESS_EXTENSIONS, AccessFormat, AccessTable};
+
+/// Alias for the recipient list state used across mail-merge workflows.
+pub type Recipients = MailMergeState;
+
+/// Lists user tables in an Access `.mdb` or `.accdb` byte buffer, excluding `MSys*` system tables.
+pub fn list_access_tables(bytes: &[u8]) -> Result<Vec<String>, String> {
+    crate::access::list_tables(bytes)
+}
+
+/// Lists user tables in an Access `.mdb` or `.accdb` file on disk, excluding `MSys*` system tables.
+pub fn list_access_tables_path(path: &Path) -> Result<Vec<String>, String> {
+    crate::access::list_tables_path(path)
+}
+
 /// Most recipients read from one file.
 pub const MAX_RECIPIENTS: usize = 100_000;
 pub const MAX_FIELDS: usize = 256;
@@ -185,6 +200,94 @@ impl MailMergeState {
         self.source = source;
         self.square();
         Ok(self.rows.len())
+    }
+
+    /// Lists user tables in an Access `.mdb` or `.accdb` byte buffer.
+    pub fn list_access_tables(bytes: &[u8]) -> Result<Vec<String>, String> {
+        crate::access::list_tables(bytes)
+    }
+
+    /// Lists user tables in an Access `.mdb` or `.accdb` file on disk.
+    pub fn list_access_tables_path(path: &Path) -> Result<Vec<String>, String> {
+        crate::access::list_tables_path(path)
+    }
+
+    /// Loads a table (or the first user table when `table` is `None`) from Access `.mdb`/`.accdb` bytes.
+    pub fn load_access_bytes(&mut self, bytes: &[u8], table: Option<&str>, source: Option<String>) -> Result<usize, String> {
+        let parsed = crate::access::read_table(bytes, table)?;
+        let label = source.or_else(|| Some(parsed.name.clone()));
+        self.load(parsed.into_records(), label)
+    }
+
+    /// Loads a table (or the first user table when `table` is `None`) from an Access `.mdb`/`.accdb` file.
+    pub fn load_access_path(&mut self, path: &Path, table: Option<&str>) -> Result<usize, String> {
+        let parsed = crate::access::read_path(path, table)?;
+        let label = path.file_name().map(|n| format!("{} ({})", n.to_string_lossy(), parsed.name));
+        let count = self.load(parsed.into_records(), label)?;
+        self.folder = path.parent().map(Path::to_path_buf);
+        Ok(count)
+    }
+
+    /// Creates a recipient list from Access `.mdb`/`.accdb` bytes.
+    pub fn from_access_bytes(bytes: &[u8], table: Option<&str>, source: Option<String>) -> Result<Self, String> {
+        let mut state = Self::empty();
+        state.load_access_bytes(bytes, table, source)?;
+        Ok(state)
+    }
+
+    /// Creates a recipient list from an Access `.mdb`/`.accdb` file on disk.
+    pub fn from_access_path(path: &Path, table: Option<&str>) -> Result<Self, String> {
+        let mut state = Self::empty();
+        state.load_access_path(path, table)?;
+        Ok(state)
+    }
+
+    /// Loads recipients from any supported file path, dispatching `.mdb`/`.accdb` to the Access reader
+    /// and all other formats through [`crate::import::read_recipient_list`].
+    pub fn load_path(&mut self, path: &Path, table: Option<&str>) -> Result<usize, String> {
+        if crate::access::is_access_path(path) {
+            return self.load_access_path(path, table);
+        }
+        let records = crate::import::read_recipient_list(path)?;
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        let count = self.load(records, name)?;
+        self.folder = path.parent().map(Path::to_path_buf);
+        Ok(count)
+    }
+
+    /// Creates a recipient list from any supported recipient file path.
+    pub fn from_path(path: &Path) -> Result<Self, String> {
+        let mut state = Self::empty();
+        state.load_path(path, None)?;
+        Ok(state)
+    }
+
+    /// Renames an existing column header when `name` is non-empty and does not collide with another column.
+    pub fn rename_column(&mut self, index: usize, name: &str) -> bool {
+        let clean = name.trim().replace(['<', '>'], "");
+        if index >= self.columns.len() || clean.is_empty() {
+            return false;
+        }
+        if self.columns.iter().enumerate().any(|(i, c)| i != index && norm(c) == norm(&clean)) {
+            return false;
+        }
+        self.columns[index] = clean;
+        true
+    }
+
+    /// Applies explicit source-to-target field mappings (e.g. `"CustFirst" -> "First Name"`).
+    /// Returns how many columns were renamed.
+    pub fn map_fields(&mut self, mapping: &BTreeMap<String, String>) -> usize {
+        let mut changed = 0;
+        for (src, dst) in mapping {
+            let src_key = norm(src);
+            if let Some(idx) = self.columns.iter().position(|c| norm(c) == src_key)
+                && self.rename_column(idx, dst)
+            {
+                changed += 1;
+            }
+        }
+        changed
     }
 
     /// Read the pictures that field `name` names into the publication, from the list's folder or

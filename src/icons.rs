@@ -191,6 +191,13 @@ static CATALOG: &[(&str, &[u8])] = &[
     ("object", icon_svg!(r#"<rect x="5" y="5" width="14" height="14"/><path d="M3 5h4M5 3v4M17 19h4M19 17v4"/>"#)),
     ("spacing", icon_svg!(r#"<path d="M5 4v16M19 4v16M8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2"/>"#)),
     ("text_fx", icon_svg!(r#"<path d="M6 18L12 5l6 13M8.300 13.500h7.400"/><path d="M19 4v4M17 6h4"/>"#)),
+    ("macros", icon_svg!(r#"<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/>"#)),
+    (
+        "discord",
+        icon_svg!(
+            r#"<path d="M6.5 6.5C9 5.2 15 5.2 17.5 6.5c2 2.7 2.9 6.7 2 10.5-1.5 1.2-3 1.7-4.5 1.4l-1-1.5c-1.3.3-2.7.3-4 0l-1 1.5c-1.5.3-3-.2-4.5-1.4-.9-3.8 0-7.8 2-10.5z"/><circle cx="9.2" cy="12" r="1.3"/><circle cx="14.8" cy="12" r="1.3"/>"#
+        ),
+    ),
 ];
 
 pub fn icon_set() -> &'static SvgIconSet {
