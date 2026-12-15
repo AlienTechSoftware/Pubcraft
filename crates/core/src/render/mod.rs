@@ -1,5 +1,6 @@
 //! Turns a publication's pages into [`Scene`]s.
 
+mod borders;
 mod effects;
 mod text_view;
 
@@ -868,8 +869,11 @@ fn arrow_heads(path: &BezPath, s: &ShapeData, out: &mut Vec<Node>) -> BezPath {
     p
 }
 
-/// Repeat a small shape around the edge of a box.
+/// Repeat a small shape around the edge of a box, or draw a designed edge-and-corner border.
 fn border_art(b: &BorderArt, w: f32, h: f32, out: &mut Vec<Node>) {
+    if borders::draw(b, w, h, out) {
+        return;
+    }
     let size = if b.size.is_finite() { b.size.clamp(3.0, 144.0) } else { 12.0 };
     if w < size * 2.0 || h < size * 2.0 {
         return;

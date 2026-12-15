@@ -296,8 +296,10 @@ impl App {
             }
             let widths: Vec<f32> =
                 tabs.iter().map(|t| tr(t.label()).chars().map(|c| if c > '\u{2e80}' { 2 } else { 1 }).sum::<usize>() as f32 * 7.0 + 22.0).collect();
+            let discord_label = tr("Discord");
+            let discord_wide = ui.painter().layout_no_wrap(discord_label.to_owned(), FontId::proportional(12.0), theme.title_fg).size().x + 34.0;
             let at = tabs.iter().position(|t| *t == self.tab).unwrap_or(0);
-            let fit = fit_whole(&widths, at, (ui.available_width() - 24.0).max(160.0), 32.0);
+            let fit = fit_whole(&widths, at, (ui.available_width() - 32.0 - discord_wide).max(160.0), 32.0);
             for (i, width) in fit.shown {
                 let t = tabs[i];
                 let on = t == self.tab;
@@ -328,7 +330,31 @@ impl App {
                     }
                 });
             }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(6.0);
+                self.discord_tab_button(ui, discord_wide);
+            });
         });
+    }
+
+    fn discord_tab_button(&mut self, ui: &mut Ui, width: f32) {
+        let theme = self.theme;
+        let label = tr("Discord");
+        let (r, resp) = ui.allocate_exact_size(vec2(width, 22.0), egui::Sense::click());
+        let fill = if resp.is_pointer_button_down_on() {
+            Color32::from_white_alpha(52)
+        } else if resp.hovered() || resp.has_focus() {
+            Color32::from_white_alpha(30)
+        } else {
+            Color32::from_white_alpha(14)
+        };
+        ui.painter().rect_filled(r, 3.0, fill);
+        w::icon(ui, "discord", egui::Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(14.0, 14.0)), theme.title_fg);
+        ui.painter().text(pos2(r.left() + 25.0, r.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), theme.title_fg);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+        if resp.on_hover_text(self.tip(cmd::HELP_DISCORD)).clicked() {
+            self.run(cmd::HELP_DISCORD);
+        }
     }
 
     pub fn show_status_bar(&mut self, ui: &mut Ui) {
@@ -499,6 +525,9 @@ impl App {
             let b = w::big(ui, &t, "Units", "ruler", State::default(), true);
             w::menu(&b, false, |ui| self.unit_menu(ui));
         });
+        w::group(ui, &t, "Macros", None, |ui| {
+            self.big_cmd(ui, "Macros", "macros", cmd::MACROS);
+        });
     }
 
     pub fn unit_menu(&mut self, ui: &mut Ui) {
@@ -589,6 +618,9 @@ impl App {
                 let text = format!("Pubcraft {}\n\n{}", env!("CARGO_PKG_VERSION"), tr("Desktop publishing in pure Rust."));
                 self.dialogs.push(crate::dialogs::Dialog::Message { title: "About Pubcraft".into(), text });
             }
+        });
+        w::group(ui, &t, "Community", None, |ui| {
+            self.big_cmd(ui, "Discord", "discord", cmd::HELP_DISCORD);
         });
     }
 }

@@ -112,3 +112,48 @@ fn words_of_a_linked_box_join_the_story() {
     assert!(new(18).text.is_empty());
     assert_eq!((new(11).linked_next, new(18).linked_prev), (Some(18), Some(11)));
 }
+
+#[test]
+fn saved_v0_1_calendar_publications_keep_their_labels_and_sunday_first_grid() {
+    for path in [old_files()[1].clone(), old_files()[2].clone()] {
+        let mut doc = store::open(&path).unwrap();
+        // Changing the proofing language of an existing saved file must not rewrite saved calendars.
+        doc.settings.language = "de-DE".into();
+        let calendar = doc
+            .pages
+            .iter()
+            .flat_map(|p| &p.objects)
+            .find_map(|o| match &o.kind {
+                PubObjectKind::BuildingBlock(b) if matches!(b.block_kind, BuildingBlockKind::MonthlyCalendar { .. }) => Some(b),
+                _ => None,
+            })
+            .expect("v0.1 calendar block");
+        assert_eq!(calendar.title, "DECEMBER 2026");
+        assert_eq!(calendar.locale, None);
+        let table = pubcraft_core::blocks::calendar_table(2026, 12, calendar);
+        assert_eq!(table.cells[0], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+        assert_eq!(table.cells[1], ["", "", "1", "2", "3", "4", "5"]);
+    }
+}
+
+#[test]
+fn opening_publication_with_macros_preserves_them_without_executing() {
+    use std::collections::BTreeMap;
+
+    let mut doc = Publication::from_template(TemplateKind::BlankLetter);
+    let mut args = BTreeMap::new();
+    args.insert("name".to_owned(), serde_json::json!("Added By Macro"));
+    doc.macros.push(PublicationMacro {
+        name: "add_page".to_owned(),
+        description: "Should never auto-run on open".to_owned(),
+        steps: vec![MacroStep { command: "page.add".to_owned(), args }],
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("macros.pubx");
+    store::save(&mut doc, &path).unwrap();
+
+    let reopened = store::open(&path).unwrap();
+    assert!(!reopened.dirty);
+    assert_eq!(reopened.pages.len(), 1);
+    assert_eq!(reopened.macros, doc.macros);
+}

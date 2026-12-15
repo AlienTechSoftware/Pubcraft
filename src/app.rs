@@ -27,7 +27,9 @@ use crate::lang::{said, tr, trf};
 use crate::panes::{AppPane, TaskPane};
 use crate::proof::Proofing;
 use crate::ribbon::Tab;
-use crate::theme::{AppTheme, ThemeTokens};
+use crate::theme::{AppTheme, ContrastOverride, HighContrastPreference, SystemContrastWatcher, ThemeTokens, detect_system_high_contrast};
+
+pub const DISCORD_URL: &str = "https://discord.gg/pWdJZzVZYd";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -117,6 +119,8 @@ pub struct App {
     pub proof: Proofing,
     pub prefs: UserPrefs,
     pub theme: ThemeTokens,
+    pub contrast_override: ContrastOverride,
+    contrast_watcher: SystemContrastWatcher,
     pub pics: crate::pictures::Pictures,
     pub align_to: AlignTo,
     /// Colour and width for table borders.
@@ -124,6 +128,8 @@ pub struct App {
     pub issues: Vec<DesignIssue>,
     issues_of: u64,
     toast: Option<(String, f64)>,
+    pub import_notice: Option<pubcraft_core::store::ImportReport>,
+    pub(crate) import_details: bool,
     pane_states: [(AppPane, PaneState); 2],
     store: Option<SettingsStore<UserPrefs>>,
     pub keymap: Keymap,
@@ -144,8 +150,12 @@ pub struct App {
 }
 
 impl App {
+    pub(crate) fn ui_locale(&self) -> Locale {
+        Locale::from_language(crate::lang::now()).unwrap_or_default()
+    }
+
     pub(crate) fn default_date_locale(&self) -> Locale {
-        Locale::from_language(&self.s.doc.settings.language).or_else(|| Locale::from_language(crate::lang::now())).unwrap_or_default()
+        Locale::from_language(&self.s.doc.settings.language).unwrap_or_else(|| self.ui_locale())
     }
 
     pub fn new(ctx: &egui::Context, startup: Startup) -> Self {
@@ -161,6 +171,8 @@ impl App {
         crate::lang::set(if snapshot { "en" } else { &prefs.language });
         let nav = PaneState::docked(Edge::Start, prefs.nav_width);
         let task = PaneState::docked(Edge::End, prefs.inspector_width);
+        let contrast_override = if snapshot { ContrastOverride::Off } else { ContrastOverride::System };
+        let system_contrast = if snapshot { HighContrastPreference::Off } else { detect_system_high_contrast() };
         let mut app = Self {
             ctx: ctx.clone(),
             s: Session::new(Publication::from_template(TemplateKind::BlankLetter)),
@@ -177,7 +189,9 @@ impl App {
             jobs: Jobs::default(),
             print: PrintState::default(),
             proof: Proofing::default(),
-            theme: ThemeTokens::for_theme(prefs.theme),
+            theme: ThemeTokens::for_choice(prefs.theme, contrast_override.resolve(system_contrast)),
+            contrast_override,
+            contrast_watcher: SystemContrastWatcher::new(system_contrast),
             keymap: cmd::build_keymap(craft_keymap::Platform::current()).with_overrides(prefs.shortcuts.clone()),
             prefs,
             pics: crate::pictures::Pictures::default(),
@@ -186,6 +200,8 @@ impl App {
             issues: Vec::new(),
             issues_of: u64::MAX,
             toast: None,
+            import_notice: None,
+            import_details: false,
             pane_states: [(AppPane::PageNavigation, nav), (AppPane::Task, task)],
             store,
             dispatcher: Dispatcher::new(),
@@ -220,6 +236,7 @@ impl App {
         if let Some(scene) = &startup.scene {
             app.set_scene(scene);
         }
+        app.refresh_theme();
         app
     }
 
@@ -327,6 +344,7 @@ impl App {
             cmd::GRAPHICS => (true, Some(self.task == Some(TaskPane::Graphics))),
             cmd::CHECKER => (true, Some(self.task == Some(TaskPane::Checker))),
             cmd::MERGE_PREVIEW => (!self.s.doc.mail_merge.rows.is_empty(), Some(self.s.doc.mail_merge.preview)),
+            cmd::MERGE_SEND => (!self.s.doc.mail_merge.included().is_empty(), None),
             _ => (true, None),
         }
     }
@@ -535,6 +553,7 @@ impl App {
                 self.save_prefs();
             }
             cmd::GRAPHICS => self.toggle_task(TaskPane::Graphics),
+            cmd::MACROS => self.open_macros(),
             cmd::CHECKER => self.toggle_task(TaskPane::Checker),
             cmd::ZOOM_IN => self.view.zoom_step(true),
             cmd::ZOOM_OUT => self.view.zoom_step(false),
@@ -551,6 +570,7 @@ impl App {
             cmd::MERGE_PREVIEW => self.set_view(|d| d.mail_merge.preview = !d.mail_merge.preview),
             cmd::SEND_MAIL => self.dialogs.push(Dialog::mail(&self.s.doc, false)),
             cmd::MERGE_FINISH => self.dialogs.push(Dialog::FinishMerge),
+            cmd::MERGE_SEND => self.dialogs.push(Dialog::mail_delivery(&self.s.doc, None)),
 
             cmd::SPELLING => self.open_spelling(),
             cmd::THESAURUS => self.open_thesaurus(),
@@ -563,6 +583,7 @@ impl App {
                 );
                 self.dialogs.push(Dialog::Message { title: "Word Count".into(), text });
             }
+            cmd::HELP_DISCORD => self.ctx.open_url(egui::OpenUrl::new_tab(DISCORD_URL)),
             _ => {}
         }
     }
@@ -713,11 +734,21 @@ impl App {
         }
     }
 
+    fn refresh_theme(&mut self) {
+        let system = if !self.snapshot && self.contrast_override == ContrastOverride::System {
+            let focused = self.ctx.input(|i| i.focused);
+            self.contrast_watcher.poll(&self.ctx, focused)
+        } else {
+            self.contrast_watcher.current()
+        };
+        self.theme = ThemeTokens::for_choice(self.prefs.theme, self.contrast_override.resolve(system));
+        self.theme.apply_to_ctx(&self.ctx);
+    }
+
     pub fn frame(&mut self, ui: &mut Ui) {
         let ctx = self.ctx.clone();
         self.take_picture();
-        self.theme = ThemeTokens::for_theme(self.prefs.theme);
-        self.theme.apply_to_ctx(&ctx);
+        self.refresh_theme();
         let platform = keymap_platform(&ctx);
         if self.keymap.platform() != platform {
             self.keymap = cmd::build_keymap(platform).with_overrides(self.prefs.shortcuts.clone());
@@ -752,6 +783,7 @@ impl App {
         self.keys();
         self.follow_selection();
         self.show_ribbon(ui);
+        self.show_import_notice(ui);
         crate::keytips::paint(&ctx, &self.theme);
         self.show_status_bar(ui);
         self.show_panes(ui);
@@ -814,8 +846,12 @@ impl App {
 
     /// A command's name and shortcut.
     pub fn tip(&self, id: &str) -> String {
-        let title = cmd::COMMANDS.iter().find(|c| c.0 == id).map_or("", |c| tr(c.1)).trim_end_matches("...");
-        self.keys_of(id).map_or_else(|| title.to_owned(), |k| format!("{title} ({k})"))
+        let title = if id == cmd::HELP_DISCORD {
+            trf("Join the Pubcraft Discord community ({url})", &[("url", &DISCORD_URL)])
+        } else {
+            cmd::COMMANDS.iter().find(|c| c.0 == id).map_or("", |c| tr(c.1)).trim_end_matches("...").to_owned()
+        };
+        self.keys_of(id).map_or(title.clone(), |k| format!("{title} ({k})"))
     }
 
     // -----------------------------------------------------------------------------------------
@@ -825,17 +861,20 @@ impl App {
     /// Bring up one part of the window, for `--scene`.
     fn set_scene(&mut self, scene: &str) {
         for part in scene.split(',') {
+            if let Some(("lang", value)) = part.split_once('=') {
+                crate::lang::set(value);
+                crate::theme::add_symbols(&self.ctx);
+            }
+        }
+        for part in scene.split(',') {
             let (name, value) = part.split_once('=').unwrap_or((part, ""));
             match name {
                 "template" => {
                     if let Some(k) = TemplateKind::ALL.iter().find(|k| format!("{k:?}").eq_ignore_ascii_case(value)) {
-                        self.show_document(Publication::from_template(*k));
+                        self.show_document(Publication::from_template_with_locale(*k, self.ui_locale()));
                     }
                 }
-                "lang" => {
-                    crate::lang::set(value);
-                    crate::theme::add_symbols(&self.ctx);
-                }
+                "lang" => {}
                 "page" => self.s.go_to_page(value.parse::<usize>().unwrap_or(1).saturating_sub(1)),
                 "select" => {
                     let n = value.parse::<usize>().unwrap_or(0);
@@ -861,10 +900,26 @@ impl App {
                 "run" => self.run(value),
                 "shortcuts" => self.dialogs.push(Dialog::Shortcuts(Box::default())),
                 "menu" => self.posed_menu = Some(value.to_owned()),
-                "theme" => self.prefs.theme = if value == "dark" { AppTheme::DarkStudio } else { AppTheme::ClassicGray },
+                "theme" => match value {
+                    "dark" => self.prefs.theme = AppTheme::DarkStudio,
+                    "teal" => self.prefs.theme = AppTheme::PubcraftTeal,
+                    "high-contrast" | "high_contrast" | "high-contrast-dark" | "hc-dark" => {
+                        self.contrast_override = ContrastOverride::Dark;
+                    }
+                    "high-contrast-light" | "hc-light" => self.contrast_override = ContrastOverride::Light,
+                    _ => self.prefs.theme = AppTheme::ClassicGray,
+                },
+                "contrast" => match value {
+                    "high" | "dark" | "high-dark" | "hc" => self.contrast_override = ContrastOverride::Dark,
+                    "high-light" | "light" | "hc-light" => self.contrast_override = ContrastOverride::Light,
+                    "normal" | "off" => self.contrast_override = ContrastOverride::Off,
+                    "system" | "auto" => self.contrast_override = ContrastOverride::System,
+                    _ => {}
+                },
                 _ => {}
             }
         }
+        self.refresh_theme();
     }
 
     fn take_picture(&mut self) {

@@ -1,5 +1,6 @@
 //! PDF export: the pages' [`Scene`]s written with their fonts, vector shapes, pictures and links.
 
+mod emoji;
 mod tags;
 
 use std::collections::HashMap;
@@ -389,6 +390,7 @@ struct Ink {
     marks: bool,
     fonts: HashMap<u32, Font>,
     images: HashMap<usize, (Picture, Image)>,
+    emoji_bitmaps: HashMap<(u32, u32), Option<Image>>,
     tags: Option<tags::Tags>,
     drawings: HashMap<usize, Option<PdfDocument>>,
 }
@@ -398,7 +400,16 @@ impl Ink {
         // Mixing inks takes a little program, which PDF/A does not allow.
         let inks = if archive && settings.inks.has_spots() { InkMode::Process } else { settings.inks };
         let press = Press::new(inks, &settings.spots);
-        Self { press, archive, marks: false, fonts: HashMap::new(), images: HashMap::new(), tags: None, drawings: HashMap::new() }
+        Self {
+            press,
+            archive,
+            marks: false,
+            fonts: HashMap::new(),
+            images: HashMap::new(),
+            emoji_bitmaps: HashMap::new(),
+            tags: None,
+            drawings: HashMap::new(),
+        }
     }
 
     fn color(&self, c: Rgba) -> Color {
@@ -483,7 +494,7 @@ impl Ink {
     }
 
     fn glyphs(&mut self, s: &mut Surface<'_>, run: &crate::layout::GlyphRun) -> Result<(), WriteError> {
-        if run.glyphs.is_empty() || run.color[3] == 0 || run.size <= 0.0 {
+        if run.glyphs.is_empty() || run.color[3] == 0 || run.size <= 0.0 || !run.scale.is_finite() || run.scale <= 0.0 {
             return Ok(());
         }
         let face = &run.face;
@@ -496,19 +507,51 @@ impl Ink {
                 f
             }
         };
+        if !self.press.is_rgb() && emoji::needs_process_conversion(face, &run.glyphs) {
+            let Some(skrifa_font) = face.skrifa() else {
+                return self.draw_cid_glyphs(s, run, &run.glyphs, font);
+            };
+            let cid_ok = emoji::can_be_cid_font(&skrifa_font);
+            let mut i = 0;
+            while i < run.glyphs.len() {
+                if emoji::is_process_glyph(&skrifa_font, cid_ok, run.glyphs[i].gid) {
+                    emoji::draw_process_glyph(s, &self.press, &mut self.emoji_bitmaps, run, &run.glyphs[i]);
+                    i += 1;
+                } else {
+                    let start = i;
+                    while i < run.glyphs.len() && !emoji::is_process_glyph(&skrifa_font, cid_ok, run.glyphs[i].gid) {
+                        i += 1;
+                    }
+                    self.draw_cid_glyphs(s, run, &run.glyphs[start..i], font.clone())?;
+                }
+            }
+            return Ok(());
+        }
+        self.draw_cid_glyphs(s, run, &run.glyphs, font)
+    }
+
+    fn draw_cid_glyphs(
+        &self,
+        s: &mut Surface<'_>,
+        run: &crate::layout::GlyphRun,
+        slice: &[crate::layout::Glyph],
+        font: Font,
+    ) -> Result<(), WriteError> {
+        if slice.is_empty() {
+            return Ok(());
+        }
         s.set_fill(Some(Fill { paint: self.color(run.color).into(), opacity: alpha(f32::from(run.color[3]) / 255.0), ..Default::default() }));
         s.set_stroke(None);
         // Positions are kept in the run's own frame, so a stretched run stretches only its letters.
-        let (x0, y0) = (run.glyphs[0].x, run.glyphs[0].y);
+        let (x0, y0) = (slice[0].x, slice[0].y);
         s.push_transform(&Transform::from_row(run.scale, 0.0, 0.0, 1.0, x0, y0));
         let mut pen = 0.0f32;
-        let glyphs: Vec<KrillaGlyph> = run
-            .glyphs
+        let glyphs: Vec<KrillaGlyph> = slice
             .iter()
             .enumerate()
             .map(|(i, g)| {
                 let x = (g.x - x0) / run.scale;
-                let next = run.glyphs.get(i + 1).map_or(x + g.advance / run.scale, |n| (n.x - x0) / run.scale);
+                let next = slice.get(i + 1).map_or(x + g.advance / run.scale, |n| (n.x - x0) / run.scale);
                 let advance = next - x;
                 let offset = x - pen;
                 pen += advance;

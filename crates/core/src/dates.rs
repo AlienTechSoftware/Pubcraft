@@ -42,6 +42,16 @@ impl Locale {
         })
     }
 
+    /// Resolve an optional language tag, falling back to [`Locale::English`].
+    pub fn resolve(code: Option<&str>) -> Self {
+        code.and_then(Self::from_language).unwrap_or_default()
+    }
+
+    /// Language tag stored on document objects when it differs from the default English locale.
+    pub fn stored_tag(self) -> Option<String> {
+        (self != Self::English).then(|| self.tag().to_owned())
+    }
+
     pub fn dates(self) -> &'static DateFormat {
         static FORMATS: LazyLock<[DateFormat; Locale::ALL.len()]> = LazyLock::new(|| Locale::ALL.map(|locale| DateFormat::from_tag(locale.tag())));
         &FORMATS[self as usize]

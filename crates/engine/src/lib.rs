@@ -5,6 +5,7 @@
 mod args;
 mod commands;
 mod describe;
+pub mod macros;
 
 pub use args::{Args, Kind, Param};
 pub use commands::COMMANDS;

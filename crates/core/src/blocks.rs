@@ -64,7 +64,7 @@ const NONE: Rgba = [0, 0, 0, 0];
 
 /// The objects a block placed at `rect` is made of, back to front. Their ids are 0.
 pub fn parts(bb: &BuildingBlockData, rect: [f32; 4]) -> Vec<PubObject> {
-    parts_with_locale(bb, rect, Locale::default())
+    parts_with_locale(bb, rect, Locale::resolve(bb.locale.as_deref()))
 }
 
 pub(crate) fn parts_with_locale(bb: &BuildingBlockData, rect: [f32; 4], locale: Locale) -> Vec<PubObject> {
@@ -134,10 +134,8 @@ pub(crate) fn parts_with_locale(bb: &BuildingBlockData, rect: [f32; 4], locale: 
             out.push(rectangle([x, y, w, head], bb.accent, NONE, 0.0));
             let mut title = label([x + 6.0, y, (w - 12.0).max(1.0), head], &bb.title, 12.0, WHITE, TextAlign::Center, VAlign::Middle);
             shrink(&mut title, true);
-            if locale != Locale::English
-                && let PubObjectKind::TextBox(t) = &mut title.kind
-            {
-                t.rich.base.lang = Some(locale.tag().to_owned());
+            if let PubObjectKind::TextBox(t) = &mut title.kind {
+                t.rich.base.lang = locale.stored_tag();
             }
             out.push(title);
             let days = calendar_table_with_locale(year, month, bb, locale);
@@ -169,9 +167,9 @@ pub fn days_in_month(year: i32, month: u32) -> u32 {
     NaiveDate::from_ymd_opt(y, m, 1).and_then(|d| d.pred_opt()).map_or(30, |d| d.day())
 }
 
-/// A month as a table of weeks, Sunday first.
+/// A month as a table of weeks in the block's locale (Sunday first when none is set).
 pub fn calendar_table(year: i32, month: u32, bb: &BuildingBlockData) -> TableData {
-    calendar_table_with_locale(year, month, bb, Locale::default())
+    calendar_table_with_locale(year, month, bb, Locale::resolve(bb.locale.as_deref()))
 }
 
 fn calendar_table_with_locale(year: i32, month: u32, bb: &BuildingBlockData, locale: Locale) -> TableData {
@@ -202,7 +200,7 @@ fn calendar_table_with_locale(year: i32, month: u32, bb: &BuildingBlockData, loc
         for c in 0..7 {
             let (align, valign) = if r == 0 { (TextAlign::Center, VAlign::Middle) } else { (TextAlign::Left, VAlign::Top) };
             let fill = if r == 0 { [242, 242, 242, 255] } else { bb.background };
-            let lang = (r == 0 && locale != Locale::English).then(|| locale.tag().to_owned());
+            let lang = if r == 0 { locale.stored_tag() } else { None };
             let text = CharPatch { lang, ..Default::default() };
             layout.cells.push((r, c, CellStyle { align: Some(align), valign: Some(valign), fill: Some(fill), text, ..Default::default() }));
         }
@@ -233,6 +231,7 @@ mod tests {
             accent: [1, 2, 3, 255],
             background: WHITE,
             text_color: [0, 0, 0, 255],
+            locale: None,
         }
     }
 

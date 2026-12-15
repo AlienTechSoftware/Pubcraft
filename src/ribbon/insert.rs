@@ -377,6 +377,9 @@ impl App {
                 if w::item(ui, "Merge to E-mail...") {
                     self.dialogs.push(Dialog::mail(&self.s.doc, true));
                 }
+                if w::item(ui, "Send E-mail Merge...") {
+                    self.run(cmd::MERGE_SEND);
+                }
                 if w::item(ui, "Merge to New Publication") {
                     let doc = self.s.doc.merged();
                     self.leave(crate::files::After::Replace(Box::new(doc)));

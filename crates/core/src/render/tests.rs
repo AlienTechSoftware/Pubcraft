@@ -191,6 +191,7 @@ fn merged_cells_cover_their_neighbours() {
             accent: RED,
             background: WHITE,
             text_color: RED,
+            locale: None,
         },
     );
     t.layout.merges.push(CellMerge { row: 0, col: 0, rows: 1, cols: 3 });
@@ -215,6 +216,7 @@ fn table_tracks_follow_their_shares() {
             accent: RED,
             background: WHITE,
             text_color: RED,
+            locale: None,
         },
     );
     t.cols = 2;

@@ -756,8 +756,13 @@ impl Publication {
     /// Move the content into another template: its stories fill the template's text boxes in
     /// order, its pictures the picture frames, and what is left over waits beside the first page.
     pub fn change_template(&mut self, kind: TemplateKind) {
+        self.change_template_with_locale(kind, crate::dates::Locale::resolve(Some(&self.settings.language)));
+    }
+
+    /// Move the content into another template, localizing built-in calendar blocks to `locale`.
+    pub fn change_template_with_locale(&mut self, kind: TemplateKind, locale: crate::dates::Locale) {
         let old = self.clone();
-        let mut new = Self::from_template(kind);
+        let mut new = Self::from_template_with_locale(kind, locale);
         new.title.clone_from(&old.title);
         new.file_path.clone_from(&old.file_path);
         new.business_info = old.business_info.clone();

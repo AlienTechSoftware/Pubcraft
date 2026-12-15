@@ -415,11 +415,14 @@ impl App {
         if self.s.doc.dirty {
             return self.dialogs.push(Dialog::Unsaved(After::OpenFile(path.to_path_buf())));
         }
-        match store::open(path) {
-            Ok(doc) => {
+        match store::open_with_report(path) {
+            Ok((doc, report)) => {
                 self.remember(path);
                 let copy = doc.file_path.is_none();
                 self.show_document(doc);
+                if report.has_notices() {
+                    self.import_notice = Some(report);
+                }
                 if copy {
                     self.say("Opened from a Publisher file, which stays as it is. Save keeps your work in a new .pubx file.");
                 }
@@ -431,8 +434,75 @@ impl App {
     pub fn show_document(&mut self, doc: Publication) {
         self.s.replace(doc);
         self.backstage = None;
+        self.import_notice = None;
+        self.import_details = false;
         self.view.reset();
         self.tool = crate::canvas::Tool::Select;
+    }
+
+    /// Non-blocking banner summarizing skipped or approximated objects from a `.pub` import.
+    pub fn show_import_notice(&mut self, ui: &mut egui::Ui) {
+        let Some(report) = self.import_notice.as_ref() else { return };
+        let grouped = report.grouped();
+        if grouped.is_empty() {
+            self.import_notice = None;
+            return;
+        }
+        let theme = self.theme;
+        let has_details = grouped.iter().any(|g| !g.details.is_empty());
+        let parts: Vec<String> = grouped
+            .iter()
+            .map(|g| {
+                let item = tr(if g.count == 1 { g.category.singular_label() } else { g.category.label() });
+                if g.pages.is_empty() {
+                    format!("{item} ({})", g.count)
+                } else {
+                    let pages: Vec<String> = g.pages.iter().map(usize::to_string).collect();
+                    let joined = pages.join(", ");
+                    if g.pages.len() == 1 && !g.has_unpaged {
+                        trf("{item} ({n}, page {page})", &[("item", &item), ("n", &g.count), ("page", &joined)])
+                    } else if !g.has_unpaged {
+                        trf("{item} ({n}, pages {pages})", &[("item", &item), ("n", &g.count), ("pages", &joined)])
+                    } else {
+                        trf("{item} ({n}, pages {pages}, document)", &[("item", &item), ("n", &g.count), ("pages", &joined)])
+                    }
+                }
+            })
+            .collect();
+        let summary = trf("Imported with skipped or approximated content: {summary}", &[("summary", &parts.join("; "))]);
+        let mut dismiss = false;
+        let frame =
+            egui::Frame::new().fill(theme.accent_soft).stroke(egui::Stroke::new(1.0, theme.hairline)).inner_margin(egui::Margin::symmetric(10, 5));
+        egui::Panel::top("pubcraft_import_notice").frame(frame).show_separator_line(false).show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new(summary).color(theme.text).size(12.0));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button(tr("Dismiss")).clicked() {
+                        dismiss = true;
+                    }
+                    if has_details {
+                        let label = tr(if self.import_details { "Hide details" } else { "Details" });
+                        if ui.small_button(label).clicked() {
+                            self.import_details = !self.import_details;
+                        }
+                    }
+                });
+            });
+            if self.import_details && has_details {
+                ui.add_space(4.0);
+                for g in &grouped {
+                    if g.details.is_empty() {
+                        continue;
+                    }
+                    let item = tr(if g.count == 1 { g.category.singular_label() } else { g.category.label() });
+                    ui.label(egui::RichText::new(format!("• {item}: {}", g.details.join(", "))).color(theme.muted_text).size(11.0));
+                }
+            }
+        });
+        if dismiss {
+            self.import_notice = None;
+            self.import_details = false;
+        }
     }
 
     pub fn remember(&mut self, path: &Path) {
@@ -616,5 +686,56 @@ mod tests {
         assert!(dir.join("card 1.png").is_file());
         assert!(export_to(&doc, &ExportAs::Html, &dir.join("no/such/folder/x.html")).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn collect_texts(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Vec(all) => all.iter().for_each(|s| collect_texts(s, out)),
+            egui::Shape::Text(t) => out.push(t.galley.job.text.clone()),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn import_notice_banner_is_non_blocking_and_silent_on_clean_pub() {
+        use pubcraft_core::store::{ImportCategory, ImportReport};
+
+        let ctx = egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let mut app = App::new(&ctx, crate::app::Startup { screenshot: Some("unused.png".into()), ..Default::default() });
+        app.startup.screenshot = None;
+        let clean = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("crates/core/tests/fixtures/pub/words.pub");
+        app.open_path(&clean);
+        assert!(app.import_notice.is_none());
+        assert!(app.dialogs.is_empty());
+
+        let mut report = ImportReport::new();
+        report.add(ImportCategory::WebForm, Some(1));
+        report.add(ImportCategory::WebForm, Some(3));
+        report.push(ImportCategory::EmbeddedOle, Some(2), Some("Embedded OLE object".to_owned()));
+        app.import_notice = Some(report);
+
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+            time: Some(1.0),
+            focused: true,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| app.frame(ui));
+        out.textures_delta.clear();
+        assert!(app.dialogs.is_empty());
+        let mut texts = Vec::new();
+        for s in &out.shapes {
+            collect_texts(&s.shape, &mut texts);
+        }
+        assert!(
+            texts.iter().any(|t| t.contains("Web forms (2, pages 1, 3)") && t.contains("Embedded OLE object (1, page 2)")),
+            "expected import notice banner text, got: {texts:?}"
+        );
+        assert!(texts.iter().any(|t| t == "Dismiss"), "expected Dismiss button");
+
+        // Opening another clean document clears the previous import notice.
+        app.open_path(&clean);
+        assert!(app.import_notice.is_none());
     }
 }

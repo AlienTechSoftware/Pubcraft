@@ -91,11 +91,15 @@ fn face(ui: &Ui, theme: &ThemeTokens, r: Rect, resp: &Response, st: State) -> Co
     if st.on || open || (resp.hovered() && !st.off) || resp.has_focus() {
         ui.painter().rect_filled(r, 2.0, theme.accent_soft);
     }
-    if st.on || resp.has_focus() {
-        ui.painter().rect_stroke(r, 2.0, Stroke::new(1.0, theme.accent), StrokeKind::Inside);
+    if resp.has_focus() {
+        let width = if theme.high_contrast { 2.0 } else { 1.0 };
+        ui.painter().rect_stroke(r, 2.0, Stroke::new(width, theme.focus_ring), StrokeKind::Inside);
+    } else if st.on {
+        let width = if theme.high_contrast { 1.5 } else { 1.0 };
+        ui.painter().rect_stroke(r, 2.0, Stroke::new(width, theme.accent), StrokeKind::Inside);
     }
     match (st.off, st.on) {
-        (true, _) => theme.text.gamma_multiply(0.35),
+        (true, _) => theme.disabled_text,
         (_, true) => theme.accent,
         _ => theme.text,
     }
@@ -230,7 +234,12 @@ pub fn tile(ui: &mut Ui, theme: &ThemeTokens, size: egui::Vec2, label: &str, tip
     let (r, resp) = ui.allocate_exact_size(size + vec2(0.0, text), Sense::click());
     if resp.hovered() || on || resp.has_focus() {
         ui.painter().rect_filled(r, 2.0, theme.accent_soft);
-        ui.painter().rect_stroke(r, 2.0, Stroke::new(1.0, theme.accent), StrokeKind::Inside);
+        let edge = if resp.has_focus() {
+            Stroke::new(if theme.high_contrast { 2.0 } else { 1.0 }, theme.focus_ring)
+        } else {
+            Stroke::new(if theme.high_contrast { 1.5 } else { 1.0 }, theme.accent)
+        };
+        ui.painter().rect_stroke(r, 2.0, edge, StrokeKind::Inside);
     }
     paint(ui, Rect::from_min_size(r.min, size).shrink(4.0));
     if !label.is_empty() {
