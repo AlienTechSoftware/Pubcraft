@@ -48,6 +48,15 @@ fn parse_args(args: impl Iterator<Item = String>) -> Startup {
     out
 }
 
+#[cfg(any(target_os = "windows", test))]
+fn apply_windows_graphics_backend(options: &mut eframe::NativeOptions, requested: Option<eframe::wgpu::Backends>) {
+    // Choose before creating the wgpu instance. Even probing Vulkan can crash on some older
+    // Intel Windows drivers (issue #47); trying a different adapter after that is too late.
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
+        setup.instance_descriptor.backends = requested.unwrap_or(eframe::wgpu::Backends::DX12);
+    }
+}
+
 fn main() -> eframe::Result {
     if std::env::args().nth(1).is_some_and(|a| a == "--version" || a == "-V") {
         println!(concat!("pubcraft ", env!("CARGO_PKG_VERSION")));
@@ -87,6 +96,12 @@ fn main() -> eframe::Result {
     let event_loop_builder: Option<eframe::EventLoopBuilderHook> = None;
 
     let options = eframe::NativeOptions { viewport, event_loop_builder, ..Default::default() };
+    #[cfg(target_os = "windows")]
+    let options = {
+        let mut options = options;
+        apply_windows_graphics_backend(&mut options, eframe::wgpu::Backends::from_env());
+        options
+    };
     eframe::run_native(
         "Pubcraft",
         options,
@@ -100,6 +115,21 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_graphics_uses_dx12_without_probing_vulkan_unless_overridden() {
+        use eframe::egui_wgpu::WgpuSetup;
+        use eframe::wgpu::Backends;
+
+        let mut options = eframe::NativeOptions::default();
+        apply_windows_graphics_backend(&mut options, None);
+        let WgpuSetup::CreateNew(setup) = &options.wgpu_options.wgpu_setup else { panic!("native options must create the instance") };
+        assert_eq!(setup.instance_descriptor.backends, Backends::DX12);
+
+        apply_windows_graphics_backend(&mut options, Some(Backends::GL));
+        let WgpuSetup::CreateNew(setup) = &options.wgpu_options.wgpu_setup else { panic!("native options must create the instance") };
+        assert_eq!(setup.instance_descriptor.backends, Backends::GL);
+    }
 
     #[test]
     fn the_command_line_takes_both_spellings() {
