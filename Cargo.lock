@@ -4097,7 +4097,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
 name = "pubcraft"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -4134,7 +4134,7 @@ dependencies = [
 
 [[package]]
 name = "pubcraft-cli"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "pubcraft-core",
  "pubcraft-engine",
@@ -4146,7 +4146,7 @@ dependencies = [
 
 [[package]]
 name = "pubcraft-core"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -4190,7 +4190,7 @@ dependencies = [
 
 [[package]]
 name = "pubcraft-engine"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "craft-atomic",
@@ -4202,7 +4202,7 @@ dependencies = [
 
 [[package]]
 name = "pubcraft-fonts"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "craft-font-catalog",
  "epaint_default_fonts",
@@ -4216,7 +4216,7 @@ dependencies = [
 
 [[package]]
 name = "pubcraft-mcp"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "craft-settings",
  "pubcraft-core",
@@ -4227,7 +4227,7 @@ dependencies = [
 
 [[package]]
 name = "pubcraft-proofing"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "craft-text 0.1.0 (git+https://github.com/storytold/craft-libs?rev=586aec6c0f366e59cda7bd91d6e6c5d09c9a0a0c)",
  "encoding_rs",
@@ -7102,7 +7102,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "serde_json",
 ]
