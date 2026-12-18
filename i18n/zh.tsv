@@ -1406,6 +1406,34 @@
 	Scroll: Vertical	卷形：垂直
 	Search by key	按键搜索
 	Search fonts	搜索字体
+	Online Pictures	联机图片
+	Online Pictures...	联机图片...
+	Scan Picture	扫描图片
+	Scan Picture...	扫描图片...
+	Wikimedia Commons	维基共享资源
+	Search sends the words below to Wikimedia Commons.	搜索会将下方的关键词发送到维基共享资源。
+	Search	搜索
+	Search pictures	搜索图片
+	Searching Wikimedia Commons…	正在搜索维基共享资源…
+	No pictures with supported licenses were found.	未找到具有受支持许可的图片。
+	The publication changed. Choose Insert Picture again.	出版物已更改。请再次选择“插入图片”。
+	Wikimedia Commons could not be reached. Try again.	无法连接到维基共享资源。请重试。
+	The picture preview is unavailable.	图片预览不可用。
+	This picture is unavailable.	此图片不可用。
+	Loading picture preview…	正在加载图片预览…
+	Downloading picture…	正在下载图片…
+	Choose a scanner in Windows Image Acquisition.	请在 Windows 图像采集中选择扫描仪。
+	Scan	扫描
+	Waiting for the scanner…	正在等待扫描仪…
+	Scanned Picture	扫描的图片
+	The publication changed. Start the scan again.	出版物已更改。请重新开始扫描。
+	Scan canceled.	扫描已取消。
+	Windows found no scanner. Connect a WIA-compatible scanner and try again.	Windows 未找到扫描仪。请连接兼容 WIA 的扫描仪并重试。
+	Windows could not acquire a scan.	Windows 无法获取扫描图像。
+	Public domain	公有领域
+	Source page	来源页面
+	Copy Picture Credit	复制图片署名
+	Picture Credit	图片署名
 	Search templates	搜索模板
 	Search:	搜索：
 	Second	次色

@@ -1406,6 +1406,34 @@
 	Scroll: Vertical	Bildlauf: vertikal
 	Search by key	Nach Taste suchen
 	Search fonts	Schriftarten suchen
+	Online Pictures	Onlinebilder
+	Online Pictures...	Onlinebilder...
+	Scan Picture	Bild scannen
+	Scan Picture...	Bild scannen...
+	Wikimedia Commons	Wikimedia Commons
+	Search sends the words below to Wikimedia Commons.	Die Suche sendet die Begriffe unten an Wikimedia Commons.
+	Search	Suchen
+	Search pictures	Bilder suchen
+	Searching Wikimedia Commons…	Wikimedia Commons wird durchsucht…
+	No pictures with supported licenses were found.	Es wurden keine Bilder mit unterstützten Lizenzen gefunden.
+	The publication changed. Choose Insert Picture again.	Die Publikation wurde geändert. Wählen Sie „Bild einfügen“ erneut.
+	Wikimedia Commons could not be reached. Try again.	Wikimedia Commons war nicht erreichbar. Versuchen Sie es erneut.
+	The picture preview is unavailable.	Die Bildvorschau ist nicht verfügbar.
+	This picture is unavailable.	Dieses Bild ist nicht verfügbar.
+	Loading picture preview…	Bildvorschau wird geladen…
+	Downloading picture…	Bild wird heruntergeladen…
+	Choose a scanner in Windows Image Acquisition.	Wählen Sie einen Scanner in Windows-Bilderfassung aus.
+	Scan	Scannen
+	Waiting for the scanner…	Es wird auf den Scanner gewartet…
+	Scanned Picture	Gescanntes Bild
+	The publication changed. Start the scan again.	Die Publikation wurde geändert. Starten Sie den Scan erneut.
+	Scan canceled.	Scan abgebrochen.
+	Windows found no scanner. Connect a WIA-compatible scanner and try again.	Windows hat keinen Scanner gefunden. Schließen Sie einen WIA-kompatiblen Scanner an und versuchen Sie es erneut.
+	Windows could not acquire a scan.	Windows konnte kein Bild erfassen.
+	Public domain	Gemeinfrei
+	Source page	Quellseite
+	Copy Picture Credit	Bildnachweis kopieren
+	Picture Credit	Bildnachweis
 	Search templates	Vorlagen suchen
 	Search:	Suchen:
 	Second	Zweite

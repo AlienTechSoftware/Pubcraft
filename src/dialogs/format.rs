@@ -394,6 +394,11 @@ impl App {
                     });
                 }
                 row(ui, "Alternative text", |ui| lines(ui, &mut o.props.alt_text, 2, 280.0));
+                if let PubObjectKind::Picture(p) = &o.kind
+                    && let Some(credit) = &p.credit
+                {
+                    row(ui, "Picture Credit", |ui| ui.vertical(|ui| super::picture_sources::show_picture_credit(ui, credit)));
+                }
                 row(ui, "", |ui| {
                     ui.checkbox(&mut o.locked, tr("Locked"));
                     ui.checkbox(&mut o.visible, tr("Visible"));

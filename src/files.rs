@@ -109,7 +109,7 @@ impl Jobs {
 }
 
 /// Run `f` away from the window. The system dialogs of macOS only work on its own thread.
-fn beside<T: Send + 'static>(ctx: &egui::Context, on_window: bool, f: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
+pub(crate) fn beside<T: Send + 'static>(ctx: &egui::Context, on_window: bool, f: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     let f = crate::lang::carry(f);
@@ -315,6 +315,14 @@ impl App {
     }
 
     pub fn use_picture(&mut self, purpose: &Purpose, bytes: ImageBytes, name: &str) {
+        self.use_picture_with_credit(purpose, bytes, name, None);
+    }
+
+    pub(crate) fn use_picture_with_credit(&mut self, purpose: &Purpose, bytes: ImageBytes, name: &str, credit: Option<PictureCredit>) {
+        // Inserting into a selected empty frame uses the same path as replacing its picture.
+        let frame = self.s.selected().filter(|o| matches!(&o.kind, PubObjectKind::Picture(p) if p.image_png.is_none()));
+        let fill_frame = frame.map(|o| Purpose::ChangePicture(o.id));
+        let purpose = if *purpose == Purpose::Picture { fill_frame.as_ref().unwrap_or(purpose) } else { purpose };
         let mut new = match self.s.doc.new_picture(bytes.clone(), name) {
             Ok(o) => o,
             Err(e) => return self.fail("Picture", e),
@@ -331,6 +339,7 @@ impl App {
                         let (w, h) = (new.rect_pt[2] * k, new.rect_pt[3] * k);
                         o.rect_pt = [was[0] + (was[2] - w) / 2.0, was[1] + (was[3] - h) / 2.0, w, h];
                         p.image_png.clone_from(&n.image_png);
+                        p.credit = credit;
                         p.art = PlaceholderArt::Empty;
                         p.field = None;
                         p.edit.crop = [0.0; 4];
@@ -347,10 +356,8 @@ impl App {
             Purpose::FillPicture => self.fill_with(Some(FillStyle::picture(bytes, false))),
             Purpose::BackgroundPicture => self.set_background(PageBackground::default(), Some(FillStyle::cover(bytes))),
             _ => {
-                // A picture put in while an empty frame is selected goes into the frame.
-                let frame = self.s.selected().filter(|o| matches!(&o.kind, PubObjectKind::Picture(p) if p.image_png.is_none())).map(|o| o.id);
-                if let Some(id) = frame {
-                    return self.use_picture(&Purpose::ChangePicture(id), bytes, name);
+                if let PubObjectKind::Picture(p) = &mut new.kind {
+                    p.credit = credit;
                 }
                 new.name = name.to_owned();
                 self.add("Picture", vec![new]);

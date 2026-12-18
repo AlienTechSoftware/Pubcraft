@@ -11,7 +11,7 @@
 3. **Hundreds of templates.** There are 21 built-in layouts, including three blanks, plus those you save yourself.
 4. **Ribbon customization and direct Outlook and Access connections.** Recipient lists can come from Excel,
    delimited text or vCard files.
-5. **Objects of other programs, macros, scanning and online pictures.**
+5. **Objects of other programs, macros and picture acquisition.** Windows supports a single scan through WIA. Online picture search covers reusable JPEG and PNG images from Wikimedia Commons.
 
 ## Not proven
 

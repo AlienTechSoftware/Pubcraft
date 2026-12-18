@@ -876,6 +876,7 @@ impl Publication {
             && let Some(name) = p.field.take()
         {
             p.image_png = self.mail_merge.picture(record, &name).cloned();
+            p.credit = None;
             if let Some([iw, ih]) = p.image_png.as_ref().and_then(|b| crate::picture::load(b, &p.edit)).map(|p| [p.pixels.width(), p.pixels.height()])
             {
                 let [x, y, w, h] = o.rect_pt;

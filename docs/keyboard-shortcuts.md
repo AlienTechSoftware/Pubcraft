@@ -42,6 +42,8 @@ Change them under File > Options > Shortcuts. Alt alone marks the ribbon with le
 | Duplicate Page | `Ctrl+Shift+U` |
 | Text Box | `Ctrl+Shift+T` |
 | Draw Rectangle | `Ctrl+Shift+R` |
+| Online Pictures | `Ctrl+Shift+I` |
+| Scan Picture | `Ctrl+Alt+I` |
 | Symbol | `Ctrl+Shift+Y` |
 | Hyperlink | `Ctrl+K` |
 

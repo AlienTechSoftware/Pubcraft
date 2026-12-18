@@ -721,6 +721,17 @@ pub struct ShapeData {
     pub style: ShapeStyle,
 }
 
+/// Attribution supplied by the source when an online picture is inserted.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PictureCredit {
+    pub title: String,
+    pub author: String,
+    pub license: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license_url: Option<String>,
+    pub source: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PictureData {
     pub title: String,
@@ -731,6 +742,8 @@ pub struct PictureData {
     pub border_width: f32,
     pub show_caption: bool,
     pub image_png: Option<ImageBytes>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credit: Option<PictureCredit>,
     /// The field of the recipient list that names the picture shown here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
@@ -750,6 +763,7 @@ impl PictureData {
             border_width: 0.0,
             show_caption: false,
             image_png: None,
+            credit: None,
             field: None,
             edit: PictureEdit::default(),
         }
@@ -1777,6 +1791,7 @@ fn build_newsletter_template(locale: crate::dates::Locale) -> Publication {
                 border_width: 1.0,
                 show_caption: true,
                 image_png: None,
+                credit: None,
                 field: None,
                 edit: PictureEdit::default(),
             }),
@@ -2020,6 +2035,7 @@ fn build_newsletter_template(locale: crate::dates::Locale) -> Publication {
                 border_width: 1.0,
                 show_caption: true,
                 image_png: None,
+                credit: None,
                 field: None,
                 edit: PictureEdit::default(),
             }),
@@ -2225,6 +2241,7 @@ fn build_flyer_template() -> Publication {
                 border_width: 1.5,
                 show_caption: true,
                 image_png: None,
+                credit: None,
                 field: None,
                 edit: PictureEdit::default(),
             }),
@@ -2396,8 +2413,9 @@ fn build_brochure_template() -> Publication {
                     border_width: 1.0,
                     show_caption: true,
                     image_png: None,
+                    credit: None,
                     field: None,
-                edit: PictureEdit::default(),
+                    edit: PictureEdit::default(),
                 }),
             },
         ],
