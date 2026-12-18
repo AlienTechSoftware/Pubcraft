@@ -1868,6 +1868,31 @@
 	Landscape poster with three columns and a results chart	含三栏和结果图表的横向海报
 	Name Badges (6-Up)	姓名牌（每页 6 张）
 	Six printable name badges with editable names and affiliations	六张可打印的姓名牌，姓名和所属机构均可编辑
+	Dictionary	词典
+	Dictionary...	词典...
+	Translate	翻译
+	Translate Selection	翻译所选文本
+	Translate Selection...	翻译所选文本...
+	Waiting for the provider…	正在等待服务提供方响应…
+	The provider could not be reached. Try again.	无法连接到服务提供方。请重试。
+	The provider has reached its request limit. Try again later.	已达到服务提供方的请求上限。请稍后重试。
+	The provider returned an unreadable reply.	服务提供方返回了无法读取的响应。
+	Free Dictionary API	Free Dictionary API
+	Look Up sends the English word below to the provider.	点击“查询”会将下方的英文单词发送给服务提供方。
+	Look Up	查询
+	No dictionary entry was found.	未找到词典条目。
+	MyMemory	MyMemory
+	Get Translation sends the text below and both languages to MyMemory. The provider may keep the text.	点击“获取翻译”会将下方的文本和两种语言设置发送至 MyMemory。服务提供方可能保留该文本。
+	From language	源语言
+	To language	目标语言
+	Select a single passage of up to 500 UTF-8 bytes.	请选择一段不超过 500 个 UTF-8 字节的文本。
+	Choose two different languages.	请选择两种不同的语言。
+	Get Translation	获取翻译
+	No translation was returned.	未返回译文。
+	Translation preview	译文预览
+	The selection has changed. Close this dialog and select the text again.	选区已更改。请关闭此对话框并重新选择文本。
+	Replace Selection	替换所选文本
+	Wiktionary source	维基词典来源
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	已在末尾添加 {n} 个目录页。
 @plural	{n} column|{n} columns	{n} 栏
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	已取消勾选 {n} 个重复项。

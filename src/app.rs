@@ -361,6 +361,7 @@ impl App {
                 None,
             ),
             cmd::FONT | cmd::PARAGRAPH | cmd::CLEAR_FORMAT => (text, None),
+            cmd::TRANSLATE => (self.s.edit.as_ref().is_some_and(|e| e.ed.has_selection()), None),
             cmd::DELETE_PAGE => (self.s.doc.pages.len() > 1, None),
             cmd::MASTER => (true, Some(self.s.doc.editing_master)),
             cmd::SPREAD => (true, Some(self.s.doc.two_page_spread)),
@@ -623,6 +624,8 @@ impl App {
 
             cmd::SPELLING => self.open_spelling(),
             cmd::THESAURUS => self.open_thesaurus(),
+            cmd::DICTIONARY => self.open_dictionary(),
+            cmd::TRANSLATE => self.open_translation(),
             cmd::WORD_COUNT => {
                 let d = &self.s.doc;
                 let letters: usize = pubcraft_core::export::plain_text(d).chars().filter(|c| !c.is_control()).count();

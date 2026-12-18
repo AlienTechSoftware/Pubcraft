@@ -49,7 +49,7 @@ what is missing. **No** means no.
 | Find and replace | Yes | `find_and_replace_everywhere` |
 | Spelling | Yes, with the computer's dictionaries or a built-in English list | `codes_are_not_checked_and_offsets_are_bytes` |
 | Thesaurus | Yes, where the computer has one (MyThes) | |
-| Translation and research | No | |
+| Translation and research | Partly. Online English dictionary lookup and translation of selected passages between the six interface languages | `dictionary_opens_from_the_keyboard_and_keeps_the_page_editable`, `dictionary_distinguishes_no_entry_from_a_provider_failure`, `translation_preview_replaces_only_the_selection_as_one_undo_step` |
 | Right-to-left text | Yes | `right_to_left_text_is_set_from_the_right` |
 | Symbols, hyperlinks, bookmarks | Yes | `links_and_bookmarks_are_live_and_unsafe_ones_are_not` |
 | Insert Word, RTF and text files | Yes | `word_documents_bring_lists_tables_and_styles`, `rtf_keeps_its_formatting`, `plain_text_in_any_encoding` |
