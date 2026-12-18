@@ -1264,10 +1264,13 @@ pub enum TemplateKind {
     Invoice,
     Resume,
     Ticket,
+    Letterhead,
+    ResearchPoster,
+    NameBadges,
 }
 
 impl TemplateKind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 21] = [
         Self::BlankLetter,
         Self::BlankLetterLandscape,
         Self::BlankA4,
@@ -1286,6 +1289,9 @@ impl TemplateKind {
         Self::Invoice,
         Self::Resume,
         Self::Ticket,
+        Self::Letterhead,
+        Self::ResearchPoster,
+        Self::NameBadges,
     ];
 
     pub fn label(self) -> &'static str {
@@ -1308,6 +1314,9 @@ impl TemplateKind {
             Self::Invoice => "Business Invoice",
             Self::Resume => "Modern Resume",
             Self::Ticket => "Event Tickets (3-Up)",
+            Self::Letterhead => "Studio Letterhead",
+            Self::ResearchPoster => "Research Poster (A3)",
+            Self::NameBadges => "Name Badges (6-Up)",
         }
     }
 
@@ -1331,6 +1340,9 @@ impl TemplateKind {
             Self::Invoice => "Itemized billing invoice with client block, line-item table, and totals summary",
             Self::Resume => "Two-column curriculum vitae with sidebar skills, experience timeline, and education",
             Self::Ticket => "Three printable tear-off admission tickets with stub divider and seat details",
+            Self::Letterhead => "Business stationery with a recurring masthead and contact footer",
+            Self::ResearchPoster => "Landscape poster with three columns and a results chart",
+            Self::NameBadges => "Six printable name badges with editable names and affiliations",
         }
     }
 }
@@ -1611,9 +1623,14 @@ impl Publication {
             TemplateKind::Invoice => build_invoice_template(),
             TemplateKind::Resume => build_resume_template(),
             TemplateKind::Ticket => build_ticket_template(),
+            TemplateKind::Letterhead => templates::letterhead(),
+            TemplateKind::ResearchPoster => templates::research_poster(),
+            TemplateKind::NameBadges => templates::name_badges(),
         }
     }
 }
+
+mod templates;
 
 fn build_blank_template(title: &str, page_size: PageSizePreset, orientation: Orientation) -> Publication {
     Publication {
@@ -3849,6 +3866,9 @@ mod tests {
                     | TemplateKind::Invoice
                     | TemplateKind::Resume
                     | TemplateKind::Ticket
+                    | TemplateKind::Letterhead
+                    | TemplateKind::ResearchPoster
+                    | TemplateKind::NameBadges
             ) {
                 assert!(issues.is_empty(), "{kind:?} has design checker issues: {issues:?}");
             }

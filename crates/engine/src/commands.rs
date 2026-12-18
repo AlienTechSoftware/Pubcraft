@@ -438,6 +438,12 @@ commands! {
         done()
     };
 
+    "text.unlink" Changes "Break the outgoing link from a text box, or its incoming link if it is the last box" [ID] |s, a| {
+        let from = s.doc.link_to_break(id(s, a)?).ok_or("that box has no text link")?;
+        s.change("Break Link", |m| m.doc.break_link(from));
+        done()
+    };
+
     "table.get" Reads "The cells of a table, row by row" [ID] |s, a| match &object(s, a)?.kind {
         PubObjectKind::Table(t) => Ok(json!(t.cells)),
         _ => Err("that object is not a table".to_owned()),

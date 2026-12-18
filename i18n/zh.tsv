@@ -1854,6 +1854,20 @@
 	Zoom In	放大
 	Zoom out	缩小
 	Zoom Out	缩小
+	Interface scale	界面缩放
+	System default	系统默认
+	Draw Rectangle	绘制矩形
+	Make Narrower	缩小宽度
+	Make Wider	增大宽度
+	Make Shorter	缩小高度
+	Make Taller	增大高度
+	Drag to draw, or press Enter to place. Esc cancels.	拖动以绘制，或按回车键放置。按 Esc 取消。
+	Studio Letterhead	工作室信笺
+	Business stationery with a recurring masthead and contact footer	带重复页眉和联系信息页脚的商务信笺
+	Research Poster (A3)	研究海报（A3）
+	Landscape poster with three columns and a results chart	含三栏和结果图表的横向海报
+	Name Badges (6-Up)	姓名牌（每页 6 张）
+	Six printable name badges with editable names and affiliations	六张可打印的姓名牌，姓名和所属机构均可编辑
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	已在末尾添加 {n} 个目录页。
 @plural	{n} column|{n} columns	{n} 栏
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	已取消勾选 {n} 个重复项。

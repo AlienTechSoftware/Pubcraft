@@ -86,6 +86,24 @@ pub fn detect_system_high_contrast() -> HighContrastPreference {
     platform::detect_system_high_contrast()
 }
 
+/// Use the desktop's text accessibility scale where it is available.
+pub fn system_text_scale() -> u16 {
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    let scale = platform::text_scale();
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    let scale = None::<u16>;
+    scale.unwrap_or(100).clamp(100, 200)
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn windows_text_scale(output: &str) -> Option<u16> {
+    let mut parts = output.lines().find(|l| l.split_whitespace().next() == Some("TextScaleFactor"))?.split_whitespace();
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some("TextScaleFactor"), Some("REG_DWORD"), Some(value)) => u16::from_str_radix(value.strip_prefix("0x")?, 16).ok(),
+        _ => None,
+    }
+}
+
 /// Polls the OS high-contrast preference in the background without blocking UI frames.
 pub struct SystemContrastWatcher {
     current: HighContrastPreference,
@@ -568,6 +586,13 @@ pub fn add_symbols(ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_text_size_is_read_as_a_percent() {
+        assert_eq!(super::windows_text_scale("\n    TextScaleFactor    REG_DWORD    0x96\n"), Some(150));
+        assert_eq!(super::windows_text_scale("TextScaleFactor    REG_SZ    0x96"), None);
+        assert_eq!(super::windows_text_scale(""), None);
+    }
+
     use super::*;
 
     #[test]

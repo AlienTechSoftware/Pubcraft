@@ -17,3 +17,7 @@ pub fn detect_system_high_contrast() -> HighContrastPreference {
     let window = reg_query(r"HKCU\Control Panel\Colors", "Window");
     parse_windows_high_contrast(&flags, window.as_deref())
 }
+
+pub fn text_scale() -> Option<u16> {
+    super::windows_text_scale(&reg_query(r"HKCU\Software\Microsoft\Accessibility", "TextScaleFactor")?)
+}

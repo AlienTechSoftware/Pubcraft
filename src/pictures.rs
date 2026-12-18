@@ -14,8 +14,12 @@ pub struct Pictures {
     kept: HashMap<String, (u64, u32, TextureHandle)>,
 }
 
-pub fn image_of(scene: &Scene, t: &Target) -> Option<ColorImage> {
-    let map = raster::render(scene, t)?;
+pub fn image_of(scene: &Scene, t: &Target, max_texture_side: usize) -> Option<ColorImage> {
+    let max_side = max_texture_side.min(raster::MAX_SIDE as usize) as f32;
+    let [_, _, width, height] = t.region;
+    // A large or high-DPI viewport can cover more pixels than one GPU texture holds.
+    let scale = t.scale.min(max_side / width.max(height));
+    let map = raster::render(scene, &Target { scale, ..*t })?;
     Some(ColorImage::from_rgba_premultiplied([map.width() as usize, map.height() as usize], map.data()))
 }
 
@@ -30,7 +34,7 @@ impl Pictures {
             let scene = make();
             let k = (r.width() / scene.size[0]).min(r.height() / scene.size[1]) * ppp;
             let t = Target { paper: paper.then_some([255; 4]), clip_to_page: paper, ..Target::page(&scene, k) };
-            if let Some(img) = image_of(&scene, &t) {
+            if let Some(img) = image_of(&scene, &t, ui.input(|i| i.max_texture_side)) {
                 let tex = ui.ctx().load_texture(key, img, TextureOptions::LINEAR);
                 self.kept.insert(key.to_owned(), (version, wide, tex));
             }
@@ -69,5 +73,18 @@ impl Pictures {
             };
             Scene { size: [b[2] + 2.0 * pad, b[3] + 2.0 * pad], nodes }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oversized_canvas_images_fit_the_texture_limit() {
+        let scene = Scene { size: [100.0, 50.0], nodes: Vec::new() };
+        let target = Target::page(&scene, 2.0);
+        let image = image_of(&scene, &target, 64).unwrap();
+        assert_eq!(image.size, [64, 32]);
     }
 }

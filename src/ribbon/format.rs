@@ -7,6 +7,7 @@ use pubcraft_core::ops::{text_of, text_of_mut};
 
 use crate::app::App;
 use crate::canvas::Tool;
+use crate::commands as cmd;
 use crate::dialogs::Dialog;
 use crate::files::Purpose;
 use crate::lang::{tr, trf, trn};
@@ -554,14 +555,13 @@ impl App {
         let (next, prev, id) = (b.linked_next, b.linked_prev, o.id);
         w::group(ui, &t, "Linking", None, |ui| {
             let on = self.tool == Tool::Link(id);
-            if next.is_none() {
-                if w::big(ui, &t, "Create\nLink", "link", State::on(on), false).on_hover_text(tr("Continue this text in another text box")).clicked()
-                {
-                    self.tool = if on { Tool::Select } else { Tool::Link(id) };
-                }
-            } else if w::big(ui, &t, "Break", "unlink", State::default(), false).clicked() {
-                self.s.change("Break Link", |m| m.doc.break_link(id));
+            if w::big(ui, &t, "Create\nLink", "link", State { on, off: next.is_some() }, false)
+                .on_hover_text(tr("Continue this text in another text box"))
+                .clicked()
+            {
+                self.tool = if on { Tool::Select } else { Tool::Link(id) };
             }
+            self.big_cmd(ui, "Break Link", "unlink", cmd::BREAK_LINK);
             ui.vertical(|ui| {
                 for (label, icon, to) in [("Previous", "prev", prev), ("Next", "next", next)] {
                     if w::small(ui, &t, label, icon, State::enabled(to.is_some()), false).clicked()

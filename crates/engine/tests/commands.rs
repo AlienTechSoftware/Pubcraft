@@ -111,6 +111,22 @@ fn a_flyer_made_by_commands_alone() {
 }
 
 #[test]
+fn unlinking_the_end_of_a_story_keeps_the_text_and_can_be_undone() {
+    let mut s = session(TemplateKind::BlankLetter);
+    let first = new_id(&ok(&mut s, "insert.text_box", &["text=This is one story"]));
+    let last = new_id(&ok(&mut s, "insert.text_box", &["text="]));
+    let from = format!("id={first}");
+    let to = format!("id={last}");
+    ok(&mut s, "text.link", &[&from, &format!("to={last}")]);
+    ok(&mut s, "text.unlink", &[&to]);
+    assert_eq!(ok(&mut s, "text.get", &[&from]), "This is one story");
+    assert_eq!(ok(&mut s, "text.get", &[&to]), "");
+    assert!(err(&mut s, "text.unlink", &[&to]).contains("no text link"));
+    ok(&mut s, "publication.undo", &[]);
+    assert_eq!(s.doc.story_head(last.parse().unwrap()).to_string(), first);
+}
+
+#[test]
 fn pages_come_and_go() {
     let mut s = session(TemplateKind::BlankLetter);
     assert_eq!(ok(&mut s, "page.add", &["name=Back"])["page"], 2);

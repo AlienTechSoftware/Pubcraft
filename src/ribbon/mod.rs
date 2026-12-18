@@ -222,6 +222,9 @@ impl App {
         let body = Frame::new().fill(theme.ribbon_bg).inner_margin(Margin { left: 6, right: 6, top: 6, bottom: 3 });
         egui::Panel::top("pubcraft_ribbon_body").frame(body).show_separator_line(true).show(ui, |ui| {
             ui.set_min_height(84.0);
+            if ui.ctx().zoom_factor() > 1.0 {
+                ui.spacing_mut().scroll.floating = false;
+            }
             ScrollArea::horizontal().id_salt(self.tab.label()).auto_shrink([false, true]).show(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 1.0;
@@ -374,18 +377,22 @@ impl App {
                     .on_hover_text(tr("Go to page"))
                     .clicked();
                 ui.separator();
-                if let Some([x, y]) = self.view.cursor {
+                if ui.available_width() >= 660.0
+                    && let Some([x, y]) = self.view.cursor
+                {
                     ui.label(text(format!("{:.2}, {:.2} {}", unit.from_pt(x), unit.from_pt(y), unit.label())));
                     ui.separator();
                 }
-                if let Some(o) = self.s.selected() {
+                if ui.available_width() >= 580.0
+                    && let Some(o) = self.s.selected()
+                {
                     let [_, _, ow, oh] = o.rect_pt;
                     let l = text(format!("{}  ({} \u{d7} {})", tr(&o.name), unit.format(ow), unit.format(oh)));
                     if ui.add(egui::Label::new(l).sense(egui::Sense::click())).on_hover_text(tr("Size and position")).clicked() {
                         self.run(cmd::OBJECT);
                     }
                     ui.separator();
-                } else if self.s.selection.len() > 1 {
+                } else if ui.available_width() >= 380.0 && self.s.selection.len() > 1 {
                     ui.label(text(trf("{n} objects", &[("n", &self.s.selection.len())])));
                     ui.separator();
                 }
@@ -397,6 +404,7 @@ impl App {
                 }
                 let hint = match self.tool {
                     Tool::Select => None,
+                    Tool::TextBox | Tool::Shape("rect") => Some("Drag to draw, or press Enter to place. Esc cancels."),
                     Tool::Link(_) => Some("Click the text box to continue in. Esc cancels."),
                     Tool::Painter { .. } => Some("Click what should get the same formatting. Esc ends it."),
                     Tool::ClearColor(_) => Some("Click the colour to make transparent."),
@@ -411,7 +419,15 @@ impl App {
                 };
                 let say = self.toast().map(str::to_owned).or(hint.map(|h| tr(h).to_owned()));
                 if let Some(t) = say {
-                    ui.label(RichText::new(t).color(if theme.dark { theme.status_fg } else { theme.accent }).size(11.0));
+                    let width = (ui.available_width() - 285.0).max(0.0);
+                    if width >= 45.0 {
+                        ui.allocate_ui(vec2(width, 0.0), |ui| {
+                            ui.add(
+                                egui::Label::new(RichText::new(t).color(if theme.dark { theme.status_fg } else { theme.accent }).size(11.0))
+                                    .truncate(),
+                            );
+                        });
+                    }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| self.zoom_controls(ui));
             });
@@ -430,7 +446,7 @@ impl App {
             self.run(cmd::ZOOM_IN);
         }
         let mut z = self.view.percent().log2();
-        ui.spacing_mut().slider_width = 110.0;
+        ui.spacing_mut().slider_width = (ui.available_width() - 110.0).clamp(48.0, 110.0);
         let slider = egui::Slider::new(&mut z, 10f32.log2()..=800f32.log2()).show_value(false);
         if ui.add(slider).changed() {
             self.view.zoom_to(Zoom::Percent(z.exp2()));

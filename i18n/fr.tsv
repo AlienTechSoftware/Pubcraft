@@ -1854,6 +1854,20 @@
 	Zoom In	Zoom avant
 	Zoom out	Zoom arrière
 	Zoom Out	Zoom arrière
+	Interface scale	Échelle de l’interface
+	System default	Paramètre du système
+	Draw Rectangle	Dessiner un rectangle
+	Make Narrower	Réduire la largeur
+	Make Wider	Augmenter la largeur
+	Make Shorter	Réduire la hauteur
+	Make Taller	Augmenter la hauteur
+	Drag to draw, or press Enter to place. Esc cancels.	Faites glisser pour dessiner ou appuyez sur Entrée pour placer. Échap annule.
+	Studio Letterhead	Papier à en-tête de studio
+	Business stationery with a recurring masthead and contact footer	Papeterie professionnelle avec en-tête et coordonnées en pied de page
+	Research Poster (A3)	Affiche scientifique (A3)
+	Landscape poster with three columns and a results chart	Affiche paysage à trois colonnes avec graphique des résultats
+	Name Badges (6-Up)	Badges nominatifs (6 par page)
+	Six printable name badges with editable names and affiliations	Six badges imprimables avec noms et affiliations modifiables
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	{n} page de catalogue a été ajoutée à la fin.|{n} pages de catalogue ont été ajoutées à la fin.
 @plural	{n} column|{n} columns	{n} colonne|{n} colonnes
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	{n} doublon a été décoché.|{n} doublons ont été décochés.

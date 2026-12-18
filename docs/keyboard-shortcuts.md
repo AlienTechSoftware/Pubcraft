@@ -40,6 +40,8 @@ Change them under File > Options > Shortcuts. Alt alone marks the ribbon with le
 |---|---|
 | Blank Page | `Ctrl+Shift+N` |
 | Duplicate Page | `Ctrl+Shift+U` |
+| Text Box | `Ctrl+Shift+T` |
+| Draw Rectangle | `Ctrl+Shift+R` |
 | Symbol | `Ctrl+Shift+Y` |
 | Hyperlink | `Ctrl+K` |
 
@@ -63,6 +65,7 @@ Change them under File > Options > Shortcuts. Alt alone marks the ribbon with le
 | Center Text | `Ctrl+E` |
 | Align Text Right | `Ctrl+R` |
 | Justify Text | `Ctrl+J` |
+| Break Link | `Ctrl+Alt+K` |
 
 ## Arrange
 
@@ -72,6 +75,10 @@ Change them under File > Options > Shortcuts. Alt alone marks the ribbon with le
 | Send to Back | `Alt+Shift+F6` |
 | Group | `Ctrl+Shift+G` |
 | Ungroup | `Ctrl+Alt+G` |
+| Make Narrower | `Shift+Left` |
+| Make Wider | `Shift+Right` |
+| Make Shorter | `Shift+Up` |
+| Make Taller | `Shift+Down` |
 
 ## View
 

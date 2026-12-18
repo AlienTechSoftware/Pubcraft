@@ -650,6 +650,14 @@ Let a text box's story run on in another, empty one (changes the publication)
 | `id` | number, required | the object's id, from `publication.outline` |
 | `to` | number, required | id of the empty text box |
 
+### `text.unlink`
+
+Break the outgoing link from a text box, or its incoming link if it is the last box (changes the publication)
+
+| Parameter | Holds | Meaning |
+|---|---|---|
+| `id` | number, required | the object's id, from `publication.outline` |
+
 ## Table
 
 ### `table.get`
