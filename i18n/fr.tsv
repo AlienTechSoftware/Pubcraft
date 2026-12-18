@@ -1896,6 +1896,31 @@
 	Landscape poster with three columns and a results chart	Affiche paysage à trois colonnes avec graphique des résultats
 	Name Badges (6-Up)	Badges nominatifs (6 par page)
 	Six printable name badges with editable names and affiliations	Six badges imprimables avec noms et affiliations modifiables
+	Dictionary	Dictionnaire
+	Dictionary...	Dictionnaire...
+	Translate	Traduire
+	Translate Selection	Traduire la sélection
+	Translate Selection...	Traduire la sélection...
+	Waiting for the provider…	En attente du fournisseur…
+	The provider could not be reached. Try again.	Le fournisseur est inaccessible. Réessayez.
+	The provider has reached its request limit. Try again later.	La limite de requêtes du fournisseur est atteinte. Réessayez plus tard.
+	The provider returned an unreadable reply.	La réponse du fournisseur est illisible.
+	Free Dictionary API	Free Dictionary API
+	Look Up sends the English word below to the provider.	Rechercher envoie le mot anglais ci-dessous au fournisseur.
+	Look Up	Rechercher
+	No dictionary entry was found.	Aucune entrée de dictionnaire trouvée.
+	MyMemory	MyMemory
+	Get Translation sends the text below and both languages to MyMemory. The provider may keep the text.	Obtenir une traduction envoie le texte ci-dessous et les deux langues à MyMemory. Le fournisseur peut conserver le texte.
+	From language	Langue source
+	To language	Langue cible
+	Select a single passage of up to 500 UTF-8 bytes.	Sélectionnez un seul passage de 500 octets UTF-8 maximum.
+	Choose two different languages.	Choisissez deux langues différentes.
+	Get Translation	Obtenir une traduction
+	No translation was returned.	Aucune traduction reçue.
+	Translation preview	Aperçu de la traduction
+	The selection has changed. Close this dialog and select the text again.	La sélection a changé. Fermez cette boîte de dialogue et sélectionnez de nouveau le texte.
+	Replace Selection	Remplacer la sélection
+	Wiktionary source	Source sur le Wiktionnaire
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	{n} page de catalogue a été ajoutée à la fin.|{n} pages de catalogue ont été ajoutées à la fin.
 @plural	{n} column|{n} columns	{n} colonne|{n} colonnes
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	{n} doublon a été décoché.|{n} doublons ont été décochés.

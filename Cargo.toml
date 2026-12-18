@@ -126,6 +126,7 @@ craft-atomic = { workspace = true }
 rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 semver = "1"
+percent-encoding = "2"
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 

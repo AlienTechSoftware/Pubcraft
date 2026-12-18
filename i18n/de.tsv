@@ -1896,6 +1896,31 @@
 	Landscape poster with three columns and a results chart	Querformatposter mit drei Spalten und einem Ergebnisdiagramm
 	Name Badges (6-Up)	Namensschilder (6 pro Seite)
 	Six printable name badges with editable names and affiliations	Sechs druckbare Namensschilder mit bearbeitbaren Namen und Einrichtungen
+	Dictionary	Wörterbuch
+	Dictionary...	Wörterbuch...
+	Translate	Übersetzen
+	Translate Selection	Auswahl übersetzen
+	Translate Selection...	Auswahl übersetzen...
+	Waiting for the provider…	Antwort des Anbieters wird abgewartet…
+	The provider could not be reached. Try again.	Der Anbieter war nicht erreichbar. Versuchen Sie es erneut.
+	The provider has reached its request limit. Try again later.	Das Anfragelimit des Anbieters ist erreicht. Versuchen Sie es später erneut.
+	The provider returned an unreadable reply.	Die Antwort des Anbieters war nicht lesbar.
+	Free Dictionary API	Free Dictionary API
+	Look Up sends the English word below to the provider.	Mit „Nachschlagen“ senden Sie das englische Wort unten an den Anbieter.
+	Look Up	Nachschlagen
+	No dictionary entry was found.	Es wurde kein Wörterbucheintrag gefunden.
+	MyMemory	MyMemory
+	Get Translation sends the text below and both languages to MyMemory. The provider may keep the text.	Mit „Übersetzung abrufen“ senden Sie den Text unten und beide Sprachen an MyMemory. Der Anbieter kann den Text speichern.
+	From language	Ausgangssprache
+	To language	Zielsprache
+	Select a single passage of up to 500 UTF-8 bytes.	Wählen Sie einen einzelnen Abschnitt von höchstens 500 UTF-8-Bytes.
+	Choose two different languages.	Wählen Sie zwei verschiedene Sprachen.
+	Get Translation	Übersetzung abrufen
+	No translation was returned.	Es wurde keine Übersetzung zurückgegeben.
+	Translation preview	Übersetzungsvorschau
+	The selection has changed. Close this dialog and select the text again.	Die Auswahl hat sich geändert. Schließen Sie diesen Dialog und wählen Sie den Text erneut aus.
+	Replace Selection	Auswahl ersetzen
+	Wiktionary source	Quelle im Wiktionary
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	{n} Katalogseite wurde am Ende hinzugefügt.|{n} Katalogseiten wurden am Ende hinzugefügt.
 @plural	{n} column|{n} columns	{n} Spalte|{n} Spalten
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	{n} Duplikat wurde abgehakt.|{n} Duplikate wurden abgehakt.

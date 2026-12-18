@@ -41,3 +41,8 @@ To change the language of the window, open **File > Options** and choose the int
 These controls initially use the publication language when supported, then the interface language.
 Available locales are US English, German (Germany), Spanish (Spain), French (France), Brazilian
 Portuguese and Simplified Chinese (China).
+
+## Look up and translate selected text
+
+- Select an English word, choose **Review > Dictionary**, then choose **Look Up**. Free Dictionary API receives the word shown in the dialog. You can keep editing the publication while reading definitions.
+- Select a short passage in one paragraph and choose **Review > Translate**. Choose the source and target languages and review the text. **Get Translation** sends that text and the language pair to [MyMemory](https://mymemory.translated.net/terms-and-conditions), which may retain the text. Edit the preview if needed, then use **Replace Selection** to apply it. Undo restores the original passage.

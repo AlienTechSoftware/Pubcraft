@@ -1896,6 +1896,31 @@
 	Landscape poster with three columns and a results chart	Pôster horizontal com três colunas e gráfico de resultados
 	Name Badges (6-Up)	Crachás (6 por página)
 	Six printable name badges with editable names and affiliations	Seis crachás imprimíveis com nomes e afiliações editáveis
+	Dictionary	Dicionário
+	Dictionary...	Dicionário...
+	Translate	Traduzir
+	Translate Selection	Traduzir seleção
+	Translate Selection...	Traduzir seleção...
+	Waiting for the provider…	Aguardando o provedor…
+	The provider could not be reached. Try again.	Não foi possível contatar o provedor. Tente novamente.
+	The provider has reached its request limit. Try again later.	O limite de solicitações do provedor foi atingido. Tente novamente mais tarde.
+	The provider returned an unreadable reply.	O provedor enviou uma resposta ilegível.
+	Free Dictionary API	Free Dictionary API
+	Look Up sends the English word below to the provider.	Consultar envia ao provedor a palavra em inglês abaixo.
+	Look Up	Consultar
+	No dictionary entry was found.	Nenhuma entrada foi encontrada no dicionário.
+	MyMemory	MyMemory
+	Get Translation sends the text below and both languages to MyMemory. The provider may keep the text.	Obter tradução envia o texto abaixo e os dois idiomas ao MyMemory. O provedor pode guardar o texto.
+	From language	Idioma de origem
+	To language	Idioma de destino
+	Select a single passage of up to 500 UTF-8 bytes.	Selecione um único trecho de até 500 bytes em UTF-8.
+	Choose two different languages.	Escolha dois idiomas diferentes.
+	Get Translation	Obter tradução
+	No translation was returned.	Nenhuma tradução foi retornada.
+	Translation preview	Prévia da tradução
+	The selection has changed. Close this dialog and select the text again.	A seleção mudou. Feche esta caixa de diálogo e selecione o texto novamente.
+	Replace Selection	Substituir seleção
+	Wiktionary source	Fonte no Wikcionário
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	{n} página de catálogo foi adicionada no fim.|{n} páginas de catálogo foram adicionadas no fim.
 @plural	{n} column|{n} columns	{n} coluna|{n} colunas
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	{n} duplicado foi desmarcado.|{n} duplicados foram desmarcados.

@@ -19,7 +19,7 @@ impl App {
         if let Some(t) = picked {
             f.text = t;
         }
-        self.dialogs.retain(|d| !matches!(d, Dialog::Spelling(_)));
+        self.dialogs.retain(|d| !matches!(d, Dialog::Spelling(_) | Dialog::Dictionary(_)));
         self.dialogs.push(Dialog::Find(f));
     }
 
@@ -35,7 +35,7 @@ impl App {
                 ),
             );
         }
-        self.dialogs.retain(|d| !matches!(d, Dialog::Find(_) | Dialog::Spelling(_)));
+        self.dialogs.retain(|d| !matches!(d, Dialog::Find(_) | Dialog::Spelling(_) | Dialog::Dictionary(_)));
         self.dialogs.push(Dialog::Spelling(Box::default()));
     }
 
