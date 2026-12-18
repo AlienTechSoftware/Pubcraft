@@ -56,3 +56,8 @@ pub fn detect_system_high_contrast() -> HighContrastPreference {
     let gtk_theme = gtk_env.as_deref().or(gsettings_theme.as_deref());
     parse_linux_high_contrast(gtk_theme, portal_contrast.as_deref(), portal_scheme.as_deref(), gsettings_hc.as_deref(), gsettings_scheme.as_deref())
 }
+
+pub fn text_scale() -> Option<u16> {
+    let scale: f32 = run_exe("gsettings", &["get", "org.gnome.desktop.interface", "text-scaling-factor"])?.trim().parse().ok()?;
+    scale.is_finite().then_some((scale * 100.0).round() as u16)
+}

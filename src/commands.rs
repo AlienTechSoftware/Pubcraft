@@ -46,7 +46,8 @@ commands! {
     DELETE_PAGE = "page.delete", "Delete Page", "Insert", [];
     SECTION = "page.section", "Section Start", "Insert", [];
     RENAME_PAGE = "page.rename", "Page Options...", "Insert", [];
-    TEXT_BOX = "insert.text_box", "Text Box", "Insert", [];
+    TEXT_BOX = "insert.text_box", "Text Box", "Insert", ["Cmd+Shift+T"];
+    RECTANGLE = "insert.rectangle", "Draw Rectangle", "Insert", ["Cmd+Shift+R"];
     PICTURE = "insert.picture", "Picture...", "Insert", [];
     PICTURE_FRAME = "insert.picture_frame", "Picture Placeholder", "Insert", [];
     TABLE = "insert.table", "Table...", "Insert", [];
@@ -102,6 +103,12 @@ commands! {
     PICTURE_TILED = "page.picture_tiled", "Picture to Background, Tiled", "Page", [];
     MASTER = "view.master", "Master Page", "View", ["Cmd+M"];
     SPREAD = "view.spread", "Two-Page Spread", "View", ["Cmd+Shift+L"];
+    BREAK_LINK = "format.break_link", "Break Link", "Format", ["Cmd+Alt+K"];
+    NARROWER = "arrange.narrower", "Make Narrower", "Arrange", ["Shift+Left"];
+    WIDER = "arrange.wider", "Make Wider", "Arrange", ["Shift+Right"];
+    SHORTER = "arrange.shorter", "Make Shorter", "Arrange", ["Shift+Up"];
+    TALLER = "arrange.taller", "Make Taller", "Arrange", ["Shift+Down"];
+
     RULERS = "view.rulers", "Rulers", "View", [];
     GUIDES = "view.guides", "Guides", "View", ["Cmd+;"];
     BOUNDARIES = "view.boundaries", "Boundaries", "View", ["Cmd+Shift+O"];

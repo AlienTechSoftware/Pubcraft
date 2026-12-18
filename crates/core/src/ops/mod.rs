@@ -302,6 +302,13 @@ impl Publication {
         Ok(())
     }
 
+    /// The source of the link to break from a selected box. Prefer the outgoing link;
+    /// for the final box in a chain, use its incoming link.
+    pub fn link_to_break(&self, id: u64) -> Option<u64> {
+        let PubObjectKind::TextBox(t) = &self.find_object(id)?.kind else { return None };
+        t.linked_next.map(|_| id).or(t.linked_prev)
+    }
+
     /// End the story at `id`; what follows is left empty.
     pub fn break_link(&mut self, id: u64) {
         let Some(next) = self.find_object_mut(id).and_then(boxed).and_then(|t| t.linked_next.take()) else { return };

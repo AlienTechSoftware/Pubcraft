@@ -172,7 +172,9 @@ impl App {
                 }
                 BackstageTab::Print => self.print_page(ui),
                 BackstageTab::Export => self.export_page(ui),
-                BackstageTab::Options => self.options(ui),
+                BackstageTab::Options => {
+                    ScrollArea::both().auto_shrink([false; 2]).show(ui, |ui| self.options(ui));
+                }
             }
         });
     }
@@ -704,9 +706,22 @@ impl App {
         let was = self.prefs.clone();
         form(ui, "options", |ui| {
             row(ui, "Theme", |ui| {
-                for t in AppTheme::ALL {
-                    ui.selectable_value(&mut self.prefs.theme, t, tr(t.label()));
-                }
+                egui::ComboBox::from_id_salt("theme").selected_text(tr(self.prefs.theme.label())).show_ui(ui, |ui| {
+                    for t in AppTheme::ALL {
+                        ui.selectable_value(&mut self.prefs.theme, t, tr(t.label()));
+                    }
+                });
+            });
+            row(ui, "Interface scale", |ui| {
+                let label = |scale| match scale {
+                    None => tr("System default").to_owned(),
+                    Some(n) => format!("{n}%"),
+                };
+                egui::ComboBox::from_id_salt("interface_scale").selected_text(label(self.prefs.ui_scale)).show_ui(ui, |ui| {
+                    for scale in [None, Some(100), Some(125), Some(150), Some(175), Some(200)] {
+                        ui.selectable_value(&mut self.prefs.ui_scale, scale, label(scale));
+                    }
+                });
             });
             row(ui, "Measurements", |ui| {
                 for (u, n) in [(MeasureUnit::Inches, "Inches"), (MeasureUnit::Centimeters, "Centimetres"), (MeasureUnit::Points, "Points")] {

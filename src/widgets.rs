@@ -108,6 +108,9 @@ fn face(ui: &Ui, theme: &ThemeTokens, r: Rect, resp: &Response, st: State) -> Co
 fn describe(ui: &Ui, resp: Response, label: &str, st: State) -> Response {
     let label = label.replace('\n', " ");
     crate::keytips::offer(ui, &resp, &label);
+    if ui.ctx().zoom_factor() > 1.0 && resp.gained_focus() && !ui.clip_rect().contains_rect(resp.rect) {
+        resp.scroll_to_me(None);
+    }
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, !st.off, st.on, &label));
     resp
 }

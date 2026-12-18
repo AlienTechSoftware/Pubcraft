@@ -35,6 +35,8 @@ pub const DISCORD_URL: &str = "https://discord.gg/pWdJZzVZYd";
 #[serde(default)]
 pub struct UserPrefs {
     pub theme: AppTheme,
+    /// A fixed interface scale in percent. None follows the system text size at startup.
+    pub ui_scale: Option<u16>,
     pub unit: MeasureUnit,
     /// The language of the window, by its code; empty for the computer's.
     pub language: String,
@@ -67,6 +69,7 @@ impl Default for UserPrefs {
     fn default() -> Self {
         Self {
             theme: AppTheme::PubcraftTeal,
+            ui_scale: None,
             unit: MeasureUnit::Inches,
             language: String::new(),
             show_rulers: true,
@@ -126,6 +129,7 @@ pub struct App {
     pub prefs: UserPrefs,
     pub theme: ThemeTokens,
     pub contrast_override: ContrastOverride,
+    system_ui_scale: u16,
     contrast_watcher: SystemContrastWatcher,
     pub pics: crate::pictures::Pictures,
     pub align_to: AlignTo,
@@ -198,6 +202,7 @@ impl App {
             proof: Proofing::default(),
             theme: ThemeTokens::for_choice(prefs.theme, contrast_override.resolve(system_contrast)),
             contrast_override,
+            system_ui_scale: if snapshot { 100 } else { crate::theme::system_text_scale() },
             contrast_watcher: SystemContrastWatcher::new(system_contrast),
             keymap: cmd::build_keymap(craft_keymap::Platform::current()).with_overrides(prefs.shortcuts.clone()),
             prefs,
@@ -234,6 +239,7 @@ impl App {
                 Err(e) => app.fail("Control Channel", e),
             }
         }
+        ctx.options_mut(|options| options.zoom_with_keyboard = false);
         crate::theme::add_symbols(ctx);
         pubcraft_fonts::FontDb::global().scan_in_background();
         if let Some(f) = &startup.file {
@@ -250,6 +256,9 @@ impl App {
             app.set_scene(scene);
         }
         app.refresh_theme();
+        // The backend has yet to send a viewport size. Pass the initial factor directly so
+        // egui sizes the first frame from the window, rather than rescaling its default rect.
+        ctx.options_mut(|options| options.zoom_factor = app.interface_scale());
         app
     }
 
@@ -342,6 +351,15 @@ impl App {
             cmd::MOVE_INTO_TEXT => (self.s.can_move_into_text(), None),
             cmd::MOVE_OUT_OF_TEXT => (self.s.object_in_text().is_some(), None),
             cmd::GROUP => (self.s.selection.len() > 1, None),
+            cmd::TEXT_BOX => (true, Some(self.tool == Tool::TextBox)),
+            cmd::RECTANGLE => (true, Some(self.tool == Tool::Shape("rect"))),
+            cmd::BREAK_LINK => (self.s.selected().and_then(|o| self.s.doc.link_to_break(o.id)).is_some(), None),
+            cmd::NARROWER | cmd::WIDER | cmd::SHORTER | cmd::TALLER => (
+                self.tool == Tool::Select
+                    && self.s.edit.is_none()
+                    && self.s.selected().is_some_and(|o| !o.locked && matches!(o.kind, PubObjectKind::Shape(_) | PubObjectKind::TextBox(_))),
+                None,
+            ),
             cmd::FONT | cmd::PARAGRAPH | cmd::CLEAR_FORMAT => (text, None),
             cmd::DELETE_PAGE => (self.s.doc.pages.len() > 1, None),
             cmd::MASTER => (true, Some(self.s.doc.editing_master)),
@@ -429,7 +447,24 @@ impl App {
                 self.s.change("Delete Page", |m| m.doc.remove_page(at));
             }
             cmd::RENAME_PAGE => self.dialogs.push(Dialog::page_options(&self.s.doc)),
-            cmd::TEXT_BOX => self.tool = Tool::TextBox,
+            cmd::TEXT_BOX => self.arm_drawing(Tool::TextBox),
+            cmd::RECTANGLE => self.arm_drawing(Tool::Shape("rect")),
+            cmd::BREAK_LINK => {
+                if let Some(from) = self.s.selected().and_then(|o| self.s.doc.link_to_break(o.id)) {
+                    self.s.stop_editing();
+                    self.s.change("Break Link", |m| m.doc.break_link(from));
+                }
+            }
+            cmd::NARROWER | cmd::WIDER | cmd::SHORTER | cmd::TALLER => {
+                let axis = if matches!(id, cmd::NARROWER | cmd::WIDER) { 2 } else { 3 };
+                let step = if matches!(id, cmd::NARROWER | cmd::SHORTER) { -9.0 } else { 9.0 };
+                self.s.update("Resize", |o| {
+                    let size = o.rect_pt[axis];
+                    if step > 0.0 || size > 4.0 {
+                        o.rect_pt[axis] = (size + step).max(4.0);
+                    }
+                });
+            }
             cmd::PICTURE => self.ask_file(Purpose::Picture),
             cmd::PICTURE_FRAME => {
                 let o = self.s.doc.new_picture_frame([0.0, 0.0, 180.0, 130.0]);
@@ -739,9 +774,13 @@ impl App {
         // `typing` is for egui's own text fields, which keep Ctrl+Z and Ctrl+A to themselves. Text
         // on the page undoes through the document, so only keys that type stay with it.
         let editing = self.s.edit.is_some();
+        let can_resize = self.state_of(cmd::WIDER).0;
         let (d, k) = (&mut self.dispatcher, &self.keymap);
         let hits = self.ctx.input_mut(|i| {
-            d.dispatch_filtered(i, k, &Active::NONE, |h| !editing || !h.trigger.chord.is_plain() || h.trigger.chord.is_function_key())
+            d.dispatch_filtered(i, k, &Active::NONE, |h| {
+                (can_resize || !matches!(h.command.id.as_str(), cmd::NARROWER | cmd::WIDER | cmd::SHORTER | cmd::TALLER))
+                    && (!editing || !h.trigger.chord.is_plain() || h.trigger.chord.is_function_key())
+            })
         });
         for h in hits {
             self.run(h.command.id.as_str());
@@ -759,10 +798,16 @@ impl App {
         self.theme.apply_to_ctx(&self.ctx);
     }
 
+    fn interface_scale(&self) -> f32 {
+        f32::from(self.prefs.ui_scale.unwrap_or(self.system_ui_scale).clamp(100, 200)) / 100.0
+    }
+
     pub fn frame(&mut self, ui: &mut Ui) {
         let ctx = self.ctx.clone();
         self.take_picture();
         self.refresh_theme();
+        ctx.set_zoom_factor(self.interface_scale());
+        self.view.set_interface_scale(ctx.zoom_factor());
         let platform = keymap_platform(&ctx);
         if self.keymap.platform() != platform {
             self.keymap = cmd::build_keymap(platform).with_overrides(self.prefs.shortcuts.clone());
@@ -890,6 +935,7 @@ impl App {
                     }
                 }
                 "lang" => {}
+                "ui-scale" if self.snapshot => self.prefs.ui_scale = value.parse().ok(),
                 "page" => self.s.go_to_page(value.parse::<usize>().unwrap_or(1).saturating_sub(1)),
                 "select" => {
                     let n = value.parse::<usize>().unwrap_or(0);

@@ -39,7 +39,7 @@ impl Window {
     fn frame(&mut self, events: Vec<Event>) -> FullOutput {
         self.time += 0.1;
         let input = RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size / self.ctx.zoom_factor())),
             time: Some(self.time),
             events,
             focused: true,
@@ -914,8 +914,17 @@ fn new_calendar_template_uses_active_ui_locale() {
 fn new_templates_preview_and_open_from_backstage_and_page_design() {
     use pubcraft_core::model::{Publication, TemplateKind};
 
-    let added =
-        [TemplateKind::Menu, TemplateKind::Certificate, TemplateKind::Program, TemplateKind::Invoice, TemplateKind::Resume, TemplateKind::Ticket];
+    let added = [
+        TemplateKind::Menu,
+        TemplateKind::Certificate,
+        TemplateKind::Program,
+        TemplateKind::Invoice,
+        TemplateKind::Resume,
+        TemplateKind::Ticket,
+        TemplateKind::Letterhead,
+        TemplateKind::ResearchPoster,
+        TemplateKind::NameBadges,
+    ];
     let mut w = Window::new("template=blankletter");
     w.size = vec2(1360.0, 1200.0);
     for kind in added {
@@ -1030,4 +1039,78 @@ fn discord_ribbon_button_opens_the_community_invite() {
     w.app.run(crate::commands::HELP_DISCORD);
     let out = w.frame(Vec::new());
     assert_eq!(urls(&out), vec![("https://discord.gg/pWdJZzVZYd".to_owned(), true)]);
+}
+
+#[test]
+fn break_link_is_available_from_the_last_box_and_is_undoable() {
+    let mut w = Window::new("");
+    let from = w.app.s.doc.new_text_box([40.0, 40.0, 180.0, 60.0]);
+    let from = w.app.s.add_at("First box", from);
+    let to = w.app.s.doc.new_text_box([40.0, 140.0, 180.0, 60.0]);
+    let to = w.app.s.add_at("Second box", to);
+    w.app.s.doc.link_boxes(from, to).unwrap();
+    w.app.tab = Tab::TextBox;
+    let buttons = w.buttons(160.0);
+    let (_, at) = buttons.iter().find(|(label, _)| label == "Break Link").expect("Break Link on the receiving box");
+    w.click(*at);
+    assert_eq!(w.app.s.doc.story_head(to), to);
+    assert!(w.app.s.doc.find_object(from).is_some() && w.app.s.doc.find_object(to).is_some());
+    w.key(egui::Key::Z, w.cmd());
+    assert_eq!(w.app.s.doc.story_head(to), from);
+}
+
+#[test]
+fn place_move_and_resize_text_boxes_and_rectangles_with_the_keyboard() {
+    use egui::Key;
+    use pubcraft_core::model::PubObjectKind;
+
+    for (key, text_box) in [(Key::T, true), (Key::R, false)] {
+        let mut w = Window::new("");
+        let cmd = w.cmd();
+        w.key(key, cmd | Modifiers::SHIFT);
+        w.key(Key::Enter, Modifiers::NONE);
+        let o = w.app.s.selected().expect("keyboard placed an object");
+        assert_eq!(matches!(o.kind, PubObjectKind::TextBox(_)), text_box);
+        let before = o.rect_pt;
+        if text_box {
+            assert!(w.app.s.edit.is_some());
+            w.key(Key::Escape, Modifiers::NONE);
+        }
+        w.key(Key::ArrowRight, Modifiers::NONE);
+        let moved = w.app.s.selected().unwrap().rect_pt;
+        assert_eq!(moved[0], before[0] + 9.0);
+        w.key(Key::ArrowRight, Modifiers::SHIFT);
+        let wide = w.app.s.selected().unwrap().rect_pt;
+        assert_eq!(wide, [moved[0], moved[1], moved[2] + 9.0, moved[3]]);
+        w.key(Key::ArrowDown, Modifiers::SHIFT);
+        assert_eq!(w.app.s.selected().unwrap().rect_pt[3], wide[3] + 9.0);
+        w.key(Key::Z, cmd);
+        assert_eq!(w.app.s.selected().unwrap().rect_pt, wide);
+        w.key(Key::Z, cmd);
+        assert_eq!(w.app.s.selected().unwrap().rect_pt, moved);
+        w.key(Key::Z, cmd);
+        assert_eq!(w.app.s.selected().unwrap().rect_pt, before);
+        w.key(Key::Z, cmd);
+        assert!(w.app.s.doc.pages[0].objects.is_empty());
+    }
+}
+
+#[test]
+fn enlarged_interface_preserves_document_zoom() {
+    let initial = Window::new("ui-scale=150,tab=insert");
+    assert_eq!(initial.ctx.zoom_factor(), 1.5);
+    assert!(initial.app.view.percent() < 100.0);
+
+    let mut w = Window::new("run=view.zoom_100");
+    let original_scale = w.app.view.zoom * w.ctx.pixels_per_point();
+    for scale in [125u16, 150, 200, 100] {
+        w.app.backstage = Some(BackstageTab::Options);
+        w.app.prefs.ui_scale = Some(scale);
+        w.frames(3);
+        assert_eq!(w.ctx.zoom_factor(), f32::from(scale) / 100.0);
+        w.key(egui::Key::Escape, Modifiers::NONE);
+        w.frames(2);
+        assert!((w.app.view.percent() - 100.0).abs() < 0.01);
+        assert!((w.app.view.zoom * w.ctx.pixels_per_point() - original_scale).abs() < 0.01);
+    }
 }

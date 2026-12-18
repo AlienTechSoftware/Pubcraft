@@ -6,6 +6,7 @@
   under **File > Options > Shortcuts** or **Help > Keyboard Shortcuts**: choose a command, and press the
   keys.
 - The small bar at the top left holds the commands you choose with its arrow.
-- With something selected, the arrow keys move it, and Delete removes it.
+- Press **Ctrl+Shift+T** for a text box or **Ctrl+Shift+R** for a rectangle, then **Enter** to place it at the page's top-left margin. On Mac, use Command in place of Ctrl.
+- For a new text box, press **Esc** to finish editing its text. With the object selected, use the arrow keys to move it and **Shift+arrow keys** to change its width or height by 1/8 inch. Use **Ctrl+Z** (Command+Z on Mac) to undo, and **Delete** to remove the object.
 
 ![Key tips on the ribbon](../images/key-tips.png)

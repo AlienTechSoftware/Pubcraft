@@ -1854,6 +1854,20 @@
 	Zoom In	Ampliar
 	Zoom out	Reduzir
 	Zoom Out	Reduzir
+	Interface scale	Escala da interface
+	System default	Padrão do sistema
+	Draw Rectangle	Desenhar retângulo
+	Make Narrower	Estreitar
+	Make Wider	Alargar
+	Make Shorter	Reduzir a altura
+	Make Taller	Aumentar a altura
+	Drag to draw, or press Enter to place. Esc cancels.	Arraste para desenhar ou pressione Enter para posicionar. Esc cancela.
+	Studio Letterhead	Papel timbrado de estúdio
+	Business stationery with a recurring masthead and contact footer	Papelaria comercial com cabeçalho e rodapé de contato recorrentes
+	Research Poster (A3)	Pôster de pesquisa (A3)
+	Landscape poster with three columns and a results chart	Pôster horizontal com três colunas e gráfico de resultados
+	Name Badges (6-Up)	Crachás (6 por página)
+	Six printable name badges with editable names and affiliations	Seis crachás imprimíveis com nomes e afiliações editáveis
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	{n} página de catálogo foi adicionada no fim.|{n} páginas de catálogo foram adicionadas no fim.
 @plural	{n} column|{n} columns	{n} coluna|{n} colunas
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	{n} duplicado foi desmarcado.|{n} duplicados foram desmarcados.

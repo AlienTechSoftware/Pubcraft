@@ -12,7 +12,7 @@ what is missing. **No** means no.
 | Files of earlier versions | Yes | `version_0_1_files_open_with_everything_in_them` |
 | **Open Publisher's `.pub` files** | Partly. Imports pages, masters, text, shapes, pictures, tables, groups, WordArt and picture backgrounds from Publisher 2019 files. [Import gaps](pub-format.md#what-is-not-read) | `words_come_with_their_looks`, `shapes_have_their_form_colour_and_line`, `tables_keep_cells_sizes_and_merges`, `pages_pictures_and_masters_are_there`, `pictures_behind_pages_are_shown`, `damaged_files_do_no_harm` |
 | Save as `.pub` | No | |
-| Templates | Partly: 12, and any you save yourself. Publisher has hundreds, most of them online | `every_template_renders_with_ink_on_it`, `templates_are_clean` |
+| Templates | Partly. 21 built-in layouts, including three blanks, plus user templates | `every_template_renders_with_ink_on_it`, `every_template_passes_integrity_roundtrip_recolor_and_overflow_checks`, `new_templates_preview_and_open_from_backstage_and_page_design` |
 | Change template | Yes | `changing_the_template_loses_nothing` |
 | Page sizes: paper, envelopes, labels, cards, posters, your own | Yes | `every_page_size_can_be_used` |
 | Pages: insert, duplicate, move, rename, delete, two-page spreads | Yes | `page_operations_and_table_mutations`, `spreads_pair_pages_as_a_bound_book_does` |
@@ -37,7 +37,7 @@ what is missing. **No** means no.
 | Bullets and numbering | Yes | `numbered_lists_count_and_bullets_hang`, `lists_end_with_an_empty_item` |
 | Tab stops: left, centred, right and decimal, with leaders | Yes | `tabs_go_to_their_own_stops`, `tab_stops_are_written_in_words` |
 | Baseline guides, and text aligned to them | Yes | `lines_stand_on_the_baseline_guides` |
-| Linked boxes | Yes | `linked_boxes_share_one_story`, `linking_and_unlinking_stories` |
+| Linked boxes | Yes | `linked_boxes_share_one_story`, `linking_and_unlinking_stories`, `break_link_is_available_from_the_last_box_and_is_undoable` |
 | Columns, margins, vertical alignment, direction | Yes | `columns_fill_one_after_the_other`, `vertical_alignment_moves_text_down` |
 | Text fit: shrink, best fit, grow the box | Yes | `shrink_on_overflow_and_best_fit_fill_the_box` |
 | Drop caps | Yes | `drop_capital_pushes_the_first_lines_aside` |

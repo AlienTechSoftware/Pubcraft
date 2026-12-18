@@ -152,6 +152,7 @@ pub struct Misspelled {
 pub struct View {
     /// Screen points per page point.
     pub zoom: f32,
+    interface_scale: f32,
     pan: Vec2,
     want: Option<Zoom>,
     rect: Rect,
@@ -182,6 +183,7 @@ impl Default for View {
     fn default() -> Self {
         Self {
             zoom: 1.0,
+            interface_scale: 1.0,
             pan: Vec2::ZERO,
             want: Some(Zoom::Page),
             rect: Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0)),
@@ -223,15 +225,22 @@ pub fn spread(doc: &Publication) -> Vec<usize> {
 impl View {
     pub fn reset(&mut self) {
         let composer = std::mem::take(&mut self.composer);
-        *self = Self { composer, rect: self.rect, ..Self::default() };
+        *self = Self { composer, rect: self.rect, interface_scale: self.interface_scale, ..Self::default() };
     }
 
     pub fn zoom_to(&mut self, z: Zoom) {
         self.want = Some(z);
     }
 
+    pub fn set_interface_scale(&mut self, scale: f32) {
+        let ratio = self.interface_scale / scale;
+        self.zoom *= ratio;
+        self.pan *= ratio;
+        self.interface_scale = scale;
+    }
+
     pub fn percent(&self) -> f32 {
-        self.zoom / FULL * 100.0
+        self.zoom * self.interface_scale / FULL * 100.0
     }
 
     pub fn zoom_step(&mut self, up: bool) {
@@ -262,7 +271,8 @@ impl View {
         let shown = spread(doc);
         let total = pw * shown.len() as f32;
         let r = self.rect;
-        let set = |v: &mut Self, z: f32| v.zoom = z.clamp(0.05 * FULL, 16.0 * FULL);
+        let full = FULL / self.interface_scale;
+        let set = |v: &mut Self, z: f32| v.zoom = z.clamp(0.05 * full, 16.0 * full);
         match self.want.take() {
             Some(Zoom::Page) => {
                 set(self, ((r.width() - 56.0) / total).min((r.height() - 48.0) / ph));
@@ -274,11 +284,11 @@ impl View {
             }
             Some(Zoom::Percent(p)) => {
                 let mid = self.map.page(r.center());
-                set(self, p / 100.0 * FULL);
+                set(self, p / 100.0 * full);
                 self.center_on(doc, mid);
             }
             Some(Zoom::Area(b)) => {
-                set(self, ((r.width() - 80.0) / b[2].max(8.0)).min((r.height() - 80.0) / b[3].max(8.0)).min(8.0 * FULL));
+                set(self, ((r.width() - 80.0) / b[2].max(8.0)).min((r.height() - 80.0) / b[3].max(8.0)).min(8.0 * full));
                 self.center_on(doc, [b[0] + b[2] / 2.0, b[1] + b[3] / 2.0]);
             }
             None => {}
@@ -439,6 +449,12 @@ impl App {
         }
     }
 
+    pub fn arm_drawing(&mut self, tool: Tool) {
+        self.tool = if self.tool == tool { Tool::Select } else { tool };
+        self.s.stop_editing();
+        self.ctx.memory_mut(|m| m.request_focus(canvas_id()));
+    }
+
     pub fn show_canvas(&mut self, ui: &mut Ui, edits: Vec<Edit>) {
         let full = ui.available_rect_before_wrap();
         let edge = if self.prefs.show_rulers { RULER } else { 0.0 };
@@ -510,7 +526,8 @@ impl App {
         if (zoom - 1.0).abs() > 1e-4 {
             let at = at.unwrap_or(resp.rect.center());
             let p = self.view.map.page(at);
-            self.view.zoom = (self.view.zoom * zoom).clamp(0.1 * FULL, 8.0 * FULL);
+            let full = FULL / self.view.interface_scale;
+            self.view.zoom = (self.view.zoom * zoom).clamp(0.1 * full, 8.0 * full);
             self.view.pan = at - (self.view.base(&self.s.doc) + vec2(p[0], p[1]) * self.view.zoom);
             self.view.zoomed_at = now;
         } else if scroll != Vec2::ZERO {
@@ -646,6 +663,13 @@ impl App {
                         Key::ArrowDown if picked => self.s.nudge(0.0, by),
                         Key::Tab if !m.command => self.s.select_next(m.shift),
                         Key::Backspace if picked => self.s.erase(true, false),
+                        Key::Enter if !m.any() && matches!(self.tool, Tool::TextBox | Tool::Shape("rect")) => {
+                            let margins = self.s.doc.margins;
+                            let at = [margins.left, margins.top];
+                            self.finish_drawing(at, at, false);
+                            self.view.keep_in_view(at);
+                            return;
+                        }
                         Key::Enter if picked => self.edit_special(),
                         Key::Escape => self.escape(),
                         Key::PageUp => self.turn_page(-1),
@@ -1469,7 +1493,7 @@ impl App {
             r.page(index)
         };
         let t = Target { region, scale, paper: None, clip_to_page: !scratch };
-        if let Some(img) = image_of(&scene, &t) {
+        if let Some(img) = image_of(&scene, &t, self.ctx.input(|i| i.max_texture_side)) {
             let tex = self.ctx.load_texture(format!("page {key}"), img, TextureOptions::LINEAR);
             self.view.drawn.insert(key, Drawn { version, region, scale, tex });
         }

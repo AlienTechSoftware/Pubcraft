@@ -69,10 +69,7 @@ impl App {
             }
         });
         w::group(ui, &t, "Text", None, |ui| {
-            let on = self.tool == Tool::TextBox;
-            if w::big(ui, &t, "Draw\nText Box", "textbox", State::on(on), false).clicked() {
-                self.tool = if on { Tool::Select } else { Tool::TextBox };
-            }
+            self.big_cmd(ui, "Draw\nText Box", "textbox", cmd::TEXT_BOX);
             let b = w::big(ui, &t, "Business\nInformation", "info", State::default(), true);
             w::menu(&b, true, |ui| self.business_menu(ui));
             let b = w::big(ui, &t, "WordArt", "wordart", State::default(), true);

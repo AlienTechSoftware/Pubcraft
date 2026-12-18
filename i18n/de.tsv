@@ -1854,6 +1854,20 @@
 	Zoom In	Vergrößern
 	Zoom out	Verkleinern
 	Zoom Out	Verkleinern
+	Interface scale	Oberflächenskalierung
+	System default	Systemstandard
+	Draw Rectangle	Rechteck zeichnen
+	Make Narrower	Schmaler machen
+	Make Wider	Breiter machen
+	Make Shorter	Höhe verringern
+	Make Taller	Höhe vergrößern
+	Drag to draw, or press Enter to place. Esc cancels.	Ziehen zum Zeichnen oder Eingabetaste zum Platzieren. Esc bricht ab.
+	Studio Letterhead	Studio-Briefpapier
+	Business stationery with a recurring masthead and contact footer	Geschäftsbriefpapier mit wiederkehrendem Briefkopf und Kontaktzeile
+	Research Poster (A3)	Forschungsposter (A3)
+	Landscape poster with three columns and a results chart	Querformatposter mit drei Spalten und einem Ergebnisdiagramm
+	Name Badges (6-Up)	Namensschilder (6 pro Seite)
+	Six printable name badges with editable names and affiliations	Sechs druckbare Namensschilder mit bearbeitbaren Namen und Einrichtungen
 @plural	{n} catalog page was added at the end.|{n} catalog pages were added at the end.	{n} Katalogseite wurde am Ende hinzugefügt.|{n} Katalogseiten wurden am Ende hinzugefügt.
 @plural	{n} column|{n} columns	{n} Spalte|{n} Spalten
 @plural	{n} duplicate was unticked.|{n} duplicates were unticked.	{n} Duplikat wurde abgehakt.|{n} Duplikate wurden abgehakt.

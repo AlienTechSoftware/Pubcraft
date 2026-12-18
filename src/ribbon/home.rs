@@ -60,10 +60,7 @@ impl App {
             w::menu(&b, true, |ui| self.styles_menu(ui));
         });
         w::group(ui, &t, "Objects", None, |ui| {
-            let on = self.tool == Tool::TextBox;
-            if w::big(ui, &t, "Draw\nText Box", "textbox", State::on(on), false).clicked() {
-                self.tool = if on { Tool::Select } else { Tool::TextBox };
-            }
+            self.big_cmd(ui, "Draw\nText Box", "textbox", cmd::TEXT_BOX);
             ui.vertical(|ui| {
                 self.small_cmd(ui, "Pictures", "picture", cmd::PICTURE);
                 let b = w::small(ui, &t, "Table", "table", State::default(), true);
