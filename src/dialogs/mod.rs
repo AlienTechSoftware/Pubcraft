@@ -1,8 +1,9 @@
 //! Dialog boxes. Each keeps what is typed into it until it is confirmed; only finding and
-//! spelling stay open beside the page.
+//! spelling and dictionary lookup stay open beside the page.
 
 mod format;
 mod insert;
+mod language;
 mod macros;
 mod mail_delivery;
 mod merge;
@@ -61,6 +62,8 @@ pub enum Dialog {
     Find(Box<Find>),
     Spelling(Box<Spelling>),
     Thesaurus { word: String, find: String },
+    Dictionary(Box<language::Dictionary>),
+    Translation(Box<language::Translation>),
     Macros(Box<macros::MacrosState>),
     Update,
 }
@@ -171,7 +174,7 @@ pub fn form(ui: &mut Ui, id: &str, contents: impl FnOnce(&mut Ui)) {
 impl Dialog {
     /// Whether the page can be worked on while this is open.
     pub fn lets_keys_through(&self) -> bool {
-        matches!(self, Self::Find(_) | Self::Spelling(_))
+        matches!(self, Self::Find(_) | Self::Spelling(_) | Self::Dictionary(_))
     }
 
     pub fn title(&self) -> &str {
@@ -212,6 +215,8 @@ impl Dialog {
             Self::Find(_) => "Find",
             Self::Spelling(_) => "Spelling",
             Self::Thesaurus { .. } => "Thesaurus",
+            Self::Dictionary(_) => "Dictionary",
+            Self::Translation(_) => "Translate Selection",
             Self::Macros(_) => "Macros",
             Self::Update => "Pubcraft Updates",
         }
@@ -360,6 +365,8 @@ impl App {
             Dialog::Recipients { .. } | Dialog::FinishMerge | Dialog::Mail { .. } => self.merge_dialog(ui, d),
             Dialog::MailDelivery(_) => self.mail_delivery_dialog(ui, d),
             Dialog::Find(_) | Dialog::Spelling(_) | Dialog::Thesaurus { .. } => self.proof_dialog(ui, d),
+            Dialog::Dictionary(state) => self.dictionary_dialog(ui, state),
+            Dialog::Translation(state) => self.translation_dialog(ui, state),
             Dialog::Macros(st) => self.macros_dialog(ui, st),
             _ => self.insert_dialog(ui, d),
         }

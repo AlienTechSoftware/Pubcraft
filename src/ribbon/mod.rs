@@ -590,6 +590,8 @@ impl App {
                     }
                 });
             });
+            self.big_cmd(ui, "Dictionary", "find", cmd::DICTIONARY);
+            self.big_cmd(ui, "Translate", "language", cmd::TRANSLATE);
             let here = self.s.text_style().map(|s| s.0.lang);
             let b = w::big(ui, &t, "Selected\nText", "language", State::enabled(here.is_some()), true);
             let b = b.on_hover_text(tr("The language the selected text is in, for spelling and hyphenation"));

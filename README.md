@@ -7,7 +7,7 @@ It aims to do what Microsoft Publisher does. [Feature parity](docs/feature-parit
 ## What it does
 
 - **Pages**: paper, envelope, label, card and poster sizes, two-page spreads, master pages, layout and ruler guides with snapping, backgrounds, 24 colour schemes or your own, and 21 templates, including three blank layouts.
-- **Text**: mixed formatting in one box, styles, lists, columns, drop caps, text fit, tab stops, baseline guides, linked boxes, text flowing around objects, right-to-left text, hyphenation, find and replace, spelling and a thesaurus.
+- **Text**: mixed formatting in one box, styles, lists, columns, drop caps, text fit, tab stops, baseline guides, linked boxes, text flowing around objects, right-to-left text, hyphenation, find and replace, spelling, a thesaurus, online English definitions and selection translation.
 - **Objects**: AutoShapes, curves and freeforms, connectors, pictures with cropping and correction, tables with merged cells, WordArt, calendars, page parts, borders and QR codes, with gradients, patterns, shadows, glows and reflections.
 - **Mailings**: recipients from CSV or Excel, sorted and filtered; mail merge and catalog merge to the printer, a PDF, e-mail messages or a new publication; pictures named in the list.
 - **Out**: printing with booklets, several pages to a sheet, tiled posters, crop marks and bleed; PDF with live links, in RGB, CMYK or spot inks, with separations, or as PDF/A; PNG, JPEG, TIFF, BMP and GIF; a web page; Word, RTF and text; Pack and Go.

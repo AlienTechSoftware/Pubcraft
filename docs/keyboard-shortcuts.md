@@ -100,6 +100,8 @@ Change them under File > Options > Shortcuts. Alt alone marks the ribbon with le
 |---|---|
 | Spelling | `F7` |
 | Thesaurus | `Shift+F7` |
+| Dictionary | `Ctrl+F7` |
+| Translate Selection | `Ctrl+Shift+F7` |
 
 ## On the page
 

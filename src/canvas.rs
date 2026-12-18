@@ -1367,7 +1367,7 @@ impl App {
             }
             ui.separator();
             if editing {
-                for id in [cmd::FONT, cmd::PARAGRAPH, cmd::HYPERLINK, cmd::SYMBOL, cmd::THESAURUS] {
+                for id in [cmd::FONT, cmd::PARAGRAPH, cmd::HYPERLINK, cmd::SYMBOL, cmd::THESAURUS, cmd::DICTIONARY, cmd::TRANSLATE] {
                     self.menu_cmd(ui, id);
                 }
                 if self.s.object_in_text().is_some() {

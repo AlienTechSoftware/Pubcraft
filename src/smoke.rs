@@ -1114,3 +1114,76 @@ fn enlarged_interface_preserves_document_zoom() {
         assert!((w.app.view.zoom * w.ctx.pixels_per_point() - original_scale).abs() < 0.01);
     }
 }
+
+fn select_words() -> Window {
+    let mut w = Window::new("");
+    let o = w.app.s.doc.new_text_box([40.0, 40.0, 180.0, 60.0]);
+    let id = w.app.s.add_at("Add Text Box", o);
+    assert!(w.app.s.start_editing(id, None));
+    w.app.s.type_text("Good morning");
+    w.app.s.select_all();
+    w.frames(2);
+    w
+}
+
+#[test]
+fn selection_translation_opens_from_the_keyboard_without_applying_an_edit() {
+    let mut w = select_words();
+    let (_, before) = w.app.s.editing_story().expect("editing the heading");
+    assert!(before.has_selection());
+    let revision = w.app.s.revision;
+    w.key(egui::Key::F7, w.cmd() | Modifiers::SHIFT);
+    assert!(w.app.dialogs.iter().any(|d| d.title() == "Translate Selection"));
+    assert_eq!(w.app.s.revision, revision);
+    w.key(egui::Key::Escape, Modifiers::NONE);
+    assert!(w.app.dialogs.is_empty());
+    assert_eq!(w.app.s.revision, revision);
+}
+
+#[test]
+fn dictionary_opens_from_the_keyboard_and_keeps_the_page_editable() {
+    let mut w = select_words();
+    w.app.s.edit.as_mut().unwrap().ed.place("Good".len(), true);
+    w.key(egui::Key::F7, w.cmd());
+    let dialog = w.app.dialogs.iter().find(|d| d.title() == "Dictionary").expect("Dictionary from its shortcut");
+    assert!(dialog.lets_keys_through());
+    assert!(w.app.s.edit.is_some());
+}
+
+#[test]
+fn replace_selection_applies_the_preview_in_the_window() {
+    let mut w = select_words();
+    w.key(egui::Key::F7, w.cmd() | Modifiers::SHIFT);
+    assert!(!w.buttons(860.0).iter().any(|(name, _)| name == "Replace Selection"));
+    let Some(crate::dialogs::Dialog::Translation(state)) = w.app.dialogs.last_mut() else {
+        panic!("translation should be open");
+    };
+    state.complete_with_preview("Buenos días");
+    let buttons = w.buttons(860.0);
+    let replace = buttons.iter().find(|(name, _)| name == "Replace Selection").expect("enabled preview button");
+    assert_eq!(w.app.s.editing_story().unwrap().0.text, "Good morning");
+    w.click(replace.1);
+    assert!(w.app.dialogs.is_empty());
+    assert_eq!(w.app.s.editing_story().unwrap().0.text, "Buenos días");
+    w.key(egui::Key::Z, w.cmd());
+    assert_eq!(w.app.s.editing_story().unwrap().0.text, "Good morning");
+}
+
+#[test]
+fn no_dictionary_entry_keeps_the_document_editable() {
+    let mut w = select_words();
+    w.app.s.edit.as_mut().unwrap().ed.place("Good".len(), true);
+    w.key(egui::Key::F7, w.cmd());
+    let Some(crate::dialogs::Dialog::Dictionary(state)) = w.app.dialogs.last_mut() else {
+        panic!("dictionary should be open");
+    };
+    state.complete_without_entry();
+    let mut seen = std::collections::BTreeSet::new();
+    w.frames(2).shapes.iter().for_each(|s| texts(&s.shape, &mut seen));
+    assert!(seen.iter().any(|text| text.contains("No dictionary entry was found")));
+    let at = w.app.view.map.screen([72.0, 54.0]);
+    w.click(at);
+    w.frame(vec![Event::Text("test".to_owned())]);
+    assert!(w.app.s.editing_story().unwrap().0.text.contains("test"));
+    assert!(w.app.dialogs.iter().any(|d| d.title() == "Dictionary"));
+}

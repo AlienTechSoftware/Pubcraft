@@ -134,6 +134,8 @@ commands! {
 
     SPELLING = "review.spelling", "Spelling...", "Review", ["F7"];
     THESAURUS = "review.thesaurus", "Thesaurus...", "Review", ["Shift+F7"];
+    DICTIONARY = "review.dictionary", "Dictionary...", "Review", ["Cmd+F7"];
+    TRANSLATE = "review.translate", "Translate Selection...", "Review", ["Cmd+Shift+F7"];
     CHECKER = "review.design_checker", "Design Checker", "Review", [];
     WORD_COUNT = "review.word_count", "Word Count...", "Review", [];
 
