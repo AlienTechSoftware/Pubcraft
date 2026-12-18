@@ -1406,6 +1406,34 @@
 	Scroll: Vertical	Pergamino: vertical
 	Search by key	Buscar por tecla
 	Search fonts	Buscar fuentes
+	Online Pictures	Imágenes en línea
+	Online Pictures...	Imágenes en línea...
+	Scan Picture	Escanear imagen
+	Scan Picture...	Escanear imagen...
+	Wikimedia Commons	Wikimedia Commons
+	Search sends the words below to Wikimedia Commons.	Buscar envía los términos de abajo a Wikimedia Commons.
+	Search	Buscar
+	Search pictures	Buscar imágenes
+	Searching Wikimedia Commons…	Buscando en Wikimedia Commons…
+	No pictures with supported licenses were found.	No se encontraron imágenes con licencias compatibles.
+	The publication changed. Choose Insert Picture again.	La publicación cambió. Vuelve a elegir Insertar imagen.
+	Wikimedia Commons could not be reached. Try again.	No se pudo contactar con Wikimedia Commons. Inténtalo de nuevo.
+	The picture preview is unavailable.	La vista previa de la imagen no está disponible.
+	This picture is unavailable.	Esta imagen no está disponible.
+	Loading picture preview…	Cargando vista previa de la imagen…
+	Downloading picture…	Descargando imagen…
+	Choose a scanner in Windows Image Acquisition.	Elige un escáner en Adquisición de imágenes de Windows.
+	Scan	Escanear
+	Waiting for the scanner…	Esperando al escáner…
+	Scanned Picture	Imagen escaneada
+	The publication changed. Start the scan again.	La publicación cambió. Vuelve a iniciar el escaneo.
+	Scan canceled.	Escaneo cancelado.
+	Windows found no scanner. Connect a WIA-compatible scanner and try again.	Windows no encontró ningún escáner. Conecta un escáner compatible con WIA e inténtalo de nuevo.
+	Windows could not acquire a scan.	Windows no pudo obtener la imagen escaneada.
+	Public domain	Dominio público
+	Source page	Página de origen
+	Copy Picture Credit	Copiar crédito de la imagen
+	Picture Credit	Crédito de la imagen
 	Search templates	Buscar plantillas
 	Search:	Buscar:
 	Second	Segundo

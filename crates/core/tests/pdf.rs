@@ -175,6 +175,7 @@ fn pictures_print_as_they_look() {
             border_width: 1.5,
             show_caption: false,
             image_png: Some(ImageBytes::new(bytes)),
+            credit: None,
             field: None,
             edit,
         });

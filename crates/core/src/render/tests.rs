@@ -266,6 +266,7 @@ fn empty_picture_frames_show_on_screen_only() {
         border_width: 0.0,
         show_caption: false,
         image_png: None,
+        credit: None,
         field: None,
         edit: PictureEdit::default(),
     });

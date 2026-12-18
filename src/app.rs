@@ -340,6 +340,7 @@ impl App {
             cmd::SEND_BACKWARD | cmd::ROTATE_LEFT | cmd::ROTATE_RIGHT | cmd::FLIP_H | cmd::FLIP_V | cmd::UNGROUP | cmd::ZOOM_SELECTION => {
                 (picked, None)
             }
+            cmd::SCAN_PICTURE => (cfg!(target_os = "windows"), None),
             cmd::PICTURE_BEHIND | cmd::PICTURE_TILED => {
                 (self.s.selected().is_some_and(|o| matches!(&o.kind, PubObjectKind::Picture(p) if p.image_png.is_some())), None)
             }
@@ -466,6 +467,8 @@ impl App {
                 });
             }
             cmd::PICTURE => self.ask_file(Purpose::Picture),
+            cmd::ONLINE_PICTURE => self.open_online_pictures(),
+            cmd::SCAN_PICTURE => self.open_scan_picture(),
             cmd::PICTURE_FRAME => {
                 let o = self.s.doc.new_picture_frame([0.0, 0.0, 180.0, 130.0]);
                 self.add("Picture Placeholder", vec![o]);

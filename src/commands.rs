@@ -49,6 +49,8 @@ commands! {
     TEXT_BOX = "insert.text_box", "Text Box", "Insert", ["Cmd+Shift+T"];
     RECTANGLE = "insert.rectangle", "Draw Rectangle", "Insert", ["Cmd+Shift+R"];
     PICTURE = "insert.picture", "Picture...", "Insert", [];
+    ONLINE_PICTURE = "insert.online_picture", "Online Pictures...", "Insert", ["Cmd+Shift+I"];
+    SCAN_PICTURE = "insert.scan_picture", "Scan Picture...", "Insert", ["Cmd+Alt+I"];
     PICTURE_FRAME = "insert.picture_frame", "Picture Placeholder", "Insert", [];
     TABLE = "insert.table", "Table...", "Insert", [];
     WORD_ART = "insert.word_art", "WordArt", "Insert", [];

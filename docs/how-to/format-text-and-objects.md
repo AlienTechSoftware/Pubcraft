@@ -24,6 +24,11 @@
 
 To change the language of the window, open **File > Options** and choose the interface language.
 
+## Insert pictures from other sources
+
+- Choose **Insert > Online Pictures** to search Wikimedia Commons. Select a JPEG or PNG to inspect its preview, author, license, and source page. **Insert Picture** downloads the original. To include attribution in your publication, use **Copy Picture Credit** before insertion or later in **Format Object**.
+- On Windows, choose **Insert > Scan Picture** and then **Scan**. Select a scanner in Windows Image Acquisition (WIA) and acquire one image. Pubcraft places it like a picture from a local file.
+
 ## Dates and calendars
 
 - Choose **Insert > Date & Time**, select a language, and click a format to insert it. For a date or

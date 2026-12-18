@@ -7,6 +7,7 @@ mod macros;
 mod mail_delivery;
 mod merge;
 mod page;
+mod picture_sources;
 mod proof;
 
 use egui::{Align2, Id, Key, Modal, RichText, Ui, vec2};
@@ -38,6 +39,8 @@ pub enum Dialog {
     Fonts { head: String, body: String },
 
     Table { rows: usize, cols: usize },
+    OnlinePictures(Box<picture_sources::OnlinePictures>),
+    ScanPicture(Box<picture_sources::ScanPicture>),
     QrCode(String),
     Symbol { font: String, block: usize, find: String },
     DateTime { update: bool, locale: pubcraft_core::dates::Locale },
@@ -191,6 +194,8 @@ impl Dialog {
             Self::Colors(_) => "Colour Scheme",
             Self::Fonts { .. } => "Font Scheme",
             Self::Table { .. } => "Insert Table",
+            Self::OnlinePictures(_) => "Online Pictures",
+            Self::ScanPicture(_) => "Scan Picture",
             Self::QrCode(_) => "QR Code",
             Self::Symbol { .. } => "Symbol",
             Self::DateTime { .. } => "Date and Time",
@@ -261,6 +266,8 @@ impl App {
         let done = |a: Option<bool>| if a.is_some() { Act::Close } else { Act::Keep };
         match d {
             Dialog::Update => self.update_dialog(ui),
+            Dialog::OnlinePictures(state) => self.online_picture_dialog(ui, state),
+            Dialog::ScanPicture(state) => self.scan_picture_dialog(ui, state),
             Dialog::Message { text, .. } => {
                 ui.set_max_width(420.0);
                 ui.label(text.as_str());

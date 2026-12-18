@@ -44,6 +44,11 @@ impl App {
         });
         w::group(ui, &t, "Illustrations", None, |ui| {
             self.big_cmd(ui, "Pictures", "image", cmd::PICTURE);
+            ui.vertical(|ui| {
+                self.small_cmd(ui, "Online Pictures", "language", cmd::ONLINE_PICTURE);
+                #[cfg(target_os = "windows")]
+                self.small_cmd(ui, "Scan Picture", "picture", cmd::SCAN_PICTURE);
+            });
             let b = w::big(ui, &t, "Shapes", "shapes", State::on(matches!(self.tool, Tool::Shape(_) | Tool::Pen(_))), true);
             if let Some(Some(name)) = w::menu(&b, true, |ui| self.shape_gallery(ui, true)) {
                 self.shape_tool(name);

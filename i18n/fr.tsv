@@ -1406,6 +1406,34 @@
 	Scroll: Vertical	Parchemin : vertical
 	Search by key	Rechercher par touche
 	Search fonts	Rechercher des polices
+	Online Pictures	Images en ligne
+	Online Pictures...	Images en ligne...
+	Scan Picture	Numériser une image
+	Scan Picture...	Numériser une image...
+	Wikimedia Commons	Wikimedia Commons
+	Search sends the words below to Wikimedia Commons.	La recherche envoie les termes ci-dessous à Wikimedia Commons.
+	Search	Rechercher
+	Search pictures	Rechercher des images
+	Searching Wikimedia Commons…	Recherche sur Wikimedia Commons…
+	No pictures with supported licenses were found.	Aucune image avec une licence prise en charge n’a été trouvée.
+	The publication changed. Choose Insert Picture again.	La publication a changé. Choisissez de nouveau Insérer l’image.
+	Wikimedia Commons could not be reached. Try again.	Wikimedia Commons est inaccessible. Réessayez.
+	The picture preview is unavailable.	L’aperçu de l’image est indisponible.
+	This picture is unavailable.	Cette image est indisponible.
+	Loading picture preview…	Chargement de l’aperçu de l’image…
+	Downloading picture…	Téléchargement de l’image…
+	Choose a scanner in Windows Image Acquisition.	Choisissez un scanner dans Acquisition d’images Windows.
+	Scan	Numériser
+	Waiting for the scanner…	En attente du scanner…
+	Scanned Picture	Image numérisée
+	The publication changed. Start the scan again.	La publication a changé. Relancez la numérisation.
+	Scan canceled.	Numérisation annulée.
+	Windows found no scanner. Connect a WIA-compatible scanner and try again.	Windows n’a détecté aucun scanner. Connectez un scanner compatible WIA et réessayez.
+	Windows could not acquire a scan.	Windows n’a pas pu acquérir l’image numérisée.
+	Public domain	Domaine public
+	Source page	Page source
+	Copy Picture Credit	Copier le crédit de l’image
+	Picture Credit	Crédit de l’image
 	Search templates	Rechercher des modèles
 	Search:	Rechercher :
 	Second	Deuxième

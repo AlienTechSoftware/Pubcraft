@@ -105,6 +105,8 @@ eframe = { version = "0.37", default-features = false, features = ["wgpu", "glow
 egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
 egui_extras = { version = "0.37", default-features = false, features = ["svg"] }
 image = { workspace = true }
+quick-xml = "0.41"
+url = "2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
@@ -134,6 +136,9 @@ winit = { version = "0.30", default-features = false }
 
 [target."cfg(windows)".build-dependencies]
 winresource = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+tempfile = "3"
 
 [dev-dependencies]
 tempfile = "3"

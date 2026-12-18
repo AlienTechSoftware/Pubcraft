@@ -722,6 +722,22 @@ fn a_screen_reader_is_told_what_is_on_the_page() {
 }
 
 #[test]
+fn online_pictures_opens_without_inserting_a_picture() {
+    let mut w = Window::new("tab=insert");
+    w.app.run("insert.online_picture");
+    assert!(w.app.dialogs.iter().any(|d| d.title() == "Online Pictures"));
+    assert!(w.app.s.doc.objects().is_empty());
+}
+
+#[test]
+fn scanner_command_opens_only_on_windows() {
+    let mut w = Window::new("tab=insert");
+    w.app.run("insert.scan_picture");
+    assert_eq!(w.app.dialogs.iter().any(|d| d.title() == "Scan Picture"), cfg!(target_os = "windows"));
+    assert!(w.app.s.doc.objects().is_empty());
+}
+
+#[test]
 fn a_picture_goes_behind_the_page_from_the_window() {
     let mut w = Window::new("template=blankletter,tab=home");
     let dot = pubcraft_core::textures::image("Oak").unwrap();

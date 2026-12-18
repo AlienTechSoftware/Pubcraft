@@ -69,7 +69,8 @@ what is missing. **No** means no.
 | Crop, crop to shape, fit and fill | Yes | `cropping_keeps_what_is_left_in_place`, `impossible_crops_leave_something` |
 | Brightness, contrast, recolour, transparent colour, compress, reset | Yes | `brightness_contrast_and_transparent_colour`, `crop_and_recolour`, `compressing_shrinks_to_the_printed_size` |
 | Picture styles and captions | Yes | `every_ribbon_button_can_be_pressed` |
-| Online pictures, scanner | No | |
+| Online pictures | Partly. JPEG and PNG from Wikimedia Commons with supported licenses and stored credit | `online_pictures_opens_without_inserting_a_picture`, `accepts_attributed_commons_files_and_rejects_unsafe_sources`, `picture_credit_follows_the_inserted_image_through_save_and_undo` |
+| Scanner | Partly. Single-image Windows acquisition through WIA | `scanner_command_opens_only_on_windows`, `scanner_distinguishes_a_mock_scan_cancel_and_no_device` |
 | WordArt | Yes | `every_wordart_warp_fills_its_box`, `word_art_styles_all_draw` |
 | Building blocks: page parts, calendars, borders, advertisements | Yes, and your own | `every_part_draws_on_the_page`, `a_kept_block_comes_back_the_same`, `calendars_start_on_the_right_weekday` |
 | BorderArt | Partly. Built-in borders and custom picture borders. Publisher's full gallery is absent | `shapes_fills_and_effects_print_as_they_look`, `every_look_in_the_menus_can_be_picked_and_undone` |
