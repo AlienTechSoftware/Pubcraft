@@ -702,6 +702,56 @@ impl App {
         }
     }
 
+    fn ribbon_options(&mut self, ui: &mut Ui) {
+        use crate::ribbon::Tab;
+        let mut order = Tab::ordered(&self.prefs.ribbon_order);
+        for i in 0..order.len() {
+            let tab = order[i];
+            let mut visible = tab == Tab::Home || !self.prefs.ribbon_hidden.contains(&tab);
+            let (up, down) = ui
+                .horizontal(|ui| {
+                    if ui.add_enabled(tab != Tab::Home, egui::Checkbox::new(&mut visible, tr(tab.label()))).changed() {
+                        self.prefs.ribbon_hidden.retain(|t| *t != tab);
+                        if !visible {
+                            self.prefs.ribbon_hidden.push(tab);
+                        }
+                    }
+                    (
+                        ui.add_enabled(i > 0, egui::Button::new(tr("Up"))).clicked(),
+                        ui.add_enabled(i + 1 < order.len(), egui::Button::new(tr("Down"))).clicked(),
+                    )
+                })
+                .inner;
+            if up || down {
+                order.swap(i, if up { i - 1 } else { i + 1 });
+                break;
+            }
+        }
+        self.prefs.ribbon_order = order;
+        ui.label(tr("Custom Commands"));
+        self.prefs.ribbon_commands.retain(|id| {
+            let Some((_, label, _, _)) = cmd::COMMANDS.iter().find(|c| c.0 == id) else { return false };
+            !ui.horizontal(|ui| {
+                ui.label(tr(label));
+                ui.button(tr("Remove")).clicked()
+            })
+            .inner
+        });
+        egui::ComboBox::from_id_salt("ribbon command").selected_text(tr("Add Command")).show_ui(ui, |ui| {
+            for (id, label, _, _) in cmd::COMMANDS {
+                if !self.prefs.ribbon_commands.iter().any(|saved| saved == id) && ui.button(tr(label)).clicked() {
+                    self.prefs.ribbon_commands.push((*id).to_owned());
+                    ui.close();
+                }
+            }
+        });
+        if ui.button(tr("Reset Ribbon")).clicked() {
+            self.prefs.ribbon_order = Tab::MAIN.to_vec();
+            self.prefs.ribbon_hidden.clear();
+            self.prefs.ribbon_commands.clear();
+        }
+    }
+
     fn options(&mut self, ui: &mut Ui) {
         let was = self.prefs.clone();
         form(ui, "options", |ui| {
@@ -758,6 +808,9 @@ impl App {
                 }
             });
         });
+        egui::CollapsingHeader::new(tr("Customize Ribbon"))
+            .default_open(self.snapshot && self.startup.scene.as_deref().is_some_and(|s| s.split(',').any(|p| p == "ribbon-options")))
+            .show(ui, |ui| self.ribbon_options(ui));
         if self.prefs.language != was.language {
             crate::lang::set(&self.prefs.language);
             crate::theme::add_symbols(ui.ctx());

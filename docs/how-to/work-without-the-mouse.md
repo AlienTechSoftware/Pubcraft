@@ -10,3 +10,5 @@
 - For a new text box, press **Esc** to finish editing its text. With the object selected, use the arrow keys to move it and **Shift+arrow keys** to change its width or height by 1/8 inch. Use **Ctrl+Z** (Command+Z on Mac) to undo, and **Delete** to remove the object.
 
 ![Key tips on the ribbon](../images/key-tips.png)
+
+Use **File > Options > Customize Ribbon** to hide or reorder standard tabs and add commands to the **Custom Commands** group on Home. **Reset Ribbon** restores the default layout.

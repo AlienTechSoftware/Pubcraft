@@ -9,7 +9,7 @@
 2. **More languages.** The interface has English and five translations that still need native-speaker review.
    Date fields and inserted monthly calendars cover the same six locales. The calendar templates use their supplied labels.
 3. **Hundreds of templates.** There are 21 built-in layouts, including three blanks, plus those you save yourself.
-4. **Ribbon customization and direct Outlook and Access connections.** Recipient lists can come from Excel,
+4. **Direct Outlook and Access connections.** Recipient lists can come from Excel,
    delimited text or vCard files.
 5. **Objects of other programs, macros and picture acquisition.** Windows supports a single scan through WIA. Online picture search covers reusable JPEG and PNG images from Wikimedia Commons.
 

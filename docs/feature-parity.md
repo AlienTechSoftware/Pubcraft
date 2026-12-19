@@ -136,5 +136,6 @@ what is missing. **No** means no.
 | Customising the ribbon | No | |
 | Automation | Yes, its own: command line, control channel, MCP server | `a_publication_is_made_changed_and_exported_in_a_shell`, `scripts_reach_the_window`, `a_card_is_made_looked_at_and_saved_through_the_tools` |
 | Screen readers | Partly. Controls and page objects are exposed, including the text and caret in an edited story. Use with individual screen readers still needs checking | `a_screen_reader_is_told_what_is_on_the_page` |
+| Ribbon customization | Partly. Reorder standard tabs, hide optional tabs, and add existing commands to a Home group | `ribbon_preferences_keep_visible_tabs_and_custom_commands_keyboard_accessible` |
 | Languages of the interface | Partly: English, German, Spanish, French, Brazilian Portuguese and Simplified Chinese. No native speaker has checked the translations | `every_word_on_the_screen_can_be_translated`, `every_catalog_can_be_read_and_has_the_same_texts` |
 | Macros (VBA), COM add-ins | No | |

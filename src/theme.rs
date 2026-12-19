@@ -104,27 +104,28 @@ fn windows_text_scale(output: &str) -> Option<u16> {
     }
 }
 
-/// Polls the OS high-contrast preference in the background without blocking UI frames.
-pub struct SystemContrastWatcher {
-    current: HighContrastPreference,
-    tx: mpsc::Sender<HighContrastPreference>,
-    rx: mpsc::Receiver<HighContrastPreference>,
+/// Polls a desktop preference without blocking UI frames.
+pub struct SystemPreference<T> {
+    probe: fn() -> T,
+    current: T,
+    tx: mpsc::Sender<T>,
+    rx: mpsc::Receiver<T>,
     in_flight: bool,
     last_probe: Instant,
     was_focused: bool,
 }
 
-impl SystemContrastWatcher {
-    pub fn new(initial: HighContrastPreference) -> Self {
+impl<T: Copy + PartialEq + Send + 'static> SystemPreference<T> {
+    pub fn new(initial: T, probe: fn() -> T) -> Self {
         let (tx, rx) = mpsc::channel();
-        Self { current: initial, tx, rx, in_flight: false, last_probe: Instant::now(), was_focused: true }
+        Self { probe, current: initial, tx, rx, in_flight: false, last_probe: Instant::now(), was_focused: true }
     }
 
-    pub fn current(&self) -> HighContrastPreference {
+    pub fn current(&self) -> T {
         self.current
     }
 
-    pub fn poll(&mut self, ctx: &egui::Context, focused: bool) -> HighContrastPreference {
+    pub fn poll(&mut self, ctx: &egui::Context, focused: bool) -> T {
         while let Ok(next) = self.rx.try_recv() {
             self.in_flight = false;
             if self.current != next {
@@ -140,13 +141,17 @@ impl SystemContrastWatcher {
             let tx = self.tx.clone();
             let wake = ctx.clone();
             let prev = self.current;
-            let _ = std::thread::Builder::new().name("system-contrast".into()).spawn(move || {
-                let next = detect_system_high_contrast();
-                let _ = tx.send(next);
-                if next != prev {
-                    wake.request_repaint();
-                }
-            });
+            let probe = self.probe;
+            self.in_flight = std::thread::Builder::new()
+                .name("system-preference".into())
+                .spawn(move || {
+                    let next = probe();
+                    let _ = tx.send(next);
+                    if next != prev {
+                        wake.request_repaint();
+                    }
+                })
+                .is_ok();
         }
         self.current
     }
@@ -586,6 +591,17 @@ pub fn add_symbols(ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn desktop_preference_accepts_a_live_scale_update() {
+        let ctx = egui::Context::default();
+        let mut watcher = super::SystemPreference::new(100, || 150);
+        watcher.was_focused = false;
+        assert_eq!(watcher.poll(&ctx, true), 100);
+        let next = watcher.rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+        watcher.tx.send(next).unwrap();
+        assert_eq!(watcher.poll(&ctx, true), 150);
+    }
+
     #[test]
     fn windows_text_size_is_read_as_a_percent() {
         assert_eq!(super::windows_text_scale("\n    TextScaleFactor    REG_DWORD    0x96\n"), Some(150));
