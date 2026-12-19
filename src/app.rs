@@ -27,7 +27,7 @@ use crate::lang::{said, tr, trf};
 use crate::panes::{AppPane, TaskPane};
 use crate::proof::Proofing;
 use crate::ribbon::Tab;
-use crate::theme::{AppTheme, ContrastOverride, HighContrastPreference, SystemContrastWatcher, ThemeTokens, detect_system_high_contrast};
+use crate::theme::{AppTheme, ContrastOverride, HighContrastPreference, SystemPreference, ThemeTokens, detect_system_high_contrast};
 
 pub const DISCORD_URL: &str = "https://discord.gg/pWdJZzVZYd";
 
@@ -55,6 +55,9 @@ pub struct UserPrefs {
     pub business: Vec<(String, BusinessInfo)>,
     /// The commands on the quick access bar.
     pub quick: Vec<String>,
+    pub ribbon_order: Vec<Tab>,
+    pub ribbon_hidden: Vec<Tab>,
+    pub ribbon_commands: Vec<String>,
     /// The user's own shortcuts.
     pub shortcuts: craft_keymap::Overrides,
     /// How many older versions of each file are kept.
@@ -83,6 +86,9 @@ impl Default for UserPrefs {
             last_folder: None,
             recent_fonts: Vec::new(),
             business: Vec::new(),
+            ribbon_order: Tab::MAIN.to_vec(),
+            ribbon_hidden: Vec::new(),
+            ribbon_commands: Vec::new(),
             quick: [cmd::SAVE, cmd::UNDO, cmd::REDO].map(str::to_owned).to_vec(),
             shortcuts: craft_keymap::Overrides::default(),
             versions: 10,
@@ -129,8 +135,8 @@ pub struct App {
     pub prefs: UserPrefs,
     pub theme: ThemeTokens,
     pub contrast_override: ContrastOverride,
-    system_ui_scale: u16,
-    contrast_watcher: SystemContrastWatcher,
+    system_ui_scale: SystemPreference<u16>,
+    contrast_watcher: SystemPreference<HighContrastPreference>,
     pub pics: crate::pictures::Pictures,
     pub align_to: AlignTo,
     /// Colour and width for table borders.
@@ -202,8 +208,8 @@ impl App {
             proof: Proofing::default(),
             theme: ThemeTokens::for_choice(prefs.theme, contrast_override.resolve(system_contrast)),
             contrast_override,
-            system_ui_scale: if snapshot { 100 } else { crate::theme::system_text_scale() },
-            contrast_watcher: SystemContrastWatcher::new(system_contrast),
+            system_ui_scale: SystemPreference::new(if snapshot { 100 } else { crate::theme::system_text_scale() }, crate::theme::system_text_scale),
+            contrast_watcher: SystemPreference::new(system_contrast, detect_system_high_contrast),
             keymap: cmd::build_keymap(craft_keymap::Platform::current()).with_overrides(prefs.shortcuts.clone()),
             prefs,
             pics: crate::pictures::Pictures::default(),
@@ -805,13 +811,17 @@ impl App {
     }
 
     fn interface_scale(&self) -> f32 {
-        f32::from(self.prefs.ui_scale.unwrap_or(self.system_ui_scale).clamp(100, 200)) / 100.0
+        f32::from(self.prefs.ui_scale.unwrap_or(self.system_ui_scale.current()).clamp(100, 200)) / 100.0
     }
 
     pub fn frame(&mut self, ui: &mut Ui) {
         let ctx = self.ctx.clone();
         self.take_picture();
         self.refresh_theme();
+        if !self.snapshot && self.prefs.ui_scale.is_none() && cfg!(any(target_os = "windows", target_os = "linux")) {
+            self.system_ui_scale.poll(&ctx, ctx.input(|i| i.focused));
+            ctx.request_repaint_after_secs(3.0);
+        }
         ctx.set_zoom_factor(self.interface_scale());
         self.view.set_interface_scale(ctx.zoom_factor());
         let platform = keymap_platform(&ctx);

@@ -1203,3 +1203,20 @@ fn no_dictionary_entry_keeps_the_document_editable() {
     assert!(w.app.s.editing_story().unwrap().0.text.contains("test"));
     assert!(w.app.dialogs.iter().any(|d| d.title() == "Dictionary"));
 }
+
+#[test]
+fn ribbon_preferences_keep_visible_tabs_and_custom_commands_keyboard_accessible() {
+    let mut w = Window::new("");
+    w.app.prefs.ribbon_order = vec![Tab::View, Tab::Home, Tab::View];
+    w.app.prefs.ribbon_hidden = vec![Tab::PageDesign];
+    w.app.prefs.ribbon_commands = vec![crate::commands::ZOOM_IN.to_owned()];
+    let saved = serde_json::to_string(&w.app.prefs).unwrap();
+    w.app.prefs = serde_json::from_str(&saved).unwrap();
+    let tabs = Tab::shown_for(&w.app);
+    assert_eq!(&tabs[..2], &[Tab::View, Tab::Home]);
+    assert!(!tabs.contains(&Tab::PageDesign));
+    assert!(w.buttons(150.0).iter().any(|(label, _)| label == "Zoom In"));
+    w.key(egui::Key::F10, Modifiers::NONE);
+    w.key(egui::Key::W, Modifiers::NONE);
+    assert_eq!(w.app.tab, Tab::View);
+}

@@ -19,7 +19,7 @@ use crate::commands as cmd;
 use crate::lang::{tr, trf};
 use crate::widgets::{self as w, State};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Tab {
     Home,
     Insert,
@@ -38,6 +38,8 @@ pub enum Tab {
 }
 
 impl Tab {
+    pub const MAIN: [Self; 7] = [Self::Home, Self::Insert, Self::PageDesign, Self::Mailings, Self::Review, Self::View, Self::Help];
+
     pub const ALL: [Self; 14] = [
         Self::Home,
         Self::Insert,
@@ -94,9 +96,20 @@ impl Tab {
         }
     }
 
+    pub fn ordered(saved: &[Self]) -> Vec<Self> {
+        let mut order = Vec::new();
+        for tab in saved.iter().copied().chain(Self::MAIN) {
+            if Self::MAIN.contains(&tab) && !order.contains(&tab) {
+                order.push(tab);
+            }
+        }
+        order
+    }
+
     /// The usual tabs and those for what is selected.
     pub fn shown_for(app: &App) -> Vec<Self> {
-        let mut out = Self::ALL[..7].to_vec();
+        let mut out = Self::ordered(&app.prefs.ribbon_order);
+        out.retain(|t| *t == Self::Home || !app.prefs.ribbon_hidden.contains(t));
         if app.s.doc.editing_master {
             out.push(Self::Master);
         }
@@ -135,6 +148,26 @@ fn header_style(fg: Color32) -> IconButtonStyle {
 }
 
 impl App {
+    fn custom_ribbon_group(&mut self, ui: &mut Ui) {
+        let commands = self.prefs.ribbon_commands.clone();
+        if commands.is_empty() {
+            return;
+        }
+        let theme = self.theme;
+        w::group(ui, &theme, "Custom Commands", None, |ui| {
+            for column in commands.chunks(3) {
+                ui.vertical(|ui| {
+                    for id in column {
+                        if let Some((_, label, _, _)) = cmd::COMMANDS.iter().find(|c| c.0 == id) {
+                            let icon = cmd::QUICK.iter().find(|c| c.0 == id).map_or("info", |c| c.1);
+                            self.small_cmd(ui, label, icon, id);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     pub fn big_cmd(&mut self, ui: &mut Ui, label: &str, icon: &str, id: &str) {
         let (enabled, on) = self.state_of(id);
         let st = State { on: on == Some(true), off: !enabled };
@@ -229,7 +262,10 @@ impl App {
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 1.0;
                     match self.tab {
-                        Tab::Home => self.home_tab(ui),
+                        Tab::Home => {
+                            self.custom_ribbon_group(ui);
+                            self.home_tab(ui);
+                        }
                         Tab::Insert => self.insert_tab(ui),
                         Tab::PageDesign => self.page_design_tab(ui),
                         Tab::Mailings => self.mailings_tab(ui),
